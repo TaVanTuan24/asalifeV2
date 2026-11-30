@@ -14,7 +14,6 @@ import android.util.Log
 import android.view.Surface
 import io.github.tavantuan24.asalife.R
 import io.github.tavantuan24.asalife.feature.onboarding.isReducedMotion
-import io.github.tavantuan24.asalife.live2d.AsaLive2DModel
 import io.github.tavantuan24.asalife.live2d.AsaLive2DRenderer
 import io.github.tavantuan24.asalife.live2d.Live2DCore
 import io.github.tavantuan24.asalife.live2d.Live2DEglContext
@@ -34,6 +33,7 @@ internal class WallpaperRendering(
     private val targets = LinkedHashSet<WallpaperTarget>()
     private val stillBitmap by lazy { BitmapFactory.decodeResource(context.resources, R.drawable.widget_asa_idle) }
     private val stillPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val backdrop = WallpaperBackdrop(context.assets)
     private var interactive = false
     private var modelId = WallpaperModelStore.BASE_MODEL
     private var renderer: AsaLive2DRenderer? = null
@@ -48,11 +48,16 @@ internal class WallpaperRendering(
     private var reducedMotion = false
     private var locked = true
     private var stillFrameDrawn = false
+    private var wavePending = false
     @Volatile private var closed = false
 
-    /** Asa moves only on the lock screen or in the picker preview, and never under reduced motion. */
+    /**
+     * Asa moves only on the lock screen or in the picker preview, and never under reduced motion.
+     * A wave still running at unlock finishes first, so she does not freeze with her arm up.
+     */
     private val holdStill: Boolean
-        get() = reducedMotion || (!locked && targets.none { it.preview && it.visible })
+        get() = reducedMotion ||
+            (!locked && targets.none { it.preview && it.visible } && renderer?.isReacting() != true)
 
     private val frame = Runnable {
         frameQueued = false
@@ -69,6 +74,8 @@ internal class WallpaperRendering(
     }
 
     fun setScreen(interactive: Boolean, locked: Boolean) = update {
+        // Asa greets each time the screen turns on to the lock screen.
+        if (interactive && !this.interactive && locked) wavePending = true
         this.interactive = interactive
         this.locked = locked
         reducedMotion = isReducedMotion(context)
@@ -101,7 +108,8 @@ internal class WallpaperRendering(
     }
 
     fun detach(target: WallpaperTarget) {
-        // SurfaceHolder owns this Surface. Finish any swap before the callback returns.
+        // SurfaceHolder owns this Surface. Finish any swap before the callback returns. If a model load
+        // outlasts the wait, the late swap on the abandoned surface fails and falls back like any EGL error.
         runAndWait {
             closeWindow(target)
             targets.remove(target)
@@ -123,7 +131,8 @@ internal class WallpaperRendering(
             targets.clear()
         }
         closed = true
-        thread.quit()
+        // Lets the release above still run if the wait gave up behind a model load.
+        thread.quitSafely()
     }
 
     private fun update(change: () -> Unit) {
@@ -145,10 +154,18 @@ internal class WallpaperRendering(
                     finished.countDown()
                 }
             }) return
+        // A model load holds the GL thread for seconds. Waiting past the broadcast timeout gets this
+        // process killed for ANR, and the system then drops Asa for the built-in wallpaper.
+        val deadline = SystemClock.uptimeMillis() + MAIN_THREAD_WAIT_MS
         var interrupted = false
         while (thread.isAlive) {
+            val left = deadline - SystemClock.uptimeMillis()
+            if (left <= 0) {
+                Log.w(TAG, "Wallpaper GL thread is busy; not waiting any longer")
+                break
+            }
             try {
-                if (finished.await(100, TimeUnit.MILLISECONDS)) break
+                if (finished.await(left, TimeUnit.MILLISECONDS)) break
             } catch (_: InterruptedException) {
                 interrupted = true
             }
@@ -211,6 +228,10 @@ internal class WallpaperRendering(
             }
         }
         var current = renderer ?: return false
+        if (wavePending) {
+            wavePending = false
+            if (!reducedMotion) current.playWave()
+        }
         if (!drawModel(current, target, advanceMotion)) {
             val wasBase = loadedId == WallpaperModelStore.BASE_MODEL
             releaseModel()
@@ -239,7 +260,7 @@ internal class WallpaperRendering(
             val current = renderer
             // Keep asset loading off the system callback. The next visible frame draws Asa.
             if (current == null || !drawModel(current, target, advanceMotion = false)) {
-                AsaLive2DModel.clearWallpaperBackground()
+                backdrop.drawGl(target.width, target.height)
             }
             egl.swap(window)
         } catch (error: RuntimeException) {
@@ -260,6 +281,7 @@ internal class WallpaperRendering(
             model.resetFrameClock()
             motionPaused = false
         }
+        backdrop.drawGl(target.width, target.height)
         model.drawFrame(advanceMotion)
         return !model.isFailed()
     }
@@ -290,13 +312,14 @@ internal class WallpaperRendering(
         try {
             val canvas = surface.lockCanvas(null)
             try {
-                canvas.drawColor(AsaLive2DModel.WALLPAPER_BACKGROUND_COLOR)
+                backdrop.drawCanvas(canvas)
                 stillBitmap?.let { bitmap ->
-                    val scale = minOf(canvas.width * 0.70f / bitmap.width, canvas.height * 0.58f / bitmap.height)
+                    // Same size and floor line as the Live2D pose.
+                    val scale = minOf(canvas.width * 0.9f / bitmap.width, canvas.height * 0.58f / bitmap.height)
                     val halfWidth = bitmap.width * scale / 2f
                     val halfHeight = bitmap.height * scale / 2f
                     val x = canvas.width * 0.5f
-                    val y = canvas.height * 0.68f
+                    val y = canvas.height * 0.91f - halfHeight
                     canvas.drawBitmap(bitmap, null, RectF(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight), stillPaint)
                 }
             } finally {
@@ -327,6 +350,7 @@ internal class WallpaperRendering(
         }
         targets.forEach(::closeWindow)
         egl.release()
+        backdrop.forgetGl()
         attemptedId = null
         motionPaused = true
     }
@@ -348,6 +372,7 @@ internal class WallpaperRendering(
     private companion object {
         const val TAG = "AsaWallpaper"
         const val FRAME_INTERVAL_MS = 34L
+        const val MAIN_THREAD_WAIT_MS = 2_000L
     }
 }
 

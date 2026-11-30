@@ -92,6 +92,12 @@ class AsaLive2DRenderer(
         model?.playTap()
     }
 
+    internal fun playWave() {
+        model?.playWave()
+    }
+
+    internal fun isReacting(): Boolean = model?.isReacting() == true
+
     override fun release() {
         try {
             model?.release()

@@ -57,6 +57,7 @@ public final class AsaLive2DModel extends CubismUserModel {
     static final int PRIORITY_NORMAL = 2;
     private static final String GROUP_IDLE = "Idle";
     private static final String GROUP_TAP = "TapBody";
+    private static final String GROUP_WAVE = "Wave";
 
     private static final long LOW_HEAP_BYTES = 192L * 1024L * 1024L;
     private static final int MAX_TEXTURE_SAMPLE = 4;
@@ -148,9 +149,8 @@ public final class AsaLive2DModel extends CubismUserModel {
             return;
         }
         GLES20.glViewport(0, 0, viewWidth, viewHeight);
-        if (wallpaper) {
-            clearWallpaperBackground();
-        } else {
+        // The wallpaper host paints Asa's room before this call, so only the TextureView clears.
+        if (!wallpaper) {
             // Alpha 0 lets the room show through the TextureView.
             GLES20.glClearColor(0f, 0f, 0f, 0f);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
@@ -199,6 +199,20 @@ public final class AsaLive2DModel extends CubismUserModel {
         if (modelSetting.getMotionCount(group) > 0 && startMotion(group, 0, PRIORITY_NORMAL) >= 0) {
             lastTapGroup = group;
         }
+    }
+
+    public void playWave() {
+        if (released || model == null || modelSetting == null) {
+            return;
+        }
+        if (modelSetting.getMotionCount(GROUP_WAVE) > 0) {
+            startMotion(GROUP_WAVE, 0, PRIORITY_NORMAL);
+        }
+    }
+
+    /** True while a reaction such as the wave plays; idle motions do not count. */
+    public boolean isReacting() {
+        return !released && motionManager.getCurrentPriority() >= PRIORITY_NORMAL;
     }
 
     public void release() {
@@ -436,8 +450,8 @@ public final class AsaLive2DModel extends CubismUserModel {
             projection.scale(1.0f / aspect, 1.0f);
         }
         if (wallpaper) {
-            projection.scaleRelative(0.70f, 0.70f);
-            projection.translateY(-0.36f);
+            // About 58% of the screen tall, feet on the room's floor above the unlock hint.
+            projection.translateY(-0.23f);
         }
         return projection;
     }
