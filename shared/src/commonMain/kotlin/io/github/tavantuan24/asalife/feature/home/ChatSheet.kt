@@ -304,6 +304,7 @@ fun ChatSheet(
                         // When the natural header and footer exceed the keyboard-safe height, pin Close
                         // and scroll the transcript and notice instead of sliding the header off the top.
                         if (cramped) header(true)
+                        val showStarters = state.lines.isEmpty() && !cramped && insets.contentBottom < 80.dp
                         Column(
                             Modifier
                                 .weight(1f)
@@ -332,7 +333,7 @@ fun ChatSheet(
                                 ) {
                                     header(false)
                                 }
-                                ChatTranscript(state, onSpeak, onStopSpeech, lazy = true, listState = transcriptList)
+                                ChatTranscript(state, onSpeak, onStopSpeech, lazy = true, listState = transcriptList, greeting = !showStarters)
                             } else {
                                 Column(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -380,9 +381,11 @@ fun ChatSheet(
                                     Text(stringResource(Res.string.chat_retry))
                                 }
                             }
-                            if (state.lines.isEmpty() && !cramped && insets.contentBottom < 80.dp) {
+                            if (showStarters) {
                                 // Starters sit by the composer so a compact sheet still shows them;
                                 // they only fill the field, nothing is sent until Gửi.
+                                // The greeting rides along so the footer measure sizes the sheet for it.
+                                ChatGreeting()
                                 ChatStarters(onPick = onDraftChange)
                             }
                             Composer(
@@ -483,6 +486,7 @@ private fun ColumnScope.ChatTranscript(
     onStopSpeech: () -> Unit,
     lazy: Boolean,
     listState: androidx.compose.foundation.lazy.LazyListState,
+    greeting: Boolean = true,
 ) {
     if (lazy) {
         LazyColumn(
@@ -494,7 +498,7 @@ private fun ColumnScope.ChatTranscript(
                 .testTag("chat_transcript"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            chatTranscriptItems(state, onSpeak, onStopSpeech)
+            chatTranscriptItems(state, onSpeak, onStopSpeech, greeting)
         }
     } else {
         Column(
@@ -510,8 +514,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.chatTranscriptItems(
     state: ChatPanelState,
     onSpeak: (String) -> Unit,
     onStopSpeech: () -> Unit,
+    greeting: Boolean,
 ) {
-    if (state.lines.isEmpty()) {
+    if (state.lines.isEmpty() && greeting) {
         item(key = "empty") { ChatGreeting() }
     }
     items(state.lines, key = { it.id }) { line ->
