@@ -1,6 +1,10 @@
 package io.github.tavantuan24.asalife.alarm
 
 import android.app.AlarmManager
+import android.content.Context
+import android.content.ComponentName
+import android.content.BroadcastReceiver
+import android.app.Activity
 import android.content.Intent
 import android.os.Looper
 import android.os.UserManager
@@ -16,6 +20,8 @@ import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.backup.RestoreMarker
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -237,6 +243,27 @@ class AlarmBootTest {
         assertFalse(File(app.cacheDir, "alarm_chime_loop_16s.ogg").exists())
     }
 
+    @Test
+    fun frameworkBroadcast_finishesWithoutUncaughtException() {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        val uncaught = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
+        // Static process state: earlier deliveries in this class already marked it.
+        AlarmProcessStart.backgroundComponent = false
+        try {
+            // Unlocked boot: the receiver opens Room and reschedules on its own IO coroutine.
+            deliver(app, Intent.ACTION_BOOT_COMPLETED)
+            deliver(app, Intent.ACTION_TIME_CHANGED)
+            // The manifest receiver itself ran (the final receiver alone would not mark the process).
+            assertTrue(AlarmProcessStart.backgroundComponent, "AlarmEventReceiver received the broadcast")
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previous)
+            AlarmProcessStart.backgroundComponent = false
+        }
+        assertEquals(emptyList(), uncaught.map { it.toString() })
+    }
+
     private fun pendingActions(app: TestAsaLifeApplication): List<String> {
         val manager = app.getSystemService(AlarmManager::class.java)
         return shadowOf(manager).scheduledAlarms.mapNotNull { scheduled ->
@@ -245,13 +272,22 @@ class AlarmBootTest {
         }
     }
 
+    /**
+     * Delivers [action] the way the framework does: an ordered broadcast to the manifest receiver, so
+     * goAsync() returns a real PendingResult. The final receiver runs only after that result finishes.
+     */
     private fun deliver(app: TestAsaLifeApplication, action: String) {
-        AlarmEventReceiver().onReceive(app, Intent(action))
+        val finished = CountDownLatch(1)
+        val intent = Intent(action).setComponent(ComponentName(app, AlarmEventReceiver::class.java))
+        app.sendOrderedBroadcast(intent, null, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = finished.countDown()
+        }, null, Activity.RESULT_OK, null, null)
         val deadline = System.nanoTime() + 5_000_000_000L
         while (System.nanoTime() < deadline) {
             shadowOf(app.mainLooper).idle()
-            if (shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.isNotEmpty()) return
-            Thread.sleep(20)
+            if (finished.await(20, TimeUnit.MILLISECONDS)) break
         }
+        assertEquals(0L, finished.count, action + " did not finish its PendingResult")
+        shadowOf(app.mainLooper).idle()
     }
 }
