@@ -11,6 +11,7 @@ import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.app.AppContainer
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -27,12 +28,14 @@ class AsaWakeUpWorker(context: Context, parameters: WorkerParameters) : Coroutin
         val alarmId = inputData.getString(ALARM_ID) ?: return Result.failure()
         if (!app.deviceUserUnlocked()) return Result.success()
         val container = withContext(Dispatchers.Main.immediate) { app.appContainer }
-        app.asaWakeUpBriefing.prepare(container, alarmId)
+        val snoozeAt = inputData.getLong(SNOOZE_AT, 0L).takeIf { it > 0L }?.let(Instant::fromEpochMilliseconds)
+        app.asaWakeUpBriefing.prepare(container, alarmId, snoozeAt)
         return Result.success()
     }
 
     companion object {
         private const val ALARM_ID = "alarmId"
+        private const val SNOOZE_AT = "snoozeAt"
 
         internal fun schedule(context: Context, alarmId: String, trigger: Long, now: Long) {
             if (!context.deviceUserUnlocked() || !WorkManager.isInitialized()) return
@@ -42,6 +45,18 @@ class AsaWakeUpWorker(context: Context, parameters: WorkerParameters) : Coroutin
                 .build()
             runCatching {
                 WorkManager.getInstance(context).enqueueUniqueWork(workName(alarmId), ExistingWorkPolicy.REPLACE, request)
+            }
+        }
+
+        /** Right away: a snooze leaves five minutes to make the greeting with the new time. */
+        internal fun scheduleSnooze(context: Context, alarmId: String, trigger: Long) {
+            if (!context.deviceUserUnlocked() || !WorkManager.isInitialized()) return
+            val request = OneTimeWorkRequestBuilder<AsaWakeUpWorker>()
+                .setInputData(workDataOf(ALARM_ID to alarmId, SNOOZE_AT to trigger))
+                .build()
+            runCatching {
+                WorkManager.getInstance(context)
+                    .enqueueUniqueWork("${workName(alarmId)}:snooze", ExistingWorkPolicy.REPLACE, request)
             }
         }
 

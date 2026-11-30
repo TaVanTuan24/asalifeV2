@@ -109,7 +109,9 @@ class AndroidAlarmScheduler(
         alarmId: String,
         triggerAtEpochMillis: Long,
         originEpochMillis: Long,
-    ): ScheduleResult = place(alarmId, triggerAtEpochMillis, snooze = true, originMillis = originEpochMillis)
+    ): ScheduleResult = place(alarmId, triggerAtEpochMillis, snooze = true, originMillis = originEpochMillis).also {
+        if (it is ScheduleResult.Success) AsaWakeUpWorker.scheduleSnooze(context, alarmId, triggerAtEpochMillis)
+    }
 
     private fun place(alarmId: String, whenMillis: Long, snooze: Boolean, originMillis: Long): ScheduleResult {
         val pending = fireIntent(alarmId, snooze, originMillis)

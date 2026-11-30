@@ -737,7 +737,7 @@
     <string name="alarm_challenge_tap">Chạm vào Asa · còn %1$s lần</string>
     <string name="alarm_challenge_label">Thử thách tắt chuông</string>
     <string name="alarm_asa_wake_up_label">Asa gọi dậy</string>
-    <string name="alarm_asa_wake_up_help">Cần gói giọng Asa trong Cài đặt. Asa có thể đọc tên lịch qua loa khi máy đang khóa.</string>
+    <string name="alarm_asa_wake_up_help">Asa nói giờ, gọi tên bạn, đọc lịch hôm nay, thời tiết và gợi ý nên mặc gì. Cần tải gói giọng Ami trong Cài đặt. Asa đọc qua loa cả khi máy đang khóa.</string>
     <string name="alarm_weather_city_label">Thành phố dự báo (không bắt buộc)</string>
     <string name="alarm_weather_city_help">Ví dụ Hà Nội hoặc Đà Nẵng. Dự báo từ Open-Meteo.</string>
     <string name="alarm_challenge_help">Phải chạm vào Asa 3 lần mới tắt được. Thông báo sẽ không có nút tắt.</string>

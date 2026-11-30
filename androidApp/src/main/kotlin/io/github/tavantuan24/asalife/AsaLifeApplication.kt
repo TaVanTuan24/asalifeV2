@@ -104,8 +104,10 @@ open class AsaLifeApplication : Application() {
             val scheduleNow = container.scheduleNow ?: return@launch
             runCatching { reminders.observeRules().collect { runCatching { scheduleNow.refresh() } } }
         }
-        appScope.launch { asaWakeUpBriefing.observeAsaWakeUpInputs(container) }
         if (AlarmProcessStart.backgroundComponent) return
+        // After the early return: a ringing alarm must not load the Ami model next to its ringer.
+        // A process an alarm started relies on AsaWakeUpWorker, 30 minutes before each ring.
+        appScope.launch { asaWakeUpBriefing.observeAsaWakeUpInputs(container) }
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
     }

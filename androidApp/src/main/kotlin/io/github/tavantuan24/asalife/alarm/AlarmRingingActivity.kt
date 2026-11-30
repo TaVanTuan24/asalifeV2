@@ -8,6 +8,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,14 @@ class AlarmRingingActivity : ComponentActivity() {
         setContent {
             AsaV2Theme {
                 morning?.let { card ->
-                    MorningCardScreen(card, onUnlock = ::unlockToHome, onLater = ::finish)
+                    val speaking by AsaBriefingNow.speaking.collectAsState()
+                    MorningCardScreen(
+                        card,
+                        onUnlock = ::unlockToHome,
+                        onLater = ::finish,
+                        speaking = speaking,
+                        onHush = AsaBriefingNow::hush,
+                    )
                     return@AsaV2Theme
                 }
                 // A new occurrence gets fresh UI state, including challenge taps; the same one keeps its progress.

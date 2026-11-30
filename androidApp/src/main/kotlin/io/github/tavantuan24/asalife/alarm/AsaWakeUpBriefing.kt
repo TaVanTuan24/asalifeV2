@@ -3,7 +3,12 @@ package io.github.tavantuan24.asalife.alarm
 import android.content.Context
 import android.util.AtomicFile
 import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.domain.alarm.ASA_SNOOZE_GENERIC
+import io.github.tavantuan24.asalife.domain.alarm.ASA_WAKE_UP_GENERIC
 import io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculator
+import io.github.tavantuan24.asalife.domain.alarm.asaSnoozeGreeting
+import io.github.tavantuan24.asalife.domain.alarm.asaWakeUpCallName
+import io.github.tavantuan24.asalife.domain.alarm.asaWakeUpGreeting
 import io.github.tavantuan24.asalife.domain.alarm.asaWakeUpSchedule
 import io.github.tavantuan24.asalife.domain.model.Alarm
 import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
@@ -21,6 +26,10 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -38,14 +47,16 @@ internal class AsaWakeUpBriefing(context: Context) {
     private val weather get() = AlarmWeather(cache)
     private val preparation = Mutex()
 
-    suspend fun prepare(container: AppContainer, alarmId: String): Unit = withContext(Dispatchers.IO) {
+    /** Renders tomorrow's clips; with [snoozeAt], only the greeting for that snoozed ring. */
+    suspend fun prepare(container: AppContainer, alarmId: String, snoozeAt: Instant? = null): Unit = withContext(Dispatchers.IO) {
         preparation.withLock {
             if (!app.deviceUserUnlocked()) return@withLock
             val alarm = container.alarmRepository?.find(alarmId) ?: return@withLock
-            if (!alarm.enabled || !alarm.asaWakeUp.enabled) return@withLock
+            // A one-time alarm is already off when its snooze is prepared.
+            if ((snoozeAt == null && !alarm.enabled) || !alarm.asaWakeUp.enabled) return@withLock
             if (!File(amiInstalledDir(app), "READY").isFile) return@withLock
             val time = container.timeEnvironment.snapshot()
-            val trigger = NextTriggerCalculator.nextTrigger(
+            val trigger = snoozeAt ?: NextTriggerCalculator.nextTrigger(
                 alarm.hour, alarm.minute, alarm.weekdays, true, time.instant, time.zone,
             ) ?: return@withLock
             val date = trigger.toLocalDateTime(time.zone).date.toString()
@@ -57,8 +68,14 @@ internal class AsaWakeUpBriefing(context: Context) {
             }?.forEach { it.delete() }
             val keepEngineWarm = AmiEngines.isLoaded(app)
             try {
-                safely { render(greetingFile(false), GREETING) }
-                safely { render(greetingFile(true), SNOOZE_GREETING) }
+                val name = callName(container)
+                safely {
+                    val text = greetingText(trigger, time, name, snoozeAt != null)
+                    render(personalFile(alarm, trigger, time, text), text)
+                }
+                if (snoozeAt != null) return@withLock
+                safely { render(greetingFile(false), ASA_WAKE_UP_GENERIC) }
+                safely { render(greetingFile(true), ASA_SNOOZE_GENERIC) }
                 safely {
                     val text = scheduleText(container, alarm, time, trigger)
                     render(scheduleFile(alarm, time, date, text), text)
@@ -76,9 +93,21 @@ internal class AsaWakeUpBriefing(context: Context) {
         }
     }
 
-    suspend fun greeting(resume: Boolean): File? = withContext(Dispatchers.IO) {
-        greetingFile(resume).takeIf { it.isFile && it.length() > WAV_HEADER_SIZE }
+    /** The generic clip, readable before the first unlock; null until the Ami voice made it once. */
+    suspend fun genericGreeting(snoozed: Boolean): File? = withContext(Dispatchers.IO) {
+        greetingFile(snoozed).takeIf { it.isFile && it.length() > WAV_HEADER_SIZE }
     }
+
+    /** The clip with the time (and name) for a ring at [ringAt], else the generic one. */
+    suspend fun greeting(container: AppContainer?, alarmId: String, ringAt: Instant, snoozed: Boolean): File? =
+        withContext(Dispatchers.IO) {
+            val personal = if (container != null && app.deviceUserUnlocked()) safely {
+                val alarm = container.alarmRepository?.find(alarmId) ?: return@safely null
+                val time = container.timeEnvironment.snapshot()
+                personalFile(alarm, ringAt, time, greetingText(ringAt, time, callName(container), snoozed))
+            } else null
+            personal?.takeIf { it.isFile && it.length() > WAV_HEADER_SIZE } ?: genericGreeting(snoozed)
+        }
 
     suspend fun sections(container: AppContainer, alarmId: String): List<File> = withContext(Dispatchers.IO) {
         if (!app.deviceUserUnlocked()) return@withContext emptyList()
@@ -110,7 +139,23 @@ internal class AsaWakeUpBriefing(context: Context) {
 
     private fun greetingFile(resume: Boolean) = File(
         greetingDirectory,
-        if (resume) "snooze-v1.wav" else "greeting-v1.wav",
+        if (resume) "snooze-v2.wav" else "greeting-v2.wav",
+    )
+
+    private suspend fun callName(container: AppContainer): String? = safely {
+        container.profileRepository.initialize().let { asaWakeUpCallName(it.displayName, it.nameProvided) }
+    }
+
+    private fun greetingText(at: Instant, time: TimeSnapshot, name: String?, snoozed: Boolean): String {
+        val local = at.toLocalDateTime(time.zone)
+        return if (snoozed) asaSnoozeGreeting(local.hour, local.minute, name)
+        else asaWakeUpGreeting(local.hour, local.minute, local.date, name)
+    }
+
+    // The name and the time stay in credential-protected cache, like the schedule.
+    private fun personalFile(alarm: Alarm, at: Instant, time: TimeSnapshot, text: String): File = File(
+        File(cache, at.toLocalDateTime(time.zone).date.toString()),
+        "${wakeUpCacheKey("greeting", alarm.userId, time.zone.id, text)}.wav",
     )
 
     private fun scheduleFile(alarm: Alarm, time: TimeSnapshot, date: String, text: String): File =
@@ -150,8 +195,26 @@ internal class AsaWakeUpBriefing(context: Context) {
 
     private companion object {
         const val WAV_HEADER_SIZE = 44
-        const val GREETING = "Chào bạn, Asa đây. Đến giờ dậy rồi, mình từ từ bắt đầu ngày mới nhé."
-        const val SNOOZE_GREETING = "Asa nhắc nhẹ nè. Đến giờ mình dậy rồi nhé."
+    }
+}
+
+/** Asa's talk that goes on after a stop, so the morning card can quiet it. */
+internal object AsaBriefingNow {
+    private val jobs = java.util.concurrent.ConcurrentHashMap.newKeySet<Job>()
+    private val state = MutableStateFlow(false)
+    val speaking: StateFlow<Boolean> = state.asStateFlow()
+
+    fun track(job: Job) {
+        jobs += job
+        state.value = true
+        job.invokeOnCompletion {
+            jobs -= job
+            state.value = jobs.isNotEmpty()
+        }
+    }
+
+    fun hush() {
+        jobs.toList().forEach { it.cancel() }
     }
 }
 

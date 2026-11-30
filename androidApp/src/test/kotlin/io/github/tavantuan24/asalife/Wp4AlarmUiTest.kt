@@ -131,7 +131,7 @@ class Wp4AlarmUiTest {
         assertEquals("Đã sửa", edited.label)
         assertFalse(edited.asaWakeUp)
         composeRule.onNodeWithTag("alarm_" + edited.id).performClick()
-        composeRule.onNodeWithTag("delete_alarm").performScrollTo().performClick()
+        composeRule.onNodeWithTag("delete_alarm").performClick()
         composeRule.onNodeWithTag("confirm_delete_alarm").performClick()
         composeRule.wp4IdleUntil("alarm_empty")
         assertEquals(0, composeRule.wp4Alarms().size)

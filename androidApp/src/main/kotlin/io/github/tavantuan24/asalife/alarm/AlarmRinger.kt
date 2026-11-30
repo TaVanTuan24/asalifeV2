@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 class AlarmRinger(context: Context) {
     private val app = context.applicationContext
     private val players = mutableListOf<MediaPlayer>()
+    private val voices = mutableSetOf<MediaPlayer>()
     private var ringtonePlayer: MediaPlayer? = null
     private var stopped = false
     private var vibrator: Vibrator? = null
@@ -71,7 +72,17 @@ class AlarmRinger(context: Context) {
         val snapshot = synchronized(players) {
             stopped = true
             ringtonePlayer = null
-            players.toList().also { players.clear() }
+            players.toList().also { players.clear(); voices.clear() }
+        }
+        snapshot.forEach { runCatching { it.release() } }
+        runCatching { vibrator?.cancel() }
+    }
+
+    /** Stops the chime and vibration; Asa's voice goes on, and [speak] still works, until [stop]. */
+    fun silence() {
+        val snapshot = synchronized(players) {
+            ringtonePlayer = null
+            players.filter { it !in voices }.also { players.removeAll(it) }
         }
         snapshot.forEach { runCatching { it.release() } }
         runCatching { vibrator?.cancel() }
@@ -80,7 +91,7 @@ class AlarmRinger(context: Context) {
     suspend fun speak(clips: List<File>) {
         for (clip in clips) {
             val player = MediaPlayer()
-            val registered = synchronized(players) { !stopped && players.add(player) }
+            val registered = synchronized(players) { !stopped && players.add(player) && voices.add(player) }
             if (!registered) {
                 player.release()
                 return
@@ -120,7 +131,7 @@ class AlarmRinger(context: Context) {
             } catch (_: Exception) {
                 // Failure in one clip must leave the ringtone and the other clips available.
             } finally {
-                if (synchronized(players) { players.remove(player) }) runCatching { player.release() }
+                if (synchronized(players) { voices.remove(player); players.remove(player) }) runCatching { player.release() }
                 setRingtoneVolume(1f)
             }
         }

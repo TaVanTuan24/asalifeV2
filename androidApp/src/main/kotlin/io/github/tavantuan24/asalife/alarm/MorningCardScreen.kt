@@ -43,6 +43,8 @@ internal fun MorningCardScreen(
     onUnlock: () -> Unit,
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
+    speaking: Boolean = false,
+    onHush: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val bubble = morningBubble(context, state)
@@ -97,6 +99,9 @@ internal fun MorningCardScreen(
         }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AsaPrimaryButton(stringResource(R.string.morning_unlock), onUnlock, Modifier.fillMaxWidth().testTag("morning_unlock"))
+            if (speaking) {
+                AsaTextButton(stringResource(R.string.morning_hush), onHush, Modifier.fillMaxWidth().testTag("morning_hush"))
+            }
             AsaTextButton(stringResource(R.string.morning_later), onLater, Modifier.fillMaxWidth().testTag("morning_later"))
         }
     }

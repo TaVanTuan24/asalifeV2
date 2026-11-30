@@ -29,7 +29,7 @@ internal class AlarmWeather(cache: File) {
         val forecastUrl = Uri.parse("https://api.open-meteo.com/v1/forecast").buildUpon()
             .appendQueryParameter("latitude", place.getDouble("latitude").toString())
             .appendQueryParameter("longitude", place.getDouble("longitude").toString())
-            .appendQueryParameter("daily", "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max")
+            .appendQueryParameter("daily", "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,uv_index_max")
             .appendQueryParameter("timezone", "auto")
             .appendQueryParameter("forecast_days", "8")
             .build()
@@ -46,7 +46,8 @@ internal class AlarmWeather(cache: File) {
         if (city.isBlank()) return null
         val record = read(file(city)) ?: return null
         val age = now - Instant.fromEpochMilliseconds(record.optLong("fetchedAt"))
-        if (age.isNegative() || age > 12.hours) return null
+        // A forecast from the evening before is still good for the morning.
+        if (age.isNegative() || age > 24.hours) return null
         return forecast(record, target)
     }
 
@@ -65,6 +66,7 @@ internal class AlarmWeather(cache: File) {
             low = value("temperature_2m_min"),
             high = value("temperature_2m_max"),
             rainPercent = value("precipitation_probability_max"),
+            uvIndex = value("uv_index_max"),
         )
     }
 

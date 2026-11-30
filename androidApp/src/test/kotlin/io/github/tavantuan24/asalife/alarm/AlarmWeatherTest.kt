@@ -36,18 +36,20 @@ class AlarmWeatherTest {
                   "weather_code": [0, 61],
                   "temperature_2m_min": [20, 24],
                   "temperature_2m_max": [28, 32],
-                  "precipitation_probability_max": [0, 75]
+                  "precipitation_probability_max": [0, 75],
+                  "uv_index_max": [9, 4]
                 }
               }
             }
             """.trimIndent(),
         )
         assertEquals(
-            "Hôm nay ở Đà Nẵng, có mưa. Nhiệt độ khoảng 24 đến 32 độ. Khả năng mưa khoảng 75 phần trăm.",
+            "Hôm nay ở Đà Nẵng có mưa, khoảng 24 đến 32 độ, khả năng mưa 75 phần trăm. " +
+                "Thời tiết dễ chịu, mặc đồ thoải mái là xinh rồi nè. Nhớ mang ô hoặc áo mưa theo nha.",
             weather.speech("Đà Nẵng", now, now),
         )
         assertNull(weather.speech("Hà Nội", now, now))
-        val afterExpiry = Instant.parse("2026-11-27T00:01:00Z")
+        val afterExpiry = Instant.parse("2026-11-27T12:01:00Z")
         assertNull(weather.speech("Đà Nẵng", afterExpiry, afterExpiry))
     }
 }
