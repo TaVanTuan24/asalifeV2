@@ -57,6 +57,7 @@ public final class AsaLive2DModel extends CubismUserModel {
     static final int PRIORITY_NORMAL = 2;
     private static final String GROUP_IDLE = "Idle";
     private static final String GROUP_TAP = "TapBody";
+    private static final String GROUP_WAVE = "Wave";
 
     private static final long LOW_HEAP_BYTES = 192L * 1024L * 1024L;
     private static final int MAX_TEXTURE_SAMPLE = 4;
@@ -199,6 +200,20 @@ public final class AsaLive2DModel extends CubismUserModel {
         if (modelSetting.getMotionCount(group) > 0 && startMotion(group, 0, PRIORITY_NORMAL) >= 0) {
             lastTapGroup = group;
         }
+    }
+
+    public void playWave() {
+        if (released || model == null || modelSetting == null) {
+            return;
+        }
+        if (modelSetting.getMotionCount(GROUP_WAVE) > 0) {
+            startMotion(GROUP_WAVE, 0, PRIORITY_NORMAL);
+        }
+    }
+
+    /** True while a reaction such as the wave plays; idle motions do not count. */
+    public boolean isReacting() {
+        return !released && motionManager.getCurrentPriority() >= PRIORITY_NORMAL;
     }
 
     public void release() {

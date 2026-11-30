@@ -48,11 +48,16 @@ internal class WallpaperRendering(
     private var reducedMotion = false
     private var locked = true
     private var stillFrameDrawn = false
+    private var wavePending = false
     @Volatile private var closed = false
 
-    /** Asa moves only on the lock screen or in the picker preview, and never under reduced motion. */
+    /**
+     * Asa moves only on the lock screen or in the picker preview, and never under reduced motion.
+     * A wave still running at unlock finishes first, so she does not freeze with her arm up.
+     */
     private val holdStill: Boolean
-        get() = reducedMotion || (!locked && targets.none { it.preview && it.visible })
+        get() = reducedMotion ||
+            (!locked && targets.none { it.preview && it.visible } && renderer?.isReacting() != true)
 
     private val frame = Runnable {
         frameQueued = false
@@ -69,6 +74,8 @@ internal class WallpaperRendering(
     }
 
     fun setScreen(interactive: Boolean, locked: Boolean) = update {
+        // Asa greets each time the screen turns on to the lock screen.
+        if (interactive && !this.interactive && locked) wavePending = true
         this.interactive = interactive
         this.locked = locked
         reducedMotion = isReducedMotion(context)
@@ -221,6 +228,10 @@ internal class WallpaperRendering(
             }
         }
         var current = renderer ?: return false
+        if (wavePending) {
+            wavePending = false
+            if (!reducedMotion) current.playWave()
+        }
         if (!drawModel(current, target, advanceMotion)) {
             val wasBase = loadedId == WallpaperModelStore.BASE_MODEL
             releaseModel()
