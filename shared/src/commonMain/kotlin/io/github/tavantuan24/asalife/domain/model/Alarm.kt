@@ -4,6 +4,12 @@ import io.github.tavantuan24.asalife.domain.alarm.AlarmLimits
 import io.github.tavantuan24.asalife.platform.AlarmRule
 import kotlin.time.Instant
 
+data class AsaWakeUp(val enabled: Boolean = false, val weatherCity: String = "") {
+    companion object {
+        const val MAX_CITY_LENGTH = 80
+    }
+}
+
 data class Alarm(
     val id: String,
     val userId: String,
@@ -18,6 +24,7 @@ data class Alarm(
     val scheduledTriggerAt: Instant?,
     /** Stop needs three taps on Asa; the ringing notice has no stop action. */
     val dismissChallenge: Boolean = false,
+    val asaWakeUp: AsaWakeUp = AsaWakeUp(),
 ) {
     fun toRule(): AlarmRule = AlarmRule(
         id = id,
@@ -26,6 +33,7 @@ data class Alarm(
         weekdays = weekdays,
         enabled = enabled,
         speechAssetKey = speechAssetKey,
+        asaWakeUp = asaWakeUp.enabled,
     )
 }
 
@@ -37,6 +45,7 @@ data class AlarmDraft(
     val weekdays: Int = 0,
     val enabled: Boolean = true,
     val dismissChallenge: Boolean = false,
+    val asaWakeUp: AsaWakeUp = AsaWakeUp(),
 )
 
 sealed interface SaveAlarmResult {

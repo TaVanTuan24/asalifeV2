@@ -43,11 +43,16 @@ import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
 import io.github.tavantuan24.asalife.domain.alarm.WeekdayMask
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.feature.schedule.talkBackEnabled
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.feature.settings.ToggleRow
 import io.github.tavantuan24.asalife.resources.alarm_challenge_help
 import io.github.tavantuan24.asalife.resources.alarm_challenge_label
+import io.github.tavantuan24.asalife.resources.alarm_asa_wake_up_help
+import io.github.tavantuan24.asalife.resources.alarm_asa_wake_up_label
+import io.github.tavantuan24.asalife.resources.alarm_weather_city_help
+import io.github.tavantuan24.asalife.resources.alarm_weather_city_label
 import io.github.tavantuan24.asalife.resources.alarm_repeat_everyday
 import io.github.tavantuan24.asalife.resources.alarm_repeat_weekend
 import io.github.tavantuan24.asalife.resources.alarms_label
@@ -153,6 +158,9 @@ fun AlarmEditScreen(
                         ChallengeSection(draft.dismissChallenge) { if (!busy) onChange(draft.copy(dismissChallenge = it)) }
                     }
                 }
+                AsaCard(Modifier.fillMaxWidth()) {
+                    WakeUpSection(draft.asaWakeUp, enabled = !busy) { onChange(draft.copy(asaWakeUp = it)) }
+                }
                 state.message?.let { code ->
                     AsaStatusMessage(
                         text = alarmEditMessage(code),
@@ -221,6 +229,32 @@ private fun ChallengeSection(checked: Boolean, onChange: (Boolean) -> Unit) {
                 stringResource(Res.string.alarm_challenge_help),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Asa says the time, today's schedule, the weather and what to wear. */
+@Composable
+private fun WakeUpSection(value: AsaWakeUp, enabled: Boolean, onChange: (AsaWakeUp) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+        ToggleRow(Res.string.alarm_asa_wake_up_label, value.enabled, "alarm_asa_wake_up") {
+            if (enabled) onChange(value.copy(enabled = it))
+        }
+        Text(
+            stringResource(Res.string.alarm_asa_wake_up_help),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (value.enabled) {
+            OutlinedTextField(
+                value = value.weatherCity,
+                onValueChange = { onChange(value.copy(weatherCity = it.take(AsaWakeUp.MAX_CITY_LENGTH))) },
+                label = { Text(stringResource(Res.string.alarm_weather_city_label)) },
+                supportingText = { Text(stringResource(Res.string.alarm_weather_city_help)) },
+                singleLine = true,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().testTag("alarm_weather_city"),
             )
         }
     }

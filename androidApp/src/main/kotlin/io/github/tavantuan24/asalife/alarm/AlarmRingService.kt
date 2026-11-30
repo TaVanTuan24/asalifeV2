@@ -6,15 +6,24 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import io.github.tavantuan24.asalife.AsaLifeApplication
+import io.github.tavantuan24.asalife.app.AppContainer
+import java.io.File
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 /**
@@ -28,6 +37,8 @@ class AlarmRingService : Service() {
     private val jobs = mutableMapOf<String, Job>()
     private val ringers = mutableMapOf<String, AlarmRinger>()
     private val generations = mutableMapOf<String, Int>()
+    /** Asa's wake-up talk; a stop lets it finish, a snooze or a timeout ends it. */
+    private val briefings = mutableMapOf<String, Job>()
     /** Scheduled time of the occurrence whose ring job owns this alarm's job and audio. */
     private val owners = mutableMapOf<String, Long>()
     /** That occurrence's ringing notification, so a stale command does not replace it. */
@@ -52,11 +63,12 @@ class AlarmRingService : Service() {
             action == AlarmIntents.ACTION_SNOOZE ||
             action == AlarmIntents.ACTION_TIMEOUT
         val owner = alarmId?.let { owners[it] }
+        if (!quiet && alarmId != null && owner == scheduledAt && jobs.containsKey(alarmId)) return START_NOT_STICKY
         // Stop/snooze/timeout for an older occurrence must not touch the newer ring's job, audio or schedules.
         val stale = quiet && owner != null && owner != scheduledAt
         AlarmProcessStart.markBackground(if (stale) null else alarmId, scheduledAt)
         val placeholder = when {
-            stale -> alarmId?.let { shown[it] } ?: notifier.quiet("Báo thức")
+            stale -> shown[alarmId] ?: notifier.quiet("Báo thức")
             quiet -> notifier.quiet("Báo thức")
             else -> notifier.ringing(
                 alarmId = alarmId ?: "pending",
@@ -143,6 +155,8 @@ class AlarmRingService : Service() {
     }
 
     override fun onDestroy() {
+        briefings.values.forEach { it.cancel() }
+        briefings.clear()
         jobs.values.forEach { it.cancel() }
         jobs.clear()
         scope.cancel()
@@ -173,11 +187,64 @@ class AlarmRingService : Service() {
         shown[alarmId] = notification
         acquireWakeLock()
         AlarmRingingNow.set(alarmId, scheduledAt)
-        play(alarmId)
-        if (started.waitMillis > 0L) delay(started.waitMillis)
-        stopRinger(alarmId, scheduledAt)
+        val app = applicationContext as? AsaLifeApplication
+        val snoozed = resume || started.snoozeCount > 0
+        // Without a clip from the Ami voice the bundled greeting plays, as with Asa off.
+        val voiced = started.asaWakeUp && app != null &&
+            runCatching { app.asaWakeUpBriefing.genericGreeting(snoozed) }.getOrNull() != null
+        try {
+            val ringer = play(alarmId, usePlaceholder = !voiced)
+            if (voiced && app != null) {
+                briefings[alarmId] = scope.launch { brief(app, ringer, alarmId, scheduledAt, snoozed) }
+            }
+            if (started.waitMillis > 0L) delay(started.waitMillis)
+        } finally {
+            stopRinger(alarmId, scheduledAt, keepVoice = true)
+        }
         finishTimeout(alarmId, scheduledAt)
     }
+
+    /** Greeting with the time first, then today's schedule, the weather and what to wear. */
+    private suspend fun brief(
+        app: AsaLifeApplication,
+        ringer: AlarmRinger,
+        alarmId: String,
+        scheduledAt: Long,
+        snoozed: Boolean,
+    ) {
+        val self = currentCoroutineContext()[Job]
+        self?.let(AsaBriefingNow::track)
+        try {
+            delay(2_000)
+            val briefing = app.asaWakeUpBriefing
+            val container = if (deviceUserUnlocked()) app.appContainer else null
+            val ringAt = Instant.fromEpochMilliseconds(if (snoozed) System.currentTimeMillis() else scheduledAt)
+            coroutineScope {
+                val sections = container?.let {
+                    async { withTimeoutOrNull(1_500) { safeSections(briefing, it, alarmId) }.orEmpty() }
+                }
+                briefing.greeting(container, alarmId, ringAt, snoozed)?.let { ringer.speak(listOf(it)) }
+                ringer.speak(sections?.await().orEmpty())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The alarm keeps ringing if speech is unavailable.
+        } finally {
+            if (briefings[alarmId] === self) briefings.remove(alarmId)
+            // Still ringing: the ringer stays. After a stop it was only silenced for Asa, so release it now.
+            if (ringers[alarmId] !== ringer) ringer.stop()
+        }
+    }
+
+    private suspend fun safeSections(briefing: AsaWakeUpBriefing, container: AppContainer, alarmId: String): List<File> =
+        try {
+            briefing.sections(container, alarmId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
 
     private suspend fun finishTimeout(alarmId: String, scheduledAt: Long) {
         stopRinger(alarmId, scheduledAt)
@@ -187,9 +254,11 @@ class AlarmRingService : Service() {
     }
 
     private suspend fun dismiss(alarmId: String, scheduledAt: Long) {
-        stopRinger(alarmId, scheduledAt)
+        stopRinger(alarmId, scheduledAt, keepVoice = true)
         AlarmActions.dismiss(this, alarmId, scheduledAt)
         notifier.cancel(alarmId)
+        // The user is awake now: Asa finishes the schedule and weather while the service stays up.
+        briefings[alarmId]?.let { talk -> withTimeoutOrNull(BRIEFING_AFTER_STOP_MILLIS) { talk.join() } ?: talk.cancel() }
     }
 
     private suspend fun snooze(alarmId: String, scheduledAt: Long) {
@@ -198,26 +267,31 @@ class AlarmRingService : Service() {
         notifier.cancel(alarmId)
     }
 
-    private suspend fun play(alarmId: String) {
+    private suspend fun play(alarmId: String, usePlaceholder: Boolean): AlarmRinger {
         val generation = (generations[alarmId] ?: 0) + 1
         generations[alarmId] = generation
         ringers.remove(alarmId)?.stop()
+        briefings.remove(alarmId)?.cancel()
         val created = AlarmRinger(this)
         ringers[alarmId] = created
-        created.start()
+        created.start(usePlaceholder)
         if (generations[alarmId] != generation) created.stop()
+        return created
     }
 
     /** Test seam: the occurrence whose ringer is playing for [alarmId], or null. */
     internal fun playingOccurrence(alarmId: String): Long? =
         owners[alarmId]?.takeIf { ringers.containsKey(alarmId) }
 
-    private fun stopRinger(alarmId: String, scheduledAt: Long) {
+    /** [keepVoice]: a stop, or the ring job ending, lets Asa's briefing go on without the chime. */
+    private fun stopRinger(alarmId: String, scheduledAt: Long, keepVoice: Boolean = false) {
         AlarmRingingNow.clear(alarmId, scheduledAt)
         val owner = owners[alarmId]
         if (owner != null && owner != scheduledAt) return
         generations[alarmId] = (generations[alarmId] ?: 0) + 1
-        ringers.remove(alarmId)?.stop()
+        if (!keepVoice) briefings.remove(alarmId)?.cancel()
+        val ringer = ringers.remove(alarmId) ?: return
+        if (briefings[alarmId]?.isActive == true) ringer.silence() else ringer.stop()
     }
 
     private fun enterForeground(alarmId: String, notification: Notification): Boolean {
@@ -250,6 +324,11 @@ class AlarmRingService : Service() {
                 wakeLock = created
             })
         lock.acquire(AlarmSessionStateMachine.RING_TIMEOUT_MINUTES.minutes.inWholeMilliseconds)
+    }
+
+    private companion object {
+        /** Long enough for the greeting, three schedule items and the weather. */
+        const val BRIEFING_AFTER_STOP_MILLIS = 3L * 60 * 1000
     }
 
     private fun releaseWakeLock() {

@@ -52,6 +52,9 @@ interface AlarmDao {
         dismissChallenge: Boolean,
     ): Int
 
+    @Query("UPDATE alarms SET asaWakeUp = :enabled, weatherCity = :weatherCity WHERE id = :id")
+    suspend fun updateAsaWakeUp(id: String, enabled: Boolean, weatherCity: String)
+
     @Query("DELETE FROM alarms WHERE id = :id")
     suspend fun delete(id: String)
 

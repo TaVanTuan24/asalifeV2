@@ -68,14 +68,24 @@ class DirectBootPlannerTest {
     }
 
     @Test
-    fun challengeFlag_roundTrips_andOldRowsReadAsOneTapStop() {
-        val withChallenge = DirectBootSchedule(listOf(alarm().copy(dismissChallenge = true)), emptyList())
-        assertTrue(DirectBootCodec.decode(DirectBootCodec.encode(withChallenge)).alarms.single().dismissChallenge)
-        // A file written before the challenge existed has no 14th field.
-        val legacy = DirectBootCodec.encode(DirectBootSchedule(listOf(alarm()), emptyList()))
-            .lines().joinToString("\n") { if (it.startsWith("A|")) it.substringBeforeLast('|') else it }
+    fun challengeAndAsaFlagsRoundTrip_andOlderRowsDefaultMissingFlagsToOff() {
+        val withOptions = alarm().copy(dismissChallenge = true, asaWakeUp = true)
+        val encoded = DirectBootCodec.encode(DirectBootSchedule(listOf(withOptions), emptyList()))
+        assertEquals(withOptions, DirectBootCodec.decode(encoded).alarms.single())
+
+        val beforeAsa = encoded.lines().joinToString("\n") {
+            if (it.startsWith("A|")) it.substringBeforeLast('|') else it
+        }
+        val withChallengeOnly = DirectBootCodec.decode(beforeAsa).alarms.single()
+        assertTrue(withChallengeOnly.dismissChallenge)
+        assertFalse(withChallengeOnly.asaWakeUp)
+
+        val legacy = beforeAsa.lines().joinToString("\n") {
+            if (it.startsWith("A|")) it.substringBeforeLast('|') else it
+        }
         val decoded = DirectBootCodec.decode(legacy).alarms.single()
         assertFalse(decoded.dismissChallenge)
+        assertFalse(decoded.asaWakeUp)
         assertEquals(alarm().snoozeCount, decoded.snoozeCount)
     }
 

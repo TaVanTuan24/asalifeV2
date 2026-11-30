@@ -12,6 +12,7 @@ data class AlarmRule(
     val weekdays: Int,
     val enabled: Boolean,
     val speechAssetKey: String,
+    val asaWakeUp: Boolean = false,
 )
 
 sealed interface ScheduleResult {

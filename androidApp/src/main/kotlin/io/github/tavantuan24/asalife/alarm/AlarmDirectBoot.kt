@@ -59,6 +59,7 @@ object AlarmDirectBoot {
         var nextRule: AlarmRule? = null
         var snoozeCount = 0
         var challenge = false
+        var asaWakeUp = false
         store.update { current ->
             val alarm = current.alarms.firstOrNull { it.id == alarmId }
             if (alarm == null) {
@@ -73,6 +74,7 @@ object AlarmDirectBoot {
             }
             snoozeCount = alarm.snoozeCount
             challenge = alarm.dismissChallenge
+            asaWakeUp = alarm.asaWakeUp
             val updated = DirectBootMutations.fire(current, alarmId, scheduledAt, time.instant, time.zone, resume)
             val row = updated.alarms.firstOrNull { it.id == alarmId }
             if (row == null || !row.enabled) cancelFire = true else nextRule = row.toRule()
@@ -97,6 +99,8 @@ object AlarmDirectBoot {
             snoozeAllowed = snoozeCount < AlarmSessionStateMachine.MAX_SNOOZES,
             waitMillis = wait.coerceAtLeast(0L),
             dismissChallenge = challenge,
+            asaWakeUp = asaWakeUp,
+            snoozeCount = snoozeCount,
         )
     }
 
@@ -139,4 +143,5 @@ private fun io.github.tavantuan24.asalife.domain.alarm.DirectBootAlarm.toRule():
     weekdays = weekdays,
     enabled = enabled,
     speechAssetKey = speechAssetKey,
+    asaWakeUp = asaWakeUp,
 )

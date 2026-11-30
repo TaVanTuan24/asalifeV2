@@ -92,7 +92,7 @@ class Migration12To13Test {
         assertEquals(true, migrated.settingsDao().find("skip")?.profileIncomplete)
         assertEquals(false, migrated.settingsDao().find("done")?.profileIncomplete)
         assertEquals("DARK", migrated.settingsDao().find("skip")?.themeChoice)
-        assertEquals(21L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(22L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
@@ -134,8 +134,8 @@ class Migration12To13Test {
                 "shop_items" -> rows.filterNot { it.substringBefore('|') in ShopSeeds.gifted }
                 // Reopening also gifts those outfits.
                 "inventory_entries" -> rows - ShopSeeds.gifted.map { "lan|$it|1" }.toSet()
-                // v19 adds alarms.dismissChallenge = 0 at the end of each row.
-                "alarms" -> rows.map { it.removeSuffix("|0") }
+                // The current schema appends the default dismiss challenge, Asa switch and city.
+                "alarms" -> rows.map { it.removeSuffix("|0|0|") }
                 else -> rows
             }
         })
@@ -192,7 +192,7 @@ class Migration12To13Test {
         assertEquals(false, profile.nameProvided)
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM user_profiles") })
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM wallet_transactions WHERE type = 'GIFT'") })
-        assertEquals(21L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(22L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
         legacy.close()
     }
 
@@ -237,7 +237,7 @@ class Migration12To13Test {
         assertEquals(before, snapshot(file))
         raw(file) { it.execSQL("DROP TRIGGER wp2_abort_welcome") }
         val recovered = createAndroidDatabase(androidx.test.core.app.ApplicationProvider.getApplicationContext(), file, Dispatchers.IO, fixture.time)
-        assertEquals(21L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(22L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         assertEquals(true, recovered.settingsDao().onboardingComplete("lan"))
         assertEquals("Lan", recovered.profileDao().findProfile()?.displayName)
         assertEquals(21, recovered.profileDao().findProfile()?.ageYears)

@@ -23,6 +23,8 @@ data class RingStart(
     val snoozeAllowed: Boolean,
     val waitMillis: Long,
     val dismissChallenge: Boolean = false,
+    val asaWakeUp: Boolean = false,
+    val snoozeCount: Int = 0,
 )
 
 fun Context.deviceUserUnlocked(): Boolean =
@@ -83,6 +85,8 @@ object AlarmActions {
                 snoozeAllowed = AlarmSessionStateMachine.canSnooze(session),
                 waitMillis = wait.coerceAtLeast(0L),
                 dismissChallenge = alarm?.dismissChallenge == true,
+                asaWakeUp = alarm?.asaWakeUp?.enabled == true,
+                snoozeCount = session.snoozeCount,
             )
         }
     }

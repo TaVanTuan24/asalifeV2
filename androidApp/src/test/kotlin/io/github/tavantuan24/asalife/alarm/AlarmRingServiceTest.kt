@@ -8,8 +8,10 @@ import android.os.Looper
 import io.github.tavantuan24.asalife.domain.alarm.AlarmPhase
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import java.io.File
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -24,6 +26,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.util.DataSource
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = TestAsaLifeApplication::class)
@@ -33,6 +37,7 @@ class AlarmRingServiceTest {
         // A command still inside AlarmActions holds this process-wide lock; leaving it held hangs later tests.
         pumpMainUntil { !AlarmCoordination.mutex.isLocked }
         AlarmRingingNow.clearAll()
+        AsaBriefingNow.hush()
     }
 
     @Test
@@ -75,6 +80,79 @@ class AlarmRingServiceTest {
         assertNull(AlarmRingingNow.current())
         assertTrue(timeouts(app, id).isEmpty())
         controller.destroy()
+    }
+
+    @Test
+    fun repeatedFireDuringAsaRing_keepsTheCurrentRingingSession() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.ownedContainer.profileRepository.initialize()
+        val draft = AlarmDraft(hour = 7, minute = 0, weekdays = 127, asaWakeUp = AsaWakeUp(enabled = true))
+        val alarm = (app.ownedContainer.alarmRepository.upsert(draft) as SaveAlarmResult.Saved).alarm
+        val at = app.epochMillis + 60 * 60 * 1000L
+        val fire = command(app, AlarmIntents.ACTION_FIRE, alarm.id, at)
+        val controller = Robolectric.buildService(AlarmRingService::class.java, fire).create()
+        controller.startCommand(0, 1)
+        val service = controller.get()
+        pumpMainUntil { service.playingOccurrence(alarm.id) == at }
+
+        val notification = shadowOf(service).lastForegroundNotification
+        service.onStartCommand(fire, 0, 2)
+        settle()
+        assertTrue(shadowOf(service).lastForegroundNotification === notification)
+        assertEquals(at, service.playingOccurrence(alarm.id))
+
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, alarm.id, at), 0, 3)
+        pumpMainUntil { phase(app, alarm.id, at) == AlarmPhase.DISMISSED }
+        assertNull(service.playingOccurrence(alarm.id))
+        controller.destroy()
+    }
+
+    @Test
+    fun asaKeepsTalkingAfterAStop_untilHushed() = runBlocking<Unit> {
+        val (app, id, at) = voicedAlarm()
+        val controller = Robolectric.buildService(AlarmRingService::class.java, command(app, AlarmIntents.ACTION_FIRE, id, at)).create()
+        controller.startCommand(0, 1)
+        val service = controller.get()
+        pumpMainUntil { service.playingOccurrence(id) == at }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2_100))
+        pumpMainUntil { AsaBriefingNow.speaking.value }
+
+        service.onStartCommand(command(app, AlarmIntents.ACTION_DISMISS, id, at), 0, 2)
+        pumpMainUntil { phase(app, id, at) == AlarmPhase.DISMISSED && service.playingOccurrence(id) == null }
+        settle()
+        assertTrue(AsaBriefingNow.speaking.value, "the briefing goes on after the stop")
+
+        AsaBriefingNow.hush()
+        pumpMainUntil { !AsaBriefingNow.speaking.value }
+        controller.destroy()
+    }
+
+    @Test
+    fun snoozeEndsAsasTalk() = runBlocking<Unit> {
+        val (app, id, at) = voicedAlarm()
+        val controller = Robolectric.buildService(AlarmRingService::class.java, command(app, AlarmIntents.ACTION_FIRE, id, at)).create()
+        controller.startCommand(0, 1)
+        val service = controller.get()
+        pumpMainUntil { service.playingOccurrence(id) == at }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2_100))
+        pumpMainUntil { AsaBriefingNow.speaking.value }
+
+        service.onStartCommand(command(app, AlarmIntents.ACTION_SNOOZE, id, at), 0, 2)
+        pumpMainUntil { phase(app, id, at) == AlarmPhase.SNOOZED && !AsaBriefingNow.speaking.value }
+        controller.destroy()
+    }
+
+    /** An Asa alarm with the generic greeting already made by the Ami voice: a long clip, so it is still playing. */
+    private suspend fun voicedAlarm(): Triple<TestAsaLifeApplication, String, Long> {
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.ownedContainer.profileRepository.initialize()
+        val draft = AlarmDraft(hour = 7, minute = 0, weekdays = 127, asaWakeUp = AsaWakeUp(enabled = true))
+        val id = (app.ownedContainer.alarmRepository.upsert(draft) as SaveAlarmResult.Saved).alarm.id
+        val clip = File(File(app.createDeviceProtectedStorageContext().filesDir, "asa-wake-up"), "greeting-v2.wav")
+        clip.parentFile?.mkdirs()
+        clip.writeBytes(ByteArray(100))
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(clip.absolutePath), ShadowMediaPlayer.MediaInfo(60_000, 0))
+        return Triple(app, id, app.epochMillis + 60 * 60 * 1000L)
     }
 
     @Test

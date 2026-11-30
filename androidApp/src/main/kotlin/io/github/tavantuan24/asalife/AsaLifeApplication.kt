@@ -9,8 +9,10 @@ import androidx.work.WorkManager
 import io.github.tavantuan24.asalife.alarm.AlarmCoordination
 import io.github.tavantuan24.asalife.alarm.AlarmMissAnnouncer
 import io.github.tavantuan24.asalife.alarm.AlarmProcessStart
+import io.github.tavantuan24.asalife.alarm.AsaWakeUpBriefing
 import io.github.tavantuan24.asalife.alarm.deviceUserUnlocked
 import io.github.tavantuan24.asalife.alarm.mirrorDirectBoot
+import io.github.tavantuan24.asalife.alarm.observeAsaWakeUpInputs
 import io.github.tavantuan24.asalife.alarm.reconcileHoldingLock
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.backup.RestoreMarker
@@ -33,6 +35,7 @@ import kotlinx.coroutines.sync.withLock
 
 open class AsaLifeApplication : Application() {
     val floatingAsaHub: FloatingAsaHub = FloatingAsaHub()
+    internal val asaWakeUpBriefing by lazy { AsaWakeUpBriefing(this) }
     private var owned: AndroidAppContainer? = null
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -111,6 +114,9 @@ open class AsaLifeApplication : Application() {
             runCatching { reminders.observeRules().collect { runCatching { scheduleNow.refresh() } } }
         }
         if (AlarmProcessStart.backgroundComponent) return
+        // After the early return: a ringing alarm must not load the Ami model next to its ringer.
+        // A process an alarm started relies on AsaWakeUpWorker, 30 minutes before each ring.
+        appScope.launch { asaWakeUpBriefing.observeAsaWakeUpInputs(container) }
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
     }
