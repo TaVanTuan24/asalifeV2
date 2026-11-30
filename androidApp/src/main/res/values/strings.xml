@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AsaLife</string>
+    <string name="asa_wallpaper_title">Asa trên màn hình khóa</string>
+    <string name="asa_wallpaper_description">Chọn Màn hình khóa hoặc Màn hình chính và màn hình khóa trong trình chọn của Android.</string>
+    <string name="asa_wallpaper_preview">Xem trước và đặt hình nền</string>
+    <string name="asa_wallpaper_unavailable">Thiết bị không hỗ trợ hình nền động hoặc đang chặn đổi hình nền.</string>
+    <string name="asa_wallpaper_picker_unavailable">Không mở được trình chọn hình nền động trên thiết bị này.</string>
     <string name="nudge_channel">Nhắc của Asa</string>
     <string name="focus_channel">Tập trung</string>
     <string name="schedule_reminder_channel">Nhắc lịch</string>

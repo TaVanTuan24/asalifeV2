@@ -13,7 +13,7 @@ actual fun rememberReducedMotion(): Boolean {
     return remember(context) { isReducedMotion(context) }
 }
 
-internal fun isReducedMotion(context: Context): Boolean {
+fun isReducedMotion(context: Context): Boolean {
     val scale = runCatching {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE)
     }.getOrDefault(1f)

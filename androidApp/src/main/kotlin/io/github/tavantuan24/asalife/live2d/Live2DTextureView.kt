@@ -2,8 +2,7 @@ package io.github.tavantuan24.asalife.live2d
 
 import android.content.Context
 import android.graphics.SurfaceTexture
-import android.opengl.EGL14
-import android.opengl.EGLConfig
+import android.opengl.EGLSurface
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
@@ -435,98 +434,41 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
     )
 
     private class EglSession {
-        private var display = EGL14.EGL_NO_DISPLAY
-        private var context = EGL14.EGL_NO_CONTEXT
-        private var surface = EGL14.EGL_NO_SURFACE
-        private var config: EGLConfig? = null
+        private val context = Live2DEglContext()
+        private var surface: EGLSurface? = null
         private var window: Surface? = null
 
-        fun hasContext(): Boolean = context != EGL14.EGL_NO_CONTEXT
+        fun hasContext(): Boolean = context.hasContext()
 
-        fun start() {
-            display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-            if (display == EGL14.EGL_NO_DISPLAY) fail("eglGetDisplay")
-            val version = IntArray(2)
-            if (!EGL14.eglInitialize(display, version, 0, version, 1)) fail("eglInitialize")
-            val attribs = intArrayOf(
-                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT,
-                EGL14.EGL_RED_SIZE, 8,
-                EGL14.EGL_GREEN_SIZE, 8,
-                EGL14.EGL_BLUE_SIZE, 8,
-                EGL14.EGL_ALPHA_SIZE, 8,
-                EGL14.EGL_DEPTH_SIZE, 16,
-                EGL14.EGL_STENCIL_SIZE, 0,
-                EGL14.EGL_NONE,
-            )
-            val configs = arrayOfNulls<EGLConfig>(1)
-            val count = IntArray(1)
-            if (!EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, count, 0) || count[0] < 1) {
-                fail("eglChooseConfig")
-            }
-            config = configs[0]
-            val contextAttribs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
-            context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, contextAttribs, 0)
-            if (context == EGL14.EGL_NO_CONTEXT) fail("eglCreateContext")
-        }
+        fun start() = context.start()
 
         fun createWindow(texture: SurfaceTexture) {
             destroyWindow()
             val holder = Surface(texture)
             window = holder
-            val attribs = intArrayOf(EGL14.EGL_NONE)
-            surface = EGL14.eglCreateWindowSurface(display, config, holder, attribs, 0)
-            if (surface == EGL14.EGL_NO_SURFACE) fail("eglCreateWindowSurface")
-            makeCurrent(surface)
+            val target = context.createWindow(holder)
+            surface = target
+            context.makeCurrent(target)
         }
 
         fun destroyWindow() {
-            if (display == EGL14.EGL_NO_DISPLAY) return
-            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-            if (surface != EGL14.EGL_NO_SURFACE) {
-                EGL14.eglDestroySurface(display, surface)
-                surface = EGL14.EGL_NO_SURFACE
-            }
+            surface?.let(context::destroySurface)
+            surface = null
             window?.release()
             window = null
         }
 
         fun ensureCurrent() {
-            if (context == EGL14.EGL_NO_CONTEXT) return
-            if (surface != EGL14.EGL_NO_SURFACE) {
-                makeCurrent(surface)
-                return
-            }
-            val attribs = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
-            val pbuffer = EGL14.eglCreatePbufferSurface(display, config, attribs, 0)
-            if (pbuffer == EGL14.EGL_NO_SURFACE) fail("eglCreatePbufferSurface")
-            surface = pbuffer
-            makeCurrent(pbuffer)
+            if (!hasContext()) return
+            val target = surface ?: context.createPbuffer().also { surface = it }
+            context.makeCurrent(target)
         }
 
-        fun swap() {
-            if (!EGL14.eglSwapBuffers(display, surface)) fail("eglSwapBuffers")
-        }
+        fun swap() = context.swap(checkNotNull(surface))
 
         fun release() {
             destroyWindow()
-            if (display != EGL14.EGL_NO_DISPLAY && context != EGL14.EGL_NO_CONTEXT) {
-                EGL14.eglDestroyContext(display, context)
-                context = EGL14.EGL_NO_CONTEXT
-            }
-            if (display != EGL14.EGL_NO_DISPLAY) {
-                EGL14.eglTerminate(display)
-                display = EGL14.EGL_NO_DISPLAY
-            }
-        }
-
-        private fun makeCurrent(target: android.opengl.EGLSurface) {
-            if (!EGL14.eglMakeCurrent(display, target, target, context)) fail("eglMakeCurrent")
-        }
-
-        private fun fail(operation: String): Nothing {
-            val code = EGL14.eglGetError()
-            throw IllegalStateException("$operation 0x${Integer.toHexString(code)}")
+            context.release()
         }
     }
 

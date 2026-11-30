@@ -12,6 +12,7 @@ import android.content.Context;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.opengl.GLES20;
 import android.opengl.GLUtils;
 import android.util.Log;
@@ -51,6 +52,7 @@ import java.util.Map;
  * the sprite instead.
  */
 public final class AsaLive2DModel extends CubismUserModel {
+    public static final int WALLPAPER_BACKGROUND_COLOR = 0xff17192b;
     static final int PRIORITY_IDLE = 1;
     static final int PRIORITY_NORMAL = 2;
     private static final String GROUP_IDLE = "Idle";
@@ -63,6 +65,7 @@ public final class AsaLive2DModel extends CubismUserModel {
     private final String modelJsonPath;
     private final String modelDirectory;
     private final int textureSampleSize;
+    private final boolean wallpaper;
     private ICubismModelSetting modelSetting;
     private String lastTapGroup;
     private final Map<String, CubismMotion> motions = new HashMap<String, CubismMotion>();
@@ -87,10 +90,11 @@ public final class AsaLive2DModel extends CubismUserModel {
         return 1;
     }
 
-    public AsaLive2DModel(AssetManager assets, String modelJsonPath, int textureSampleSize) {
+    public AsaLive2DModel(AssetManager assets, String modelJsonPath, int textureSampleSize, boolean wallpaper) {
         this.assets = assets;
         this.modelJsonPath = modelJsonPath;
         this.textureSampleSize = textureSampleSize < 1 ? 1 : textureSampleSize;
+        this.wallpaper = wallpaper;
         int slash = modelJsonPath.lastIndexOf('/');
         this.modelDirectory = slash < 0 ? "" : modelJsonPath.substring(0, slash + 1);
     }
@@ -133,7 +137,7 @@ public final class AsaLive2DModel extends CubismUserModel {
         }
     }
 
-    public void onDrawFrame() {
+    public void onDrawFrame(boolean advanceMotion) {
         if (released) {
             return;
         }
@@ -144,17 +148,31 @@ public final class AsaLive2DModel extends CubismUserModel {
             return;
         }
         GLES20.glViewport(0, 0, viewWidth, viewHeight);
-        // TextureView cannot show a background drawable. Alpha 0 lets the room through.
-        GLES20.glClearColor(0f, 0f, 0f, 0f);
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        if (wallpaper) {
+            clearWallpaperBackground();
+        } else {
+            // Alpha 0 lets the room show through the TextureView.
+            GLES20.glClearColor(0f, 0f, 0f, 0f);
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        }
 
         CubismOffscreenManagerAndroid.getInstance().beginFrameProcess();
-        if (motionAllowed) {
+        if (motionAllowed && advanceMotion) {
             updateMotion(deltaSeconds);
         }
         draw(buildProjection());
         CubismOffscreenManagerAndroid.getInstance().endFrameProcess();
         CubismOffscreenManagerAndroid.getInstance().releaseStaleRenderTextures();
+    }
+
+    public static void clearWallpaperBackground() {
+        GLES20.glClearColor(
+            Color.red(WALLPAPER_BACKGROUND_COLOR) / 255f,
+            Color.green(WALLPAPER_BACKGROUND_COLOR) / 255f,
+            Color.blue(WALLPAPER_BACKGROUND_COLOR) / 255f,
+            1f
+        );
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
     }
 
     private float deltaSeconds;
@@ -416,6 +434,10 @@ public final class AsaLive2DModel extends CubismUserModel {
         } else {
             getModelMatrix().setHeight(2.0f);
             projection.scale(1.0f / aspect, 1.0f);
+        }
+        if (wallpaper) {
+            projection.scaleRelative(0.70f, 0.70f);
+            projection.translateY(-0.36f);
         }
         return projection;
     }

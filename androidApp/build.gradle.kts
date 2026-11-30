@@ -34,6 +34,7 @@ android {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
         val live2dEnabled = providers.gradleProperty("asalife.live2d").orNull != "false"
+        manifestPlaceholders["asaLiveWallpaperEnabled"] = live2dEnabled.toString()
         val preferAsa = providers.gradleProperty("asalife.live2d.preferAsa").orNull != "false"
         buildConfigField("boolean", "LIVE2D_ENABLED", live2dEnabled.toString())
         buildConfigField("boolean", "LIVE2D_PREFER_ASA", preferAsa.toString())
