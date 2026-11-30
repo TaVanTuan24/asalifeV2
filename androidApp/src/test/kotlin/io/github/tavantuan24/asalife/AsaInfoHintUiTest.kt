@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.components.AsaInfoHint
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
@@ -48,6 +49,16 @@ class AsaInfoHintUiTest {
         composeRule.onNodeWithContentDescription(text).assertHasClickAction().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    @Test
+    fun focus_doesNotOpenBubble() {
+        // When a goal editor closes, focus can land on a nearby (!); that must not pop its bubble.
+        val text = "Đánh dấu khi bạn đã thức dậy."
+        setContent { AsaInfoHint(text) }
+        composeRule.onNodeWithContentDescription(text).requestFocus()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

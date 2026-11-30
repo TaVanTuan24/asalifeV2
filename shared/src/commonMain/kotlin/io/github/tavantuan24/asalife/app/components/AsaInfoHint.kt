@@ -40,6 +40,8 @@ fun AsaInfoHint(text: String, modifier: Modifier = Modifier) {
         tooltip = { RichTooltip { Text(text) } },
         state = state,
         modifier = modifier,
+        // Only a tap (or Enter) opens it: focus moving here after a dialog closes must not pop a bubble.
+        enableUserInput = false,
     ) {
         Box(
             Modifier
