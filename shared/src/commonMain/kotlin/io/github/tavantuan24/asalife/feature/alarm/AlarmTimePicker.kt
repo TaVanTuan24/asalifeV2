@@ -27,6 +27,7 @@ import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.alarm_time_wheel
 import io.github.tavantuan24.asalife.resources.wp4_dial_cancel
 import io.github.tavantuan24.asalife.resources.wp4_dial_confirm
 import io.github.tavantuan24.asalife.resources.wp4_hour
@@ -61,6 +62,8 @@ internal fun AlarmTimePicker(
     preferNumeric: Boolean = false,
     /** Apply dial moves at once and drop confirm/cancel; for forms where closing the picker means done. */
     liveCommit: Boolean = false,
+    /** Scroll columns in place of the dial; they always apply at once. */
+    wheel: Boolean = false,
 ) {
     var mode by rememberSaveable { mutableStateOf(if (preferNumeric) "numeric" else "auto") }
     val numeric = when (mode) {
@@ -71,7 +74,7 @@ internal fun AlarmTimePicker(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap)) {
             AsaChoiceChip(
-                label = stringResource(Res.string.wp4_time_dial),
+                label = stringResource(if (wheel) Res.string.alarm_time_wheel else Res.string.wp4_time_dial),
                 selected = !numeric,
                 enabled = enabled,
                 onClick = { mode = "dial" },
@@ -100,6 +103,8 @@ internal fun AlarmTimePicker(
                 label = { Text(stringResource(Res.string.wp4_minute)) },
                 modifier = Modifier.fillMaxWidth().testTag("alarm_minute_input"),
             )
+        } else if (wheel) {
+            AlarmTimeWheel(value, onValueChange, enabled)
         } else {
             val hour = parseAlarmHour(value.hourText) ?: 7
             val minute = parseAlarmMinute(value.minuteText) ?: 0

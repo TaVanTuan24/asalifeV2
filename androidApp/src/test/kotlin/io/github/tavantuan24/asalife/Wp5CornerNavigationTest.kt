@@ -196,6 +196,34 @@ class Wp5CornerNavigationTest {
     }
 
     @Test
+    fun reverseTraversal_movesAndScrimDismiss_restoresFocus() {
+        composeRule.wp5WaitForTag("open_settings")
+        grantOwned("outfit_pajama")
+        composeRule.onNodeWithTag("tab_corner").performClick()
+        composeRule.wp5WaitForTag("corner_shop")
+        composeRule.onNodeWithTag("corner_shop").performClick()
+        composeRule.wp5OpenDetails("outfit_pajama")
+        composeRule.wp5WaitForTag("wp5_open_owned")
+        composeRule.onNodeWithTag("wp5_detail_title").assertIsFocused()
+        // Shift-Tab must move, not only stay inside: walk back and record every stop.
+        val stops = mutableListOf(focusedTags())
+        repeat(6) {
+            pressTab(shift = true)
+            assertFocusInsideDialog()
+            stops += focusedTags()
+        }
+        assertTrue(stops.zipWithNext().any { (a, b) -> a != b }, "Shift-Tab never moved focus: $stops")
+        // A tap on the scrim above the sheet closes it and focus returns to the opener.
+        val sheet = composeRule.onNodeWithTag("wp5_detail").fetchSemanticsNode()
+        val scrimY = sheet.positionInWindow.y / 2f
+        assertTrue(scrimY > 0f, "the sheet leaves no scrim above it")
+        tapTopWindow(sheet.positionInWindow.x + sheet.size.width / 2f, scrimY)
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(hasTestTag("wp5_detail")).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithTag("view_outfit_pajama").assertIsFocused()
+        assertEquals(0, purchases())
+    }
+
+    @Test
     fun detailBackThenTabBack_returnsHomeWithoutDuplicateEntries() {
         composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()

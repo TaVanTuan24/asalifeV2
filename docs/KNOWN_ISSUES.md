@@ -331,8 +331,54 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
   - `AsaChoiceChip` weights its label, so a wrapped label reports its real height.
   - The Đồ của mình / Cửa hàng pair splits the width into whole pixels. With weights, one chip lost a pixel after intrinsics, and at 411 dp × 1.6 the label wrapped and overflowed.
 
+**Alarm list and editor (Cozy Clay, mockup "Báo thức Cozy Clay"):**
+- **List.**
+  - The list drops its own "Quay lại" and title. It sits under the Lịch tab, so system back or the tab bar leaves it.
+  - A "Báo thức tiếp theo" card shows the next alarm big, with Asa beside it. Asa hides at font scale ≥ 1.5.
+  - Each alarm is a clay card with day dots. At font scale ≥ 1.5, or for a one-shot alarm, the days show as text instead. TalkBack reads the days as text either way.
+  - "Bật"/"Tắt" sits under the switch, so the state never relies on colour alone.
+  - A capability problem shows right under the next card. An all-clear stays at the end.
+  - The list stops above the pinned buttons, so a status row never scrolls under them.
+- **Editor.**
+  - The dial is replaced by looping hour and minute columns (`AlarmTimeWheel`). A scroll or tap applies at once, so "Dùng giờ này" / "Giữ giờ đang nhập" are gone for alarms. The schedule editor keeps its dial.
+  - Typed text the columns cannot show (e.g. hour 24) is replaced by what they show when you switch to them.
+  - "Nhập số" stays, and is still the default under TalkBack, at large text or on short screens.
+  - Repeat, label and challenge each sit in an `AsaCard`. The repeat card adds the presets "Mỗi ngày" and "Cuối tuần" beside "Một lần" and "T2–T6".
+  - Delete is an icon button beside "Lưu báo thức" in the pinned bar.
+- **Scaffold.** `TimeScreenScaffold` takes `onBack = null` to drop the header. A header-less screen still switches to the scroll-together layout on short landscape windows.
+- **Not done.**
+  - No live countdown ("còn 8 giờ"). The list only refreshes on load, resume and time changes, so a countdown would go stale.
+  - The editor still shows the app's tab bar and the text "Quay lại" header, which the schedule editor shares.
+  - The ringing screen is covered in the next entry.
+
+**Ringing screen (Cozy Clay, mockup boards 3–4):**
+- **Full layout** (height ≥ 600 dp and font scale < 1.6):
+  - Warm `secondaryContainer` ground.
+  - The time is centred at 96 sp, with the label as a white chip under it.
+  - A short line from Asa ("Đến giờ rồi nè! Dậy thôi nào.") sits above her waving. Her height takes what is left, from 140 to 380 dp.
+- **Challenge alarms:** Asa in a ring is the stop button. Its caption says "Chạm vào Asa · còn N lần", over a tap bar that TalkBack skips. There is no one-tap stop.
+- **Compact layout** (short screens, large text): the old left-aligned stack, with the compact challenge row. Commands are pinned at the bottom in both layouts. The time, label and art scroll above them.
+- **Not done:**
+  - No date line: `RingingUiState` has no date, and the locked-boot path would need one too.
+  - The greeting is fixed text, not time-of-day aware.
+
 **Open (P3):**
 - **Downgrade crash.** An emulator that still held data from an uncommitted Room 21 dev build crashed on launch with "migration from 21 to 20". No branch has schema 21, so users cannot hit this. Cleared with `pm clear`.
+
+## Layout assertions (FIX2-9, 2026-11-27)
+
+**Open (P2, found by the stronger text check, not fixed here):** the chat at 360 dp with 200% text and an open keyboard (240 px), with a two-line draft and a send failure.
+- The cramped layout keeps Close, Retry and Send above the keyboard. The scrolling body between them is then about 25 dp tall, shorter than one line of text.
+- The notice "Chưa gửi được. Tin nhắn vẫn còn, bạn thử lại nhé." is reachable by scrolling but never visible whole.
+- With the keyboard closed the body is tall again (not yet covered by a test).
+- `Wp6ChatUiTest.compactAndExpanded_actionsStayAboveIme_at200Percent` checks the full text at 411 dp, and only that the notice can be reached at 360 dp.
+- A fix belongs to the chat sheet layout, for example by moving the notice next to Retry when cramped.
+
+**Open (P3):** in the schedule editor at 360 dp with 200% text, the Material time dial is taller than the editor's scrolling body (about 396 dp vs 369 dp).
+- If the user switches to "Đồng hồ", it scrolls through and is never visible whole.
+- 200% opens the picker in numeric mode, where the hour and minute fields fit. The dial is checked whole wherever it fits (411 dp).
+
+**Host limit:** the default Robolectric graphics lays text out with its real height but only a few pixels wide. The new containment check therefore catches vertical faults (text pushed below or above its control, under a pinned bar) and only wide horizontal ones. Native graphics would measure real widths, but in the Room-backed Wp4 tests it fails with "sqliteJni.dll already loaded in another classloader".
 
 ## Windows host notes
 

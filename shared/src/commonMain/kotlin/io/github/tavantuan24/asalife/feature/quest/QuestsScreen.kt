@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.ImeAction
@@ -100,6 +101,18 @@ private fun QuestContent(
     onFocus: (FocusAction) -> Unit,
 ) {
     var editingGoal by rememberSaveable { mutableStateOf<String?>(null) }
+    // Results up to this request belong to an editor that is gone; they never close the open one.
+    var goalHandled by rememberSaveable { mutableStateOf(state.goalSave?.request ?: 0) }
+    val goalSave = state.goalSave
+    LaunchedEffect(goalSave) {
+        // A new view model (after process death) counts requests from 1 again; nothing older survives it.
+        if (goalSave != null && goalSave.request < goalHandled) goalHandled = 0
+        if (goalSave == null || goalSave.request <= goalHandled) return@LaunchedEffect
+        if (goalSave.status == GoalSaveStatus.SAVED && editingGoal == goalSave.text) {
+            goalHandled = goalSave.request
+            editingGoal = null
+        }
+    }
     QuestHero(
         done = state.quests.count { it.completedToday },
         total = state.quests.size,
@@ -126,7 +139,10 @@ private fun QuestContent(
             errorMessage = if (state.actionErrorQuestId == id) state.message else null,
             onComplete = { onComplete(id, quest.attempt.id, state.date) },
             onEditGoal = if (onSaveGoal != null && id == PersonalGoal.QUEST_ID && editingGoal == null) {
-                { editingGoal = quest.customTitle.orEmpty() }
+                {
+                    goalHandled = state.goalSave?.request ?: 0
+                    editingGoal = quest.customTitle.orEmpty()
+                }
             } else {
                 null
             },
@@ -134,13 +150,14 @@ private fun QuestContent(
         )
         val draft = editingGoal
         if (draft != null && onSaveGoal != null && id == PersonalGoal.QUEST_ID) {
+            val saving = goalSave?.status == GoalSaveStatus.SAVING
             GoalEditor(
                 draft = draft,
+                saving = saving,
+                failed = goalSave != null && goalSave.request > goalHandled &&
+                    goalSave.status == GoalSaveStatus.FAILED && goalSave.text == draft,
                 onDraftChange = { editingGoal = it.take(PersonalGoal.MAX_LENGTH) },
-                onSave = {
-                    onSaveGoal(draft)
-                    editingGoal = null
-                },
+                onSave = { if (!saving) onSaveGoal(draft) },
                 onCancel = { editingGoal = null },
             )
         }
@@ -158,6 +175,8 @@ private fun QuestContent(
 @Composable
 private fun GoalEditor(
     draft: String,
+    saving: Boolean,
+    failed: Boolean,
     onDraftChange: (String) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
@@ -184,9 +203,20 @@ private fun GoalEditor(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (failed) {
+            // The text above is still the unsaved goal; Lưu tries it again.
+            AsaStatusMessage(
+                text = QuestMessages.ACTION_ERROR,
+                tone = AsaMessageTone.Error,
+                announce = true,
+                modifier = Modifier.testTag("goal_error"),
+            )
+        }
         AsaPrimaryButton(
             label = stringResource(Res.string.goal_editor_save),
             onClick = onSave,
+            enabled = !saving,
+            loading = saving,
             modifier = Modifier.fillMaxWidth().testTag("goal_save"),
         )
         AsaSecondaryButton(

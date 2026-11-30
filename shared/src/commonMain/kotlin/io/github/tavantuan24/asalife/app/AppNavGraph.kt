@@ -288,6 +288,7 @@ fun AppNavGraph(
                     onRetry = viewModel::retry,
                     onOpenSettings = { navController.navigate(Settings) },
                     onTapAsa = viewModel::onTapAsa,
+                    onTapAsaLive2d = viewModel::onTapAsaLive2d,
                     character = character,
                     motionAllowed = lifecycleState == Lifecycle.State.RESUMED,
                     modifier = Modifier.fillMaxSize(),
@@ -892,7 +893,7 @@ private fun PlannerDestination(
                 entry.savedStateHandle[PLANNER_PERSIST_KEY] = true
             },
             schedule = { ScheduleBody(container, navController, entry) },
-            alarms = { AlarmsRoute(container = container, onBack = { navController.openTab(AppTab.Today) }) },
+            alarms = { AlarmsRoute(container = container) },
         )
         if (preferenceWarning) {
             androidx.compose.material3.Text(

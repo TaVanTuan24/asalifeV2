@@ -21,6 +21,7 @@ import io.github.tavantuan24.asalife.widget.TodayWidgetProvider
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
@@ -35,6 +36,10 @@ open class AsaLifeApplication : Application() {
 
     @Volatile
     private var unlockedWorkStarted = false
+
+    /** The one reminder-rule collector of this process; also read by tests. */
+    internal var reminderObserver: Job? = null
+        private set
 
     val ownedContainer: AndroidAppContainer
         get() = owned ?: createContainer().also { owned = it }
@@ -83,6 +88,15 @@ open class AsaLifeApplication : Application() {
                 runCatching { publishReschedule() }
             }
         }
+        // Any schedule edit moves the next notice; the first emission also arms it after a fresh start.
+        // Installed before the receiver-owned early return: a process a boot or alarm receiver started
+        // must still follow edits made after the app is opened.
+        if (reminderObserver?.isActive != true) {
+            reminderObserver = appScope.launch {
+                val reminders = container.scheduleReminders ?: return@launch
+                runCatching { reminders.observeRules().collect { reminders.reschedule() } }
+            }
+        }
         // Schedule edits redraw the lock-screen line at once, also in a process a receiver started
         // (the app may then be opened in it). One failed refresh must not end the collector.
         appScope.launch {
@@ -94,11 +108,6 @@ open class AsaLifeApplication : Application() {
         if (AlarmProcessStart.backgroundComponent) return
         appScope.launch { runCatching { publishReschedule() } }
         appScope.launch { runCatching { ownedContainer.nudgeSettings.ensureScheduled() } }
-        // Any schedule edit moves the next notice; the first emission also arms it after a fresh start.
-        appScope.launch {
-            val reminders = container.scheduleReminders ?: return@launch
-            runCatching { reminders.observeRules().collect { reminders.reschedule() } }
-        }
     }
 
     suspend fun publishReschedule() {

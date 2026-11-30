@@ -1,6 +1,8 @@
 package io.github.tavantuan24.asalife
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -52,8 +54,9 @@ class AlarmFlowUiTest {
             composeRule.onAllNodesWithTag("alarm_empty").fetchSemanticsNodes().isEmpty() &&
                 composeRule.onAllNodesWithTag("add_alarm").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("07:00").performScrollTo().performClick()
-        composeRule.onNodeWithTag("delete_alarm").performScrollTo().performClick()
+        // The next-alarm card shows 07:00 too; only the row opens the editor.
+        composeRule.onNode(hasText("07:00") and hasClickAction()).performClick()
+        composeRule.onNodeWithTag("delete_alarm").performClick()
         composeRule.onNodeWithTag("confirm_delete_alarm").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.").fetchSemanticsNodes().isNotEmpty()

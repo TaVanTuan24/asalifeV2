@@ -2,7 +2,10 @@ package io.github.tavantuan24.asalife.feature.schedule
 
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
+import io.github.tavantuan24.asalife.domain.schedule.TEMPLATE_END_MINUTE
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.FRIDAY
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.SUNDAY
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.WEDNESDAY
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.MONDAY
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.SATURDAY
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday.TUESDAY
@@ -116,6 +119,38 @@ class ScheduleGridTest {
         assertEquals(GridBlockStyle.Draft, blocks.getValue("draft1_TUESDAY").style)
         assertTrue(blocks.getValue("draft1_TUESDAY").ambiguous)
         assertEquals(GridBlockStyle.Faded, blocks.getValue("r1_MONDAY").style)
+    }
+
+    @Test
+    fun adjacentShortBlocks_doNotCreateOverlappingHitRegions() {
+        val blocks = gridBlocks(
+            listOf(
+                rule("water", MONDAY.bit, 8 * 60, 8 * 60 + 15),
+                rule("stretch", MONDAY.bit, 8 * 60 + 15, 8 * 60 + 30),
+                rule("lone", TUESDAY.bit, 8 * 60, 8 * 60 + 15),
+            ),
+        )
+        val room = gridTouchRoomMinutes(blocks)
+        // 08:00-08:15 may only grow up to 08:15, where the next block on that day starts.
+        assertEquals(15, room.getValue("water_MONDAY"))
+        assertTrue(8 * 60 + room.getValue("water_MONDAY") <= 8 * 60 + 15)
+        assertEquals(TEMPLATE_END_MINUTE - (8 * 60 + 15), room.getValue("stretch_MONDAY"))
+        // A block on another day does not limit it.
+        assertEquals(TEMPLATE_END_MINUTE - 8 * 60, room.getValue("lone_TUESDAY"))
+    }
+
+    @Test
+    fun weeklyRulesInOrder_listsEveryGridRuleByFirstDayThenTime() {
+        val rules = listOf(
+            rule("sun", SUNDAY.bit, 7 * 60, 8 * 60),
+            rule("wedLate", WEDNESDAY.bit, 20 * 60, 21 * 60),
+            rule("monTue", MONDAY.bit or TUESDAY.bit, 9 * 60, 10 * 60),
+            rule("mon", MONDAY.bit, 8 * 60, 9 * 60),
+            ScheduleInterval("dated", "Khám", ScheduleCategory.HEALTH, 0, 9 * 60, 10 * 60, localDate = "2026-11-30"),
+            rule("early", MONDAY.bit, 6 * 60, 7 * 60),
+        )
+        // Dated and outside-window rules keep their own rows below; they are not repeated here.
+        assertEquals(listOf("mon", "monTue", "wedLate", "sun"), weeklyRulesInOrder(rules).map { it.id })
     }
 
     private fun rule(id: String, mask: Int, start: Int, end: Int) =

@@ -10,6 +10,8 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -153,7 +155,9 @@ class NavigationTest {
         waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("planner_alarms").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        // The list sits under the Lịch tab with no back button of its own.
+        assertTrue(composeRule.onAllNodesWithTag("time_back").fetchSemanticsNodes().isEmpty())
+        pressSystemBack()
         waitForHome()
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
@@ -206,19 +210,11 @@ class NavigationTest {
         waitForHome()
         val density = composeRule.density.density
         applyStatusBar((24f * density).toInt())
-        openHomeDestination("open_alarms")
-        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
-        val withInset = topBarHeight()
-        composeRule.onNodeWithContentDescription("Quay lại").performClick()
-        waitForHome()
+        val withInset = alarmEditorTopBarHeight()
         applyStatusBar(0)
-        openHomeDestination("open_alarms")
-        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
-        val withoutInset = topBarHeight()
+        val withoutInset = alarmEditorTopBarHeight()
         org.junit.Assert.assertEquals(withInset, withoutInset, 1f)
         org.junit.Assert.assertTrue(withInset >= 48f)
-        composeRule.onNodeWithContentDescription("Quay lại").performClick()
-        waitForHome()
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
     }
 
@@ -289,6 +285,22 @@ class NavigationTest {
         ViewCompat.dispatchApplyWindowInsets(decor, insets)
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
+    }
+
+    /** The alarm list has no top bar, so measure the editor's and come back home. */
+    private fun alarmEditorTopBarHeight(): Float {
+        openHomeDestination("open_alarms")
+        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
+        // The add button stays disabled until the list has loaded.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("add_alarm") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("add_alarm").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("save_alarm").fetchSemanticsNodes().isNotEmpty() }
+        val height = topBarHeight()
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("add_alarm").fetchSemanticsNodes().isNotEmpty() }
+        pressSystemBack()
+        waitForHome()
+        return height
     }
 
     private fun topBarHeight(): Float {

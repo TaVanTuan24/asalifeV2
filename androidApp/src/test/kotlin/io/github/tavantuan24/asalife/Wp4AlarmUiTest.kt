@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -73,13 +74,28 @@ class Wp4AlarmUiTest {
         composeRule.wp4Live("alarm_save_error")
         assertEquals(0, composeRule.wp4Alarms().size)
         composeRule.onNodeWithTag("alarm_time_dial_mode").performClick()
-        composeRule.onNodeWithTag("alarm_time_dial").assertIsDisplayed()
+        composeRule.onNodeWithTag("alarm_time_wheel").assertIsDisplayed()
         composeRule.onNodeWithTag("alarm_time_numeric_mode").performClick()
         composeRule.onNodeWithTag("alarm_hour_input").performTextReplacement("07")
         composeRule.onNodeWithTag("alarm_minute_input").performTextReplacement("00")
         composeRule.onNodeWithTag("save_alarm").performClick()
         composeRule.wp4IdleUntil("consent_decline")
         assertEquals(0, composeRule.wp4Alarms().size)
+    }
+
+    @Test
+    fun wheelTap_appliesTheHourAtOnce_withoutAConfirmStep() {
+        composeRule.wp4OpenAlarms()
+        composeRule.wp4WaitEnabled("add_alarm")
+        composeRule.onNodeWithTag("add_alarm").performClick()
+        composeRule.wp4IdleUntil("save_alarm")
+        composeRule.onNodeWithTag("alarm_time_dial_mode").performClick()
+        composeRule.onNodeWithTag("alarm_wheel_hour_8").performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("alarm_time_dial_confirm").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("alarm_time_numeric_mode").performClick()
+        composeRule.onNodeWithTag("alarm_hour_input").assertTextContains("08")
+        composeRule.onNodeWithTag("alarm_minute_input").assertTextContains("00")
     }
 
     @Test
@@ -343,6 +359,8 @@ class Wp4AlarmUiTest {
             ScheduleWeekday.entries.forEach { day ->
                 composeRule.wp4Operational("alarm_weekday_" + day.name)
             }
+            // 200% text opens the picker in numeric mode; both fields are real, labelled controls.
+            listOf("alarm_hour_input", "alarm_minute_input").forEach { composeRule.wp4Operational(it) }
             composeRule.wp4NoOverlap(listOf("save_alarm", "time_back"))
             if (imePx > 0) {
                 composeRule.wp4AboveIme("save_alarm", imePx)

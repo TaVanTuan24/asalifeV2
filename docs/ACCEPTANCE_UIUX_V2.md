@@ -55,7 +55,16 @@ All "MỞ" items were fixed in WP8 with tests, except the device items (§4):
   - 3 schedule preview validity;
   - 4 bounds check, the Planner bar golden, an IME variant at 411 dp, and text-layout checks for operational labels. Resolved on the host (WP4-4). Phone TalkBack and 200% stay in section 4.
 
+**FIX2-9 host coverage (F-P2-07).** Exactly what Robolectric checks now. It does not replace the phone checks in §4 (R-P1-03 stays waived):
+- **Text in operational controls (`wp4LabelFits`).** Each text layout must stay inside the control's visible box. It must also stay clear of the pinned `time_actions`, `detail_top_bar` and schedule week header in the same window. This adds to the earlier checks: no overflow, no ellipsis, the icon-only allowlist. A probe test proves that text moved out of its control, or text under a pinned bar, fails the check.
+  - Allowed: text inside a scroller of the control (it is reached by scrolling), and an outlined field's floating label up to half its height above the outline.
+  - **Limit:** the default Robolectric graphics measures text with its real height but only a few pixels wide. So vertical containment is real, but horizontal containment and line width only hold for wide faults. Native graphics cannot be used in these Room-backed tests: SQLite's native library is already loaded in the other sandbox.
+- **Schedule editor at 360/411 dp, 200% text, an IME variant and landscape.** Covers the start and end pickers in numeric mode (hour and minute fields) and in dial mode, both mode chips, and all seven weekday chips. Each is ≥48 dp, fully visible after scrolling and labelled. The alarm editor also checks its hour and minute fields. One exception: at 360 dp the dial is taller than the editor body, so the test only checks that it scrolls into view. 200% opens in numeric mode (KNOWN_ISSUES, P3).
+- **Shop details modal.** Shift-Tab moves focus and keeps it inside the modal. A tap on the scrim above the sheet closes it, and focus returns to the item that opened it.
+- **Settings online consent.** Covered with an empty draft and with a kept draft. Accepting stores online and the consent version, makes no `chat.*` gateway call, and adds no transcript line.
+
 Remaining P2s, documented and not fixed:
+- Chat at 360 dp, 200% text and an open keyboard with a two-line draft: the cramped body is shorter than one line. The send-failed notice can only be scrolled, not read whole (KNOWN_ISSUES, FIX2-9).
 - Asa nổi follows the system light/dark setting, not the in-app theme.
 - Windows-recorded goldens may differ by antialiasing on Linux.
 

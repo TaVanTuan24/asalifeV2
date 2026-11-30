@@ -11,6 +11,8 @@ data class AlarmRowUi(
     val repeat: String,
     val enabled: Boolean,
     val nextTrigger: String?,
+    /** Bit 0 Monday … bit 6 Sunday; 0 rings once. */
+    val weekdays: Int = 0,
 )
 
 enum class AlarmPage {

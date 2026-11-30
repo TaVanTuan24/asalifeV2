@@ -48,9 +48,10 @@ class AsaInteractionController(
     private var lastPurchaseId: String? = null
     private var lastConsumeId: String? = null
 
-    fun onTap() {
+    /** [withLine] false: Asa reacts without a bubble (Live2D on Home plays a motion instead). */
+    fun onTap(withLine: Boolean = true) {
         if (!machine.accepts(_state.value.animation, AsaEvent.Tap)) return
-        val line = dialogue.next(DialogueKind.TAP)
+        val line = if (withLine) dialogue.next(DialogueKind.TAP) else null
         publish(machine.reduce(_state.value.animation, AsaEvent.Tap), line)
         poke()
     }
