@@ -181,7 +181,7 @@ class Sprint5UiTest {
         composeRule.onNodeWithTag("tab_schedule").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("planner_alarms").performClick()
-        waitForText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
+        waitForTag("alarm_empty")
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()

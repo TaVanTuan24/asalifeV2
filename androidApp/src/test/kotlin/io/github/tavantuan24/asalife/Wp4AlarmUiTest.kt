@@ -193,6 +193,7 @@ class Wp4AlarmUiTest {
         composeRule.onNodeWithTag("toggle_" + id).assertIsOn()
         composeRule.onNodeWithText("Bật").assertIsDisplayed()
         composeRule.wp4Complete("toggle_" + id)
+        composeRule.wp4NoOverlap(listOf("alarm_" + id, "toggle_" + id))
         composeRule.wp4Complete("add_alarm")
         val toggle = composeRule.onNodeWithTag("toggle_" + id).getUnclippedBoundsInRoot()
         val add = composeRule.onNodeWithTag("add_alarm").getUnclippedBoundsInRoot()
