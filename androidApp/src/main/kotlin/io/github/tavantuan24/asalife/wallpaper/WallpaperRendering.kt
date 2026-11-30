@@ -101,7 +101,8 @@ internal class WallpaperRendering(
     }
 
     fun detach(target: WallpaperTarget) {
-        // SurfaceHolder owns this Surface. Finish any swap before the callback returns.
+        // SurfaceHolder owns this Surface. Finish any swap before the callback returns. If a model load
+        // outlasts the wait, the late swap on the abandoned surface fails and falls back like any EGL error.
         runAndWait {
             closeWindow(target)
             targets.remove(target)
@@ -123,7 +124,8 @@ internal class WallpaperRendering(
             targets.clear()
         }
         closed = true
-        thread.quit()
+        // Lets the release above still run if the wait gave up behind a model load.
+        thread.quitSafely()
     }
 
     private fun update(change: () -> Unit) {
@@ -145,10 +147,18 @@ internal class WallpaperRendering(
                     finished.countDown()
                 }
             }) return
+        // A model load holds the GL thread for seconds. Waiting past the broadcast timeout gets this
+        // process killed for ANR, and the system then drops Asa for the built-in wallpaper.
+        val deadline = SystemClock.uptimeMillis() + MAIN_THREAD_WAIT_MS
         var interrupted = false
         while (thread.isAlive) {
+            val left = deadline - SystemClock.uptimeMillis()
+            if (left <= 0) {
+                Log.w(TAG, "Wallpaper GL thread is busy; not waiting any longer")
+                break
+            }
             try {
-                if (finished.await(100, TimeUnit.MILLISECONDS)) break
+                if (finished.await(left, TimeUnit.MILLISECONDS)) break
             } catch (_: InterruptedException) {
                 interrupted = true
             }
@@ -348,6 +358,7 @@ internal class WallpaperRendering(
     private companion object {
         const val TAG = "AsaWallpaper"
         const val FRAME_INTERVAL_MS = 34L
+        const val MAIN_THREAD_WAIT_MS = 2_000L
     }
 }
 
