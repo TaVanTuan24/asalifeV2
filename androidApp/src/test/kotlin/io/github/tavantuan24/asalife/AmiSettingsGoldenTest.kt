@@ -54,7 +54,7 @@ class AmiSettingsGoldenTest {
                     } else {
                         val ready = state(AmiDownloadPhase.READY, ready = true)
                             .copy(showQuality = true, fast = AmiFastPackUi(bytesTotal = 117_179_199L, approxMegabytes = 112))
-                        shot(v, dark, scale, "ready", ready, "settings_ami_quality_body")
+                        shot(v, dark, scale, "ready", ready, "settings_ami_quality")
                     }
                 }
             }
