@@ -293,6 +293,12 @@ Baseline: `02dfa62b54fd40549590ef037c89e828b4890fa7`, reviewed 2026-11-13 UTC. I
 
 **Verify:** `bash scripts/verify.sh`.
 
+**Retrospective scope note (recorded in FIX2-10, 2026-11-27).** FIX9 went outside the file list above with a host-test harness change, `5eb48aa9`. That commit is not rewritten. It changed:
+- `AndroidAppContainer` and `createAndroidDatabase` take an injectable `driver: SQLiteDriver`. It defaults to `BundledSQLiteDriver()`, so production is unchanged.
+- Host fixtures (`TestAsaLifeApplication`, `Wp2EntryApplications`) pass the test-only `fixtures/HostSqliteDriver`. That driver serializes `close()` with an in-flight `step()` and fails later calls, so closing the pool never frees native SQLite under a running statement.
+
+FIX6 (`c6459f09`) had earlier added a closed-pool absorber and a main-looper reset to `TestAsaLifeApplication.closeContainer`. FIX2-10 removes those: owned collectors are now cancelled and joined before the database closes. The driver injection and the host-only serialization stay.
+
 ## FIX10 — Near-stock phone acceptance session
 
 **Branch/PR:** `uiux/fix10`, after FIX1–FIX9. **Goal:** collect the stock-device portion of final acceptance on the final candidate. **Finding:** R-P1-03 (partial closure only).

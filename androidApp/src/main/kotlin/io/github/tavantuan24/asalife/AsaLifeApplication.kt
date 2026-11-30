@@ -22,8 +22,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.withLock
 
 open class AsaLifeApplication : Application() {
@@ -138,8 +140,16 @@ open class AsaLifeApplication : Application() {
         }
     }
 
+    /**
+     * Cancels the app-owned collectors and waits for them before Room closes, so a query
+     * already running finishes on an open pool instead of racing close. Only tests call this.
+     */
     open fun closeContainer() {
-        appScope.coroutineContext.cancelChildren()
+        val jobs = appScope.coroutineContext[Job]?.children?.toList().orEmpty()
+        jobs.forEach { it.cancel() }
+        // The collectors run on Dispatchers.Default and never need the calling thread. A collector
+        // that will not stop is a lifetime bug: fail loudly rather than hang or close under it.
+        runBlocking { withTimeout(10_000) { jobs.joinAll() } }
         owned?.close()
         owned = null
     }
