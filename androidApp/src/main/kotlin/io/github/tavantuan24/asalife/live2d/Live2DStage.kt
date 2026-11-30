@@ -37,6 +37,7 @@ fun Live2DStage(
     onTap: () -> Unit,
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
+    onProgress: ((Int) -> Unit)? = null,
 ) {
     // Changing outfit swaps the model; the cached view belongs to the old one.
     key(model?.modelJsonAssetPath) {
@@ -47,6 +48,7 @@ fun Live2DStage(
             onFailed = onFailed,
             modifier = modifier,
             stageFactory = null,
+            onProgress = onProgress,
         )
     }
 }
@@ -59,6 +61,7 @@ internal fun Live2DStageHost(
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
     stageFactory: ((Context) -> View)?,
+    onProgress: ((Int) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -87,9 +90,27 @@ internal fun Live2DStageHost(
     // Until its first frame, the frame saved when Home was last left stands in.
     val loading = remember { mutableStateOf(false) }
     val still = remember { mutableStateOf<ImageBitmap?>(null) }
+    // Outfit loading pop-up: the stage being loaded, and whether its first frame is on screen.
+    val progressStage = remember { mutableStateOf<Live2DTextureView?>(null) }
+    val ready = remember { mutableStateOf(false) }
     val awaitFirstFrame = { view: Live2DTextureView ->
         loading.value = true
-        view.onFrameShown = { loading.value = false }
+        progressStage.value = view
+        view.onFrameShown = {
+            loading.value = false
+            ready.value = true
+        }
+    }
+    val reportProgress = rememberUpdatedState(onProgress)
+    if (onProgress != null) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                val percent = if (ready.value) 100 else progressStage.value?.loadProgress()?.coerceAtMost(99) ?: 0
+                reportProgress.value?.invoke(percent)
+                if (percent == 100) break
+                delay(PROGRESS_POLL_MS)
+            }
+        }
     }
     if (loading.value) {
         LaunchedEffect(Unit) {
@@ -109,6 +130,8 @@ internal fun Live2DStageHost(
                     custom(viewContext).also { if (it is Live2DTextureView) awaitFirstFrame(it) }
                 } else if (kept != null) {
                     stage = kept
+                    // Already loaded: nothing left to wait for.
+                    ready.value = true
                     if (cover.value != null) kept.onFrameShown = { cover.value = null }
                     kept.setOnTap { reportTap.value.invoke() }
                     kept.failureListener = { reportFailure.value.invoke() }
@@ -226,6 +249,7 @@ private fun stageObserver(view: Live2DTextureView, context: Context, path: Strin
     }
 
 private const val COVER_TIMEOUT_MS = 1_500L
+private const val PROGRESS_POLL_MS = 100L
 
 private fun releaseFailedStage(
     lifecycle: Lifecycle,

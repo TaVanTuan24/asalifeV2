@@ -254,6 +254,7 @@ class AndroidAppContainer(
                 motionAllowed = request.motionAllowed,
                 onTap = request.onTap,
                 onFailed = request.onFailed,
+                onProgress = request.onProgress,
             )
         },
         chatOpens = MutableStateFlow(null),
