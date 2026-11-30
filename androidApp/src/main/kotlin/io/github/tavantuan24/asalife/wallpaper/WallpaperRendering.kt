@@ -46,8 +46,13 @@ internal class WallpaperRendering(
     private var frameQueued = false
     private var recoveringContext = false
     private var reducedMotion = false
-    private var reducedFrameDrawn = false
+    private var locked = true
+    private var stillFrameDrawn = false
     @Volatile private var closed = false
+
+    /** Asa moves only on the lock screen or in the picker preview, and never under reduced motion. */
+    private val holdStill: Boolean
+        get() = reducedMotion || (!locked && targets.none { it.preview && it.visible })
 
     private val frame = Runnable {
         frameQueued = false
@@ -58,13 +63,14 @@ internal class WallpaperRendering(
         } finally {
             Trace.endSection()
         }
-        // Reduced motion keeps one still Live2D pose until the next state change.
-        reducedFrameDrawn = reducedMotion && !recoveringContext
+        // A still pose is drawn once and kept until the next state change.
+        stillFrameDrawn = holdStill && !recoveringContext
         scheduleFrame()
     }
 
-    fun setInteractive(interactive: Boolean) = update {
+    fun setScreen(interactive: Boolean, locked: Boolean) = update {
         this.interactive = interactive
+        this.locked = locked
         reducedMotion = isReducedMotion(context)
     }
 
@@ -124,7 +130,7 @@ internal class WallpaperRendering(
         if (closed) return
         handler.post {
             change()
-            reducedFrameDrawn = false
+            stillFrameDrawn = false
             scheduleFrame()
         }
     }
@@ -151,7 +157,7 @@ internal class WallpaperRendering(
     }
 
     private fun scheduleFrame() {
-        val hasFrame = interactive && !reducedFrameDrawn && targets.any { it.canDraw() }
+        val hasFrame = interactive && !stillFrameDrawn && targets.any { it.canDraw() }
         if (!hasFrame) {
             handler.removeCallbacks(frame)
             frameQueued = false
@@ -164,7 +170,7 @@ internal class WallpaperRendering(
 
     private fun renderFrame() {
         if (!interactive) return
-        var advanceMotion = !reducedMotion
+        var advanceMotion = !holdStill
         for (target in targets) {
             if (!target.canDraw()) continue
             if (target.useStill) {
@@ -346,7 +352,7 @@ internal class WallpaperRendering(
 }
 
 /** Engine state is read and changed only on the render thread. */
-internal class WallpaperTarget {
+internal class WallpaperTarget(val preview: Boolean) {
     var surface: Surface? = null
     var window: EGLSurface? = null
     var width = 0
