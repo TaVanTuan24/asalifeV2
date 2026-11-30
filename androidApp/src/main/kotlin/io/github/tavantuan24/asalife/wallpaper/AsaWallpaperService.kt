@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.wallpaper
 
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -16,10 +17,16 @@ class AsaWallpaperService : WallpaperService() {
     private lateinit var rendering: WallpaperRendering
     private lateinit var modelObserver: FileObserver
     private val power by lazy { getSystemService(PowerManager::class.java) }
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            rendering.setInteractive(power?.isInteractive == true)
-        }
+        override fun onReceive(context: Context, intent: Intent) =
+            publishScreenState(userPresent = intent.action == Intent.ACTION_USER_PRESENT)
+    }
+
+    private fun publishScreenState(userPresent: Boolean = false) {
+        // USER_PRESENT arrives before the keyguard finishes hiding, so isKeyguardLocked is still true then.
+        val locked = !userPresent && keyguard?.isKeyguardLocked == true
+        rendering.setScreen(interactive = power?.isInteractive == true, locked = locked)
     }
 
     override fun onCreate() {
@@ -33,9 +40,13 @@ class AsaWallpaperService : WallpaperService() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            // Unlocking leaves Asa still behind the launcher when she is also the home wallpaper.
+            addAction(Intent.ACTION_USER_PRESENT)
         }
-        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        rendering.setInteractive(power?.isInteractive == true)
+        // SystemUI sends USER_PRESENT from its own uid, which a not-exported receiver never hears.
+        // All three actions are protected broadcasts, so no other app can send them here.
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        publishScreenState()
     }
 
     override fun onCreateEngine(): Engine = AsaEngine()
@@ -67,7 +78,8 @@ class AsaWallpaperService : WallpaperService() {
     }
 
     private inner class AsaEngine : Engine() {
-        private val target = WallpaperTarget()
+        // isPreview is known only after attach, before the first surface or visibility callback.
+        private val target by lazy { WallpaperTarget(preview = isPreview) }
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
