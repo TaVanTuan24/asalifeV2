@@ -13,6 +13,7 @@ import android.os.Trace
 import android.util.Log
 import android.view.Surface
 import io.github.tavantuan24.asalife.R
+import io.github.tavantuan24.asalife.feature.onboarding.isReducedMotion
 import io.github.tavantuan24.asalife.live2d.AsaLive2DModel
 import io.github.tavantuan24.asalife.live2d.AsaLive2DRenderer
 import io.github.tavantuan24.asalife.live2d.Live2DCore
@@ -44,6 +45,8 @@ internal class WallpaperRendering(
     private var nextFrameAt = 0L
     private var frameQueued = false
     private var recoveringContext = false
+    private var reducedMotion = false
+    private var reducedFrameDrawn = false
     @Volatile private var closed = false
 
     private val frame = Runnable {
@@ -55,10 +58,15 @@ internal class WallpaperRendering(
         } finally {
             Trace.endSection()
         }
+        // Reduced motion keeps one still Live2D pose until the next state change.
+        reducedFrameDrawn = reducedMotion && !recoveringContext
         scheduleFrame()
     }
 
-    fun setInteractive(interactive: Boolean) = update { this.interactive = interactive }
+    fun setInteractive(interactive: Boolean) = update {
+        this.interactive = interactive
+        reducedMotion = isReducedMotion(context)
+    }
 
     fun reloadModel() = update { modelId = models.readId() }
 
@@ -116,6 +124,7 @@ internal class WallpaperRendering(
         if (closed) return
         handler.post {
             change()
+            reducedFrameDrawn = false
             scheduleFrame()
         }
     }
@@ -142,7 +151,7 @@ internal class WallpaperRendering(
     }
 
     private fun scheduleFrame() {
-        val hasFrame = interactive && targets.any { it.canDraw() }
+        val hasFrame = interactive && !reducedFrameDrawn && targets.any { it.canDraw() }
         if (!hasFrame) {
             handler.removeCallbacks(frame)
             frameQueued = false
@@ -155,7 +164,7 @@ internal class WallpaperRendering(
 
     private fun renderFrame() {
         if (!interactive) return
-        var advanceMotion = true
+        var advanceMotion = !reducedMotion
         for (target in targets) {
             if (!target.canDraw()) continue
             if (target.useStill) {
