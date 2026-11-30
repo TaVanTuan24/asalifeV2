@@ -367,6 +367,7 @@ fun SettingsScreen(
     onAmiFastDownload: () -> Unit = {},
     onAmiFastCancel: () -> Unit = {},
     onAmiFastDelete: () -> Unit = {},
+    wallpaperSettings: (@Composable () -> Unit)? = null,
 ) {
     val backLabel = stringResource(Res.string.back)
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("settings_root")) {
@@ -456,6 +457,7 @@ fun SettingsScreen(
                     if (live2d && !live2dAvailable) Note(Res.string.wp6_live2d_unavailable)
                 }
             }
+            wallpaperSettings?.invoke()
             Group(Res.string.wp6_group_sound, "settings_sound_heading") {
                 ToggleRow(Res.string.wp6_sound_effects, soundEnabled, "settings_sound", onSoundChange)
                 if (chat != null) ToggleRow(Res.string.wp6_auto_read, chat.autoRead, "settings_chat_auto_read", onChatAutoRead)
