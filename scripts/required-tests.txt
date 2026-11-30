@@ -1044,3 +1044,4 @@ app io.github.tavantuan24.asalife.schedule.ScheduleReminderAlarmTest|repeatedUnl
 app io.github.tavantuan24.asalife.Wp4ScheduleUiTest|labelFits_rejectsTextOutsideOrUnderAPinnedBar
 app io.github.tavantuan24.asalife.Wp5CornerNavigationTest|reverseTraversal_movesAndScrimDismiss_restoresFocus
 app io.github.tavantuan24.asalife.Wp6SettingsUiTest|onlineConsent_withEmptyChatDraft_doesNotSend
+app io.github.tavantuan24.asalife.alarm.AlarmBootTest|frameworkBroadcast_finishesWithoutUncaughtException

@@ -86,23 +86,6 @@ class AlarmFlowUiTest {
         assertEquals(true, composeRule.onAllNodesWithTag("consent_decline").fetchSemanticsNodes().isNotEmpty())
     }
 
-    private fun openAlarmsFromHome() {
-        val deadline = System.nanoTime() + 15_000_000_000L
-        while (System.nanoTime() < deadline) {
-            ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
-            try {
-                composeRule.waitForIdle()
-            } catch (_: androidx.test.espresso.AppNotIdleException) {
-            }
-            if (composeRule.onAllNodesWithTag("open_settings").fetchSemanticsNodes().isNotEmpty()) {
-                val opened = runCatching {
-                    composeRule.onNodeWithTag("tab_schedule").performClick()
-                    composeRule.waitForIdle()
-                    composeRule.onNodeWithTag("planner_alarms").performClick()
-                }.isSuccess
-                if (opened) return
-            }
-        }
-        error("Home menu was not shown")
-    }
+    /** The shared helper retries only "app not idle" and waits for the alarm list itself. */
+    private fun openAlarmsFromHome() = composeRule.wp4OpenAlarms()
 }
