@@ -77,13 +77,14 @@ class WelcomeUiTest {
     @Test
     fun firstWelcome_hasApprovedCopyAndNoFocusedInput() {
         waitForTag("welcome_continue")
-        composeRule.onNodeWithText("Mình là Asa. Cùng làm ngày hôm nay nhẹ hơn nhé.").assertIsDisplayed()
-        composeRule.onNodeWithText("Nhìn lịch và báo thức.").assertIsDisplayed()
-        composeRule.onNodeWithText("Hoàn thành một việc nhỏ.").assertIsDisplayed()
-        composeRule.onNodeWithText("Có một góc riêng cùng Asa.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chào bạn! Mình là Asa.").assertIsDisplayed()
+        composeRule.onNodeWithText("Mình sẽ cùng bạn xem lịch, đặt báo thức và làm xong từng việc nhỏ.").assertIsDisplayed()
+        composeRule.onNodeWithText("Mình nên gọi bạn là gì nhỉ?").assertIsDisplayed()
         composeRule.onNodeWithText("Vào cùng Asa").assertIsDisplayed()
-        composeRule.onNodeWithText("Đặt tên trước").assertIsDisplayed()
+        composeRule.onNodeWithText("Gọi mình là…").assertIsDisplayed()
         composeRule.onAllNodesWithTag("welcome_name").assertCountEquals(0)
+        // Collapsed, the primary action already enters without a name: no duplicate button.
+        composeRule.onAllNodesWithTag("welcome_without_name").assertCountEquals(0)
         composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
     }
 
@@ -187,7 +188,9 @@ class WelcomeUiTest {
         assertFalse(composeRule.activity.isFinishing)
         clickWhenReady("welcome_expand_name")
         composeRule.onNodeWithTag("welcome_name").assertTextContains("Lan")
-        clickWhenReady("welcome_collapse_name")
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
         waitForTag("welcome_expand_name")
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         ShadowLooper.idleMainLooper()
@@ -270,7 +273,6 @@ class WelcomeUiTest {
             runCatching { composeRule.onNodeWithTag("welcome_name").performTextInput("X") }
             assertEquals("Lan", editableText("welcome_name"))
             composeRule.onNodeWithTag("welcome_without_name").assertIsNotEnabled()
-            composeRule.onNodeWithTag("welcome_collapse_name").assertIsNotEnabled()
             composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         } finally {
             StartupLoadGate.release()
@@ -298,23 +300,30 @@ class WelcomeUiTest {
     fun touchTargets_are48DpAndDoNotOverlap() {
         waitForTag("welcome_continue")
         val primary = bounds("welcome_continue")
-        val secondary = bounds("welcome_without_name")
         val name = bounds("welcome_expand_name")
-        listOf(primary, secondary, name).forEach { rect ->
+        listOf(primary, name).forEach { rect ->
             assertTrue(rect.bottom - rect.top >= 48.dp)
             assertTrue(rect.right - rect.left >= 48.dp)
         }
-        assertFalse(overlaps(primary, secondary))
         assertFalse(overlaps(name, primary))
+        clickWhenReady("welcome_expand_name")
+        waitForTag("welcome_without_name")
+        val expandedPrimary = bounds("welcome_continue")
+        val secondary = bounds("welcome_without_name")
+        listOf(expandedPrimary, secondary).forEach { rect ->
+            assertTrue(rect.bottom - rect.top >= 48.dp)
+            assertTrue(rect.right - rect.left >= 48.dp)
+        }
+        assertFalse(overlaps(expandedPrimary, secondary))
     }
 
     @Test
     fun headingsErrorAndExpandedState_haveAccessibleSemantics() {
         waitForTag("welcome_continue")
-        composeRule.onNodeWithText("Mình là Asa. Cùng làm ngày hôm nay nhẹ hơn nhé.").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("Chào bạn! Mình là Asa.").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNode(hasState("Chưa mở phần đặt tên")).assertIsDisplayed()
         clickWhenReady("welcome_expand_name")
-        composeRule.onNodeWithText("Bạn muốn Asa gọi là gì?").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("Mình nên gọi bạn là gì nhỉ?").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeRule.onNode(hasState("Đang mở phần đặt tên")).assertIsDisplayed()
         sql(
             """
@@ -365,7 +374,7 @@ class WelcomeUiTest {
                     composeRule.activityRule.scenario.recreate()
                     assertEquals(scale, composeRule.activity.resources.configuration.fontScale, 0.001f)
                     showExpandedNameError()
-                    listOf("welcome_name", "welcome_name_error", "welcome_continue", "welcome_without_name", "welcome_collapse_name").forEach { tag ->
+                    listOf("welcome_name", "welcome_name_error", "welcome_continue", "welcome_without_name").forEach { tag ->
                         val rect = bounds(tag)
                         val root = composeRule.onNodeWithTag("welcome_root").getUnclippedBoundsInRoot()
                         assertTrue(rect.top >= root.top - 1.dp && rect.bottom <= root.bottom + 1.dp, tag + " " + scale)
@@ -379,9 +388,8 @@ class WelcomeUiTest {
                     listOf(
                         "Tên tối đa 40 ký tự.",
                         "Vào cùng Asa",
-                        "Vào không đặt tên",
-                        "Để tên sau",
-                        "Có thể đặt sau hoặc sửa trong Cài đặt.",
+                        "Để tên sau, vào luôn",
+                        "Không bắt buộc · sửa được trong Cài đặt.",
                     ).forEach { label -> assertNoOverflow(label) }
                 }
             }
@@ -393,11 +401,10 @@ class WelcomeUiTest {
 
     private fun assertActionsReachable() {
         waitForTag("welcome_continue")
-        composeRule.onNodeWithTag("welcome_continue").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("welcome_without_name").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Vào cùng Asa").assertIsDisplayed()
-        composeRule.onNodeWithText("Vào không đặt tên").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_expand_name").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Gọi mình là…").assertIsDisplayed()
+        composeRule.onNodeWithTag("welcome_continue").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Vào cùng Asa").assertIsDisplayed()
     }
 
     private fun bounds(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
