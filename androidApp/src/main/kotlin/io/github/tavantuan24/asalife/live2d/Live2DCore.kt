@@ -60,6 +60,9 @@ interface Live2DRenderer {
     fun onSurfaceCreated()
     fun onSurfaceChanged(width: Int, height: Int)
     fun onDrawFrame()
+
+    /** How far the model load has got, 0-95 (see AsaLive2DModel.getLoadProgress). */
+    fun loadProgress(): Int = 0
 }
 
 class AsaLive2DRenderer(
@@ -72,6 +75,7 @@ class AsaLive2DRenderer(
     private val clock = Live2DFrameClock { System.nanoTime() }
     private val textureSampleSize = AsaLive2DModel.sampleSizeFor(context)
     private val failureGate = Live2DFailureGate(onFailed)
+    @Volatile
     private var model: AsaLive2DModel? = null
     private var glSession = 0
 
@@ -91,6 +95,8 @@ class AsaLive2DRenderer(
     override fun playTap() {
         model?.playTap()
     }
+
+    override fun loadProgress(): Int = model?.loadProgress ?: 0
 
     internal fun playWave() {
         model?.playWave()

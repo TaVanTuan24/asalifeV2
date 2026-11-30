@@ -41,6 +41,7 @@ import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.chat.HomeChatViewModelKey
 import io.github.tavantuan24.asalife.feature.home.HomeScreen
+import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
@@ -93,6 +94,8 @@ fun AppNavGraph(
     var pendingAlias by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val rootLifecycle = backStackEntry?.lifecycle ?: LocalLifecycleOwner.current.lifecycle
     val rootState by rootLifecycle.currentStateAsState()
+    // Outfit changed in Cửa hàng while Live2D shows on Home: its model loads in a pop-up over everything.
+    var outfitLoad by androidx.compose.runtime.remember { mutableStateOf<io.github.tavantuan24.asalife.feature.corner.OutfitLoad?>(null) }
     Wp3Owners(container, navController, destination)
     LaunchedEffect(overlayRoute, chatRequest, backStackEntry?.id, pendingAlias) {
         val homeReady = runCatching { navController.getBackStackEntry<Home>() }.isSuccess
@@ -133,6 +136,7 @@ fun AppNavGraph(
     CloseOnBack(
         enabled = selectedTab != null && selectedTab != AppTab.Today && rootState == Lifecycle.State.RESUMED,
     ) { navController.openTab(AppTab.Today) }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         bottomBar = {
             if (selectedTab != null) {
@@ -355,7 +359,7 @@ fun AppNavGraph(
                 PlannerDestination(container, navController, entry, innerPadding)
             }
             composable<AsaCorner> { entry ->
-                CornerDestination(container, navController, entry, innerPadding)
+                CornerDestination(container, navController, entry, innerPadding) { outfitLoad = it }
             }
             composable<Shop> { entry ->
                 LegacyAlias(navController, container, entry, "shop") { pendingAlias = it }
@@ -622,6 +626,55 @@ fun AppNavGraph(
                 }
             }
         }
+    }
+    outfitLoad?.let { load ->
+        OutfitLoadingHost(
+            container = container,
+            load = load,
+            onClose = { goHome ->
+                outfitLoad = null
+                if (goHome) navController.openTab(AppTab.Today)
+            },
+        )
+    }
+    }
+}
+
+/** Loads [load]'s Live2D model under the pop-up, then hands the stage to Home (one frame after closing). */
+@Composable
+private fun OutfitLoadingHost(container: AppContainer, load: io.github.tavantuan24.asalife.feature.corner.OutfitLoad, onClose: (goHome: Boolean) -> Unit) {
+    var progress by androidx.compose.runtime.remember(load) { mutableStateOf(0) }
+    var done by androidx.compose.runtime.remember(load) { mutableStateOf(false) }
+    var closing by androidx.compose.runtime.remember(load) { mutableStateOf<Boolean?>(null) }
+    io.github.tavantuan24.asalife.feature.corner.OutfitLoadingTimeout(load) { done = true }
+    // Home takes the kept stage only once the pop-up's view has left the window.
+    closing?.let { goHome ->
+        LaunchedEffect(goHome) {
+            androidx.compose.runtime.withFrameNanos { }
+            onClose(goHome)
+        }
+        return
+    }
+    io.github.tavantuan24.asalife.feature.corner.OutfitLoadingOverlay(
+        load = load,
+        progress = progress,
+        done = done,
+        onSeeAsa = { closing = true },
+        onDismiss = { closing = false },
+    ) {
+        container.live2dHome(
+            Live2DHomeRequest(
+                motionAllowed = true,
+                onTap = {},
+                // A failed load leaves Home to fall back to the sprite; nothing to wait for.
+                onFailed = { done = true },
+                outfitAssetKey = load.assetKey,
+                onProgress = { percent ->
+                    progress = percent
+                    if (percent >= 100) done = true
+                },
+            ),
+        )
     }
 }
 
@@ -967,6 +1020,7 @@ private fun CornerDestination(
     navController: NavHostController,
     entry: androidx.navigation.NavBackStackEntry,
     padding: PaddingValues,
+    onOutfitModelChanged: (io.github.tavantuan24.asalife.feature.corner.OutfitLoad) -> Unit,
 ) {
     val handle = entry.savedStateHandle
     val sectionName by handle.getStateFlow(CORNER_SECTION_KEY, CornerSection.Owned.name)
@@ -1055,6 +1109,37 @@ private fun CornerDestination(
         onDispose {
             lifecycle.removeObserver(observer)
             inventoryViewModel.onPause()
+        }
+    }
+    // Same rule as Home: the pop-up shows only when Home would draw the new outfit with Live2D.
+    val live2dAvailable = androidx.compose.runtime.remember(container) { container.characterRenderer.isAvailable() }
+    val storedRenderMode by androidx.compose.runtime.produceState<CharacterRenderMode?>(null, container) {
+        val settings = container.settingsRepository
+        if (settings == null) {
+            value = CharacterRenderMode.SPRITE
+            return@produceState
+        }
+        val profile = container.profileRepository.initialize()
+        settings.observeCharacterRenderMode(profile.id).collect { value = CharacterRenderMode.fromStored(it) }
+    }
+    val renderModeNow = androidx.compose.runtime.rememberUpdatedState(storedRenderMode)
+    val reportOutfitChange = androidx.compose.runtime.rememberUpdatedState(onOutfitModelChanged)
+    LaunchedEffect(inventoryViewModel) {
+        var before: io.github.tavantuan24.asalife.domain.model.CompanionEquipment? = null
+        inventoryViewModel.state.collect { state ->
+            val after = when (state) {
+                is io.github.tavantuan24.asalife.feature.inventory.InventoryUiState.Content -> state.equipment
+                is io.github.tavantuan24.asalife.feature.inventory.InventoryUiState.Empty -> state.equipment
+                else -> return@collect
+            }
+            val mode = renderModeNow.value
+            if (
+                io.github.tavantuan24.asalife.feature.corner.outfitModelChanged(before, after) && mode != null &&
+                io.github.tavantuan24.asalife.platform.resolveHomeCharacter(mode, live2dAvailable, after) == CharacterRenderMode.LIVE2D
+            ) {
+                reportOutfitChange.value(io.github.tavantuan24.asalife.feature.corner.OutfitLoad(after.outfitAssetKey, after.outfitName))
+            }
+            before = after
         }
     }
     val shopState by shopViewModel.state.collectAsStateWithLifecycle()

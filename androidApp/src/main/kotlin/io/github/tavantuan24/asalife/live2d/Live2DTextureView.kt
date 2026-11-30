@@ -77,6 +77,9 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
     /** True while the GL thread runs and the model has not failed. */
     fun isReusable(): Boolean = !renderThread.isStopped() && !renderThread.rendererFailed()
 
+    /** Model load progress 0-95; the first frame on screen ([onFrameShown]) completes it. */
+    fun loadProgress(): Int = renderThread.loadProgress()
+
     fun onPause() {
         renderThread.setPaused(true)
     }
@@ -257,6 +260,8 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         fun isStopped(): Boolean = coordinator.isStopped()
 
         fun rendererFailed(): Boolean = synchronized(lock) { renderer?.isFailed() == true }
+
+        fun loadProgress(): Int = synchronized(lock) { renderer?.loadProgress() ?: 0 }
 
         /** Renderer whose GL resources live in the current EGL context (render thread only). */
         private var preparedFor: Live2DRenderer? = null

@@ -746,4 +746,16 @@
     <string name="schedule_reminder_minutes">%1$s phút</string>
     <string name="schedule_reminder_help">Thông báo trên màn khóa chỉ ghi “Sắp tới giờ lịch”, không hiện tên lịch.</string>
     <string name="schedule_now_label">Hiện lịch đang diễn ra trên màn hình khóa</string>
+    <string name="outfit_loading_title">Asa đang thay %1$s</string>
+    <string name="outfit_loading_done">Asa đã mặc %1$s</string>
+    <string name="outfit_loading_default_title">Asa đang thay lại đồ thường</string>
+    <string name="outfit_loading_default_done">Asa đã thay lại đồ thường</string>
+    <string name="outfit_loading_step_model">Mở tủ đồ…</string>
+    <string name="outfit_loading_step_motion">Khởi động chuyển động…</string>
+    <string name="outfit_loading_step_texture">Nạp hoạ tiết vải…</string>
+    <string name="outfit_loading_step_frame">Asa chỉnh lại tóc…</string>
+    <string name="outfit_loading_ready">Xong rồi! Asa đã sẵn sàng.</string>
+    <string name="outfit_loading_progress">Tiến độ thay đồ</string>
+    <string name="outfit_loading_wait">Đợi Asa một chút…</string>
+    <string name="outfit_loading_see_asa">Xem Asa nào</string>
 </resources>

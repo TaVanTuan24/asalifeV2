@@ -69,6 +69,8 @@ public final class AsaLive2DModel extends CubismUserModel {
     private final boolean wallpaper;
     private ICubismModelSetting modelSetting;
     private String lastTapGroup;
+    /** 0-95 while loading on the GL thread; the first frame on screen is the last 5 (the view reports it). */
+    private volatile int loadProgress;
     private final Map<String, CubismMotion> motions = new HashMap<String, CubismMotion>();
     private final List<CubismId> eyeBlinkIds = new ArrayList<CubismId>();
     private final List<CubismId> lipSyncIds = new ArrayList<CubismId>();
@@ -224,7 +226,16 @@ public final class AsaLive2DModel extends CubismUserModel {
         delete();
     }
 
+    public int getLoadProgress() {
+        return loadProgress;
+    }
+
+    private void markLoaded(int percent) {
+        loadProgress = Math.max(loadProgress, percent);
+    }
+
     private void loadAssets() {
+        markLoaded(5);
         byte[] settingBytes = readBytes(modelJsonPath);
         CubismModelSettingJson setting = new CubismModelSettingJson(settingBytes);
         if (setting.getJson() == null) {
@@ -240,6 +251,7 @@ public final class AsaLive2DModel extends CubismUserModel {
         if (model == null) {
             throw new IllegalStateException("Moc failed to load");
         }
+        markLoaded(30);
 
         String pose = setting.getPoseFileName();
         if (pose != null && !pose.isEmpty()) {
@@ -276,6 +288,7 @@ public final class AsaLive2DModel extends CubismUserModel {
         if (this.physics != null) {
             updateScheduler.addUpdatableList(new CubismPhysicsUpdater(this.physics));
         }
+        markLoaded(45);
 
         CubismLook look = CubismLook.create();
         List<CubismLook.LookParameterData> lookParameters = new ArrayList<CubismLook.LookParameterData>();
@@ -303,10 +316,13 @@ public final class AsaLive2DModel extends CubismUserModel {
         }
         model.saveParameters();
 
-        for (int i = 0; i < setting.getMotionGroupCount(); i++) {
+        int groups = setting.getMotionGroupCount();
+        for (int i = 0; i < groups; i++) {
             preloadGroup(setting.getMotionGroupName(i));
+            markLoaded(45 + 40 * (i + 1) / groups);
         }
         motionManager.stopAllMotions();
+        markLoaded(85);
     }
 
     private void preloadGroup(String group) {
@@ -349,7 +365,9 @@ public final class AsaLive2DModel extends CubismUserModel {
         deleteTextures();
         CubismRenderer renderer = CubismRendererAndroid.create(viewWidth, viewHeight);
         setupRenderer(renderer);
+        markLoaded(88);
         setupTextures();
+        markLoaded(95);
     }
 
     private void setupTextures() {

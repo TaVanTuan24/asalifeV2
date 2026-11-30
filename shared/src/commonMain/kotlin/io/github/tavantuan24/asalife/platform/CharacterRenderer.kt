@@ -79,4 +79,6 @@ data class Live2DHomeRequest(
     val onFailed: () -> Unit,
     /** Picks the Live2D model; an outfit in [Live2DModelRegistry.OUTFIT_MODELS] loads its own export. */
     val outfitAssetKey: String? = null,
+    /** Outfit loading pop-up only: load progress 0-100, 100 once the first frame is on screen. */
+    val onProgress: ((Int) -> Unit)? = null,
 )
