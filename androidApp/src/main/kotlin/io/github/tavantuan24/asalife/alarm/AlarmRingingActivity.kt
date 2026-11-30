@@ -84,7 +84,8 @@ class AlarmRingingActivity : ComponentActivity() {
                             // Cleared now, not when the service gets the command, so returning to the app does not reopen this screen.
                             clearThisOccurrence(alarmId, scheduledAt)
                             command(AlarmIntents.ACTION_DISMISS, alarmId, scheduledAt)
-                            showMorningCard(state.sessionId)
+                            // A reminder during the day ends with its stop; the card is for waking up.
+                            if (AsaBriefingNow.isReminder(alarmId, scheduledAt)) finish() else showMorningCard(state.sessionId)
                         },
                         onSnooze = {
                             clearThisOccurrence(alarmId, scheduledAt)

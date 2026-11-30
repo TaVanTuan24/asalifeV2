@@ -31,6 +31,8 @@ class AlarmRinger(context: Context) {
     private var ringtonePlayer: MediaPlayer? = null
     private var stopped = false
     private var vibrator: Vibrator? = null
+    /** Volume of the looping chime; speech ducks it to a quarter of this. */
+    private var baseGain = 1f
 
     /**
      * Copies the bundled chime and greeting into device-protected storage.
@@ -41,12 +43,21 @@ class AlarmRinger(context: Context) {
         cache("voice_wakeup_greeting.ogg")
     }
 
+    /** [gentle]: a reminder during the day, with a quiet chime and one short buzz. */
     @OptIn(ExperimentalResourceApi::class)
-    suspend fun start(usePlaceholder: Boolean = true): AlarmAudioSource {
+    suspend fun start(usePlaceholder: Boolean = true, gentle: Boolean = false): AlarmAudioSource {
         val chime = cachedAudio("alarm_chime_loop_16s.ogg")
         val ringtone = runCatching { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) }.getOrNull()
         val choice = selectAlarmAudio(chime != null && chime.length() > 0L, ringtone != null)
-        return try {
+        if (gentle) baseGain = GENTLE_GAIN
+        val source = startAudio(choice, chime, usePlaceholder)
+        // Without sound the full vibration stays, so the reminder is still noticed.
+        if (gentle && source != AlarmAudioSource.VIBRATE_AND_SHOW) buzzOnce()
+        return source
+    }
+
+    private suspend fun startAudio(choice: AlarmAudioSource, chime: File?, usePlaceholder: Boolean): AlarmAudioSource =
+        try {
             when (choice) {
                 AlarmAudioSource.BUNDLED -> {
                     if (!playFile(chime!!, loop = true)) {
@@ -66,7 +77,6 @@ class AlarmRinger(context: Context) {
         } catch (_: RuntimeException) {
             visual()
         }
-    }
 
     fun stop() {
         val snapshot = synchronized(players) {
@@ -122,7 +132,7 @@ class AlarmRinger(context: Context) {
                                 true
                             }
                             player.start()
-                            setRingtoneVolume(0.25f)
+                            setRingtoneVolume(baseGain * 0.25f)
                         }
                     }
                 }
@@ -132,7 +142,7 @@ class AlarmRinger(context: Context) {
                 // Failure in one clip must leave the ringtone and the other clips available.
             } finally {
                 if (synchronized(players) { voices.remove(player); players.remove(player) }) runCatching { player.release() }
-                setRingtoneVolume(1f)
+                setRingtoneVolume(baseGain)
             }
         }
     }
@@ -197,6 +207,7 @@ class AlarmRinger(context: Context) {
                 currentCoroutineContext().ensureActive()
                 synchronized(players) {
                     if (stopped) return@withContext false
+                    if (loop) player.setVolume(baseGain, baseGain)
                     player.start()
                     players += player
                     if (loop) ringtonePlayer = player
@@ -217,14 +228,21 @@ class AlarmRinger(context: Context) {
         return AlarmAudioSource.VIBRATE_AND_SHOW
     }
 
+    private fun buzzOnce() {
+        vibrator = defaultVibrator()
+        runCatching { vibrator?.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE)) }
+    }
+
+    private fun defaultVibrator(): Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
+        app.getSystemService(VibratorManager::class.java).defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        app.getSystemService(Vibrator::class.java)
+    }
+
     private fun vibrate() {
         val effect = VibrationEffect.createWaveform(longArrayOf(0, 600, 400, 600), 0)
-        vibrator = if (Build.VERSION.SDK_INT >= 31) {
-            app.getSystemService(VibratorManager::class.java).defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            app.getSystemService(Vibrator::class.java)
-        }
+        vibrator = defaultVibrator()
         runCatching { vibrator?.vibrate(effect) }
     }
 
@@ -233,6 +251,9 @@ class AlarmRinger(context: Context) {
         .setContentType(contentType)
         .build()
 }
+
+/** A reminder's chime: heard nearby, not across an office. */
+private const val GENTLE_GAIN = 0.35f
 
 private fun AssetManager.openOrNull(path: String): ByteArray? =
     runCatching { open(path).use { it.readBytes() } }.getOrNull()

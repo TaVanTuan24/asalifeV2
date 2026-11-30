@@ -1049,3 +1049,7 @@ shared io.github.tavantuan24.asalife.domain.alarm.AsaWakeUpSpeechTest|weatherAdd
 app io.github.tavantuan24.asalife.alarm.AlarmRingServiceTest|asaKeepsTalkingAfterAStop_untilHushed
 app io.github.tavantuan24.asalife.alarm.AlarmRingServiceTest|snoozeEndsAsasTalk
 app io.github.tavantuan24.asalife.alarm.AlarmBootTest|frameworkBroadcast_finishesWithoutUncaughtException
+shared io.github.tavantuan24.asalife.domain.alarm.AsaRingMomentTest|theDaysScheduleChoosesWakeNapOrReminder
+shared io.github.tavantuan24.asalife.domain.alarm.AsaRingMomentTest|reminderSaysTheLabelWhatRunsNowAndWhatIsNext
+shared io.github.tavantuan24.asalife.domain.alarm.AsaRingMomentTest|editorPreviewCoversTheAlarmsDays
+app io.github.tavantuan24.asalife.alarm.AlarmRingServiceTest|aRingDuringWorkIsAReminder_andOneBeforeTheDayStartsWakes

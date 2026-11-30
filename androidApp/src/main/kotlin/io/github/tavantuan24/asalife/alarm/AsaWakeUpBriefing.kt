@@ -3,14 +3,22 @@ package io.github.tavantuan24.asalife.alarm
 import android.content.Context
 import android.util.AtomicFile
 import io.github.tavantuan24.asalife.app.AppContainer
+import io.github.tavantuan24.asalife.domain.alarm.ASA_NAP_GENERIC
+import io.github.tavantuan24.asalife.domain.alarm.ASA_REMIND_GENERIC
+import io.github.tavantuan24.asalife.domain.alarm.ASA_REMIND_SNOOZE_GENERIC
 import io.github.tavantuan24.asalife.domain.alarm.ASA_SNOOZE_GENERIC
 import io.github.tavantuan24.asalife.domain.alarm.ASA_WAKE_UP_GENERIC
+import io.github.tavantuan24.asalife.domain.alarm.AsaRingKind
 import io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculator
+import io.github.tavantuan24.asalife.domain.alarm.asaNapSpeech
+import io.github.tavantuan24.asalife.domain.alarm.asaReminderSpeech
+import io.github.tavantuan24.asalife.domain.alarm.asaRingMoment
 import io.github.tavantuan24.asalife.domain.alarm.asaSnoozeGreeting
 import io.github.tavantuan24.asalife.domain.alarm.asaWakeUpCallName
 import io.github.tavantuan24.asalife.domain.alarm.asaWakeUpGreeting
 import io.github.tavantuan24.asalife.domain.alarm.asaWakeUpSchedule
 import io.github.tavantuan24.asalife.domain.model.Alarm
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.tts.ami.AmiEngines
 import io.github.tavantuan24.asalife.tts.ami.C4FinalProcessor
@@ -68,14 +76,29 @@ internal class AsaWakeUpBriefing(context: Context) {
             }?.forEach { it.delete() }
             val keepEngineWarm = AmiEngines.isLoaded(app)
             try {
+                val rules = safely { container.scheduleRepository.list(alarm.userId) }.orEmpty()
+                // A snooze keeps the kind its ring used; a new ring reads the schedule at its own time.
+                val kind = if (snoozeAt != null) storedKind(alarmId, null)
+                else kindAt(alarm, trigger, time, rules).also { saveKind(alarmId, trigger, it) }
                 val name = callName(container)
                 safely {
-                    val text = greetingText(trigger, time, name, snoozeAt != null)
+                    val text = greetingText(alarm, trigger, time, name, snoozeAt != null, kind, rules)
                     render(personalFile(alarm, trigger, time, text), text)
                 }
                 if (snoozeAt != null) return@withLock
-                safely { render(greetingFile(false), ASA_WAKE_UP_GENERIC) }
-                safely { render(greetingFile(true), ASA_SNOOZE_GENERIC) }
+                // The plain wake-up clip comes first: the ring takes it as the sign that the Ami voice is ready.
+                safely { render(greetingFile(AsaRingKind.WAKE, false), ASA_WAKE_UP_GENERIC) }
+                safely { render(greetingFile(AsaRingKind.WAKE, true), ASA_SNOOZE_GENERIC) }
+                when (kind) {
+                    AsaRingKind.WAKE -> Unit
+                    AsaRingKind.NAP -> safely { render(greetingFile(kind, false), ASA_NAP_GENERIC) }
+                    AsaRingKind.REMIND -> {
+                        safely { render(greetingFile(kind, false), ASA_REMIND_GENERIC) }
+                        safely { render(greetingFile(kind, true), ASA_REMIND_SNOOZE_GENERIC) }
+                    }
+                }
+                // Only a wake-up reads the day and the weather.
+                if (kind != AsaRingKind.WAKE) return@withLock
                 safely {
                     val text = scheduleText(container, alarm, time, trigger)
                     render(scheduleFile(alarm, time, date, text), text)
@@ -94,20 +117,40 @@ internal class AsaWakeUpBriefing(context: Context) {
     }
 
     /** The generic clip, readable before the first unlock; null until the Ami voice made it once. */
-    suspend fun genericGreeting(snoozed: Boolean): File? = withContext(Dispatchers.IO) {
-        greetingFile(snoozed).takeIf { it.isFile && it.length() > WAV_HEADER_SIZE }
+    suspend fun genericGreeting(snoozed: Boolean, kind: AsaRingKind = AsaRingKind.WAKE): File? = withContext(Dispatchers.IO) {
+        greetingFile(kind, snoozed).takeIf { it.isFile && it.length() > WAV_HEADER_SIZE }
     }
 
-    /** The clip with the time (and name) for a ring at [ringAt], else the generic one. */
-    suspend fun greeting(container: AppContainer?, alarmId: String, ringAt: Instant, snoozed: Boolean): File? =
+    /**
+     * How the ring at [scheduledAt] talks. Unlocked, the schedule decides and the answer is kept in
+     * device-protected storage, so a ring before the first unlock still knows it.
+     */
+    suspend fun ringKind(container: AppContainer?, alarmId: String, scheduledAt: Instant): AsaRingKind =
         withContext(Dispatchers.IO) {
-            val personal = if (container != null && app.deviceUserUnlocked()) safely {
+            val live = if (container != null && app.deviceUserUnlocked()) safely {
                 val alarm = container.alarmRepository?.find(alarmId) ?: return@safely null
                 val time = container.timeEnvironment.snapshot()
-                personalFile(alarm, ringAt, time, greetingText(ringAt, time, callName(container), snoozed))
+                kindAt(alarm, scheduledAt, time, container.scheduleRepository.list(alarm.userId))
             } else null
-            personal?.takeIf { it.isFile && it.length() > WAV_HEADER_SIZE } ?: genericGreeting(snoozed)
+            live?.also { saveKind(alarmId, scheduledAt, it) } ?: storedKind(alarmId, scheduledAt)
         }
+
+    /** The clip with the time (and name) for a ring at [ringAt], else the generic one. */
+    suspend fun greeting(
+        container: AppContainer?,
+        alarmId: String,
+        ringAt: Instant,
+        snoozed: Boolean,
+        kind: AsaRingKind = AsaRingKind.WAKE,
+    ): File? = withContext(Dispatchers.IO) {
+        val personal = if (container != null && app.deviceUserUnlocked()) safely {
+            val alarm = container.alarmRepository?.find(alarmId) ?: return@safely null
+            val time = container.timeEnvironment.snapshot()
+            val rules = if (kind == AsaRingKind.WAKE) emptyList() else container.scheduleRepository.list(alarm.userId)
+            personalFile(alarm, ringAt, time, greetingText(alarm, ringAt, time, callName(container), snoozed, kind, rules))
+        } else null
+        personal?.takeIf { it.isFile && it.length() > WAV_HEADER_SIZE } ?: genericGreeting(snoozed, kind)
+    }
 
     suspend fun sections(container: AppContainer, alarmId: String): List<File> = withContext(Dispatchers.IO) {
         if (!app.deviceUserUnlocked()) return@withContext emptyList()
@@ -137,19 +180,58 @@ internal class AsaWakeUpBriefing(context: Context) {
         return asaWakeUpSchedule(target.toLocalDateTime(time.zone).date, rules)
     }
 
-    private fun greetingFile(resume: Boolean) = File(
+    private fun greetingFile(kind: AsaRingKind, resume: Boolean) = File(
         greetingDirectory,
-        if (resume) "snooze-v2.wav" else "greeting-v2.wav",
+        when {
+            kind == AsaRingKind.REMIND -> if (resume) "remind-snooze-v1.wav" else "remind-v1.wav"
+            kind == AsaRingKind.NAP && !resume -> "nap-v1.wav"
+            resume -> "snooze-v2.wav"
+            else -> "greeting-v2.wav"
+        },
     )
+
+    private fun kindAt(alarm: Alarm, at: Instant, time: TimeSnapshot, rules: List<ScheduleInterval>): AsaRingKind {
+        val local = at.toLocalDateTime(time.zone)
+        return asaRingMoment(local.date, local.hour * 60 + local.minute, rules).kind
+    }
+
+    // Only the kind is kept before unlock, never the schedule. shortcut: one tiny file per alarm stays after the alarm is deleted.
+    private fun kindFile(alarmId: String) = File(greetingDirectory, "kind-${wakeUpCacheKey(alarmId).take(16)}")
+
+    private fun saveKind(alarmId: String, at: Instant, kind: AsaRingKind) {
+        runCatching {
+            greetingDirectory.mkdirs()
+            AtomicFile(kindFile(alarmId)).writeBytes("${at.toEpochMilliseconds()} ${kind.name}".encodeToByteArray())
+        }
+    }
+
+    /** The kept kind for the ring at [at] (any ring when null); a wake-up when nothing matches. */
+    private fun storedKind(alarmId: String, at: Instant?): AsaRingKind = runCatching {
+        val (millis, name) = AtomicFile(kindFile(alarmId)).readFully().decodeToString().split(' ', limit = 2)
+        if (at != null && millis.toLong() != at.toEpochMilliseconds()) null else AsaRingKind.valueOf(name.trim())
+    }.getOrNull() ?: AsaRingKind.WAKE
 
     private suspend fun callName(container: AppContainer): String? = safely {
         container.profileRepository.initialize().let { asaWakeUpCallName(it.displayName, it.nameProvided) }
     }
 
-    private fun greetingText(at: Instant, time: TimeSnapshot, name: String?, snoozed: Boolean): String {
+    private fun greetingText(
+        alarm: Alarm,
+        at: Instant,
+        time: TimeSnapshot,
+        name: String?,
+        snoozed: Boolean,
+        kind: AsaRingKind,
+        rules: List<ScheduleInterval>,
+    ): String {
         val local = at.toLocalDateTime(time.zone)
-        return if (snoozed) asaSnoozeGreeting(local.hour, local.minute, name)
-        else asaWakeUpGreeting(local.hour, local.minute, local.date, name)
+        val moment by lazy { asaRingMoment(local.date, local.hour * 60 + local.minute, rules) }
+        return when (kind) {
+            AsaRingKind.REMIND -> asaReminderSpeech(alarm.label, local.hour, local.minute, name, moment, snoozed)
+            AsaRingKind.NAP -> asaNapSpeech(local.hour, local.minute, name, moment, snoozed)
+            AsaRingKind.WAKE -> if (snoozed) asaSnoozeGreeting(local.hour, local.minute, name)
+            else asaWakeUpGreeting(local.hour, local.minute, local.date, name)
+        }
     }
 
     // The name and the time stay in credential-protected cache, like the schedule.
@@ -216,6 +298,15 @@ internal object AsaBriefingNow {
     fun hush() {
         jobs.toList().forEach { it.cancel() }
     }
+
+    /** Rings that are reminders, by alarm: after their stop no morning card shows. */
+    private val reminders = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    fun ringingAs(alarmId: String, scheduledAt: Long, kind: AsaRingKind) {
+        if (kind == AsaRingKind.REMIND) reminders[alarmId] = scheduledAt else reminders.remove(alarmId)
+    }
+
+    fun isReminder(alarmId: String, scheduledAt: Long): Boolean = reminders[alarmId] == scheduledAt
 }
 
 internal fun wakeUpCacheKey(vararg values: String): String =

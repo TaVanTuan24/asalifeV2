@@ -7,6 +7,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -18,6 +20,9 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
+import io.github.tavantuan24.asalife.domain.alarm.asaRingPreview
+import io.github.tavantuan24.asalife.domain.model.AlarmDraft
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.wp4_cancel
@@ -26,6 +31,8 @@ import io.github.tavantuan24.asalife.resources.wp4_delete_confirm_body
 import io.github.tavantuan24.asalife.resources.wp4_discard
 import io.github.tavantuan24.asalife.resources.wp4_discard_title
 import io.github.tavantuan24.asalife.resources.wp4_keep_editing
+import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -69,6 +76,23 @@ fun AlarmsRoute(
         onDispose { lifecycle.removeObserver(observer) }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The schedule only feeds the editor's hint; it is read once per visit.
+    val rules by produceState(emptyList<ScheduleInterval>(), container) {
+        value = try {
+            container.scheduleRepository.list(container.profileRepository.initialize().id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    val ringPreview = remember(rules) {
+        { draft: AlarmDraft ->
+            val now = container.timeEnvironment.snapshot()
+            val clock = now.instant.toLocalDateTime(now.zone)
+            asaRingPreview(draft.hour, draft.minute, draft.weekdays, now.localDate, clock.hour * 60 + clock.minute, rules)
+        }
+    }
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     CloseOnBack(
         enabled = state.page != AlarmPage.LIST && !imeVisible && !state.discardConfirmationOpen && !state.deleteConfirmationOpen,
@@ -96,6 +120,7 @@ fun AlarmsRoute(
             onDelete = viewModel::requestDelete,
             modifier = modifier,
             showChallenge = true,
+            ringPreview = ringPreview,
         )
         AlarmPage.EXACT_CONSENT -> ExactAlarmConsentScreen(
             onAllow = viewModel::allowExact,

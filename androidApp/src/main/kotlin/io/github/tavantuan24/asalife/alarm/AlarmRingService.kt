@@ -10,6 +10,7 @@ import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.app.AppContainer
 import java.io.File
 import io.github.tavantuan24.asalife.domain.alarm.AlarmSessionStateMachine
+import io.github.tavantuan24.asalife.domain.alarm.AsaRingKind
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -192,10 +193,23 @@ class AlarmRingService : Service() {
         // Without a clip from the Ami voice the bundled greeting plays, as with Asa off.
         val voiced = started.asaWakeUp && app != null &&
             runCatching { app.asaWakeUpBriefing.genericGreeting(snoozed) }.getOrNull() != null
+        // The schedule turns a ring during the day into a gentle reminder; the chime never waits long for it.
+        val kind = if (voiced && app != null) {
+            withTimeoutOrNull(1_000) {
+                runCatching {
+                    app.asaWakeUpBriefing.ringKind(
+                        if (deviceUserUnlocked()) app.appContainer else null,
+                        alarmId,
+                        Instant.fromEpochMilliseconds(scheduledAt),
+                    )
+                }.getOrNull()
+            } ?: AsaRingKind.WAKE
+        } else AsaRingKind.WAKE
+        AsaBriefingNow.ringingAs(alarmId, scheduledAt, kind)
         try {
-            val ringer = play(alarmId, usePlaceholder = !voiced)
+            val ringer = play(alarmId, usePlaceholder = !voiced, gentle = kind == AsaRingKind.REMIND)
             if (voiced && app != null) {
-                briefings[alarmId] = scope.launch { brief(app, ringer, alarmId, scheduledAt, snoozed) }
+                briefings[alarmId] = scope.launch { brief(app, ringer, alarmId, scheduledAt, snoozed, kind) }
             }
             if (started.waitMillis > 0L) delay(started.waitMillis)
         } finally {
@@ -204,13 +218,14 @@ class AlarmRingService : Service() {
         finishTimeout(alarmId, scheduledAt)
     }
 
-    /** Greeting with the time first, then today's schedule, the weather and what to wear. */
+    /** Greeting with the time first; a wake-up then adds today's schedule, the weather and what to wear. */
     private suspend fun brief(
         app: AsaLifeApplication,
         ringer: AlarmRinger,
         alarmId: String,
         scheduledAt: Long,
         snoozed: Boolean,
+        kind: AsaRingKind,
     ) {
         val self = currentCoroutineContext()[Job]
         self?.let(AsaBriefingNow::track)
@@ -220,10 +235,10 @@ class AlarmRingService : Service() {
             val container = if (deviceUserUnlocked()) app.appContainer else null
             val ringAt = Instant.fromEpochMilliseconds(if (snoozed) System.currentTimeMillis() else scheduledAt)
             coroutineScope {
-                val sections = container?.let {
+                val sections = container?.takeIf { kind == AsaRingKind.WAKE }?.let {
                     async { withTimeoutOrNull(1_500) { safeSections(briefing, it, alarmId) }.orEmpty() }
                 }
-                briefing.greeting(container, alarmId, ringAt, snoozed)?.let { ringer.speak(listOf(it)) }
+                briefing.greeting(container, alarmId, ringAt, snoozed, kind)?.let { ringer.speak(listOf(it)) }
                 ringer.speak(sections?.await().orEmpty())
             }
         } catch (cancelled: CancellationException) {
@@ -267,14 +282,14 @@ class AlarmRingService : Service() {
         notifier.cancel(alarmId)
     }
 
-    private suspend fun play(alarmId: String, usePlaceholder: Boolean): AlarmRinger {
+    private suspend fun play(alarmId: String, usePlaceholder: Boolean, gentle: Boolean = false): AlarmRinger {
         val generation = (generations[alarmId] ?: 0) + 1
         generations[alarmId] = generation
         ringers.remove(alarmId)?.stop()
         briefings.remove(alarmId)?.cancel()
         val created = AlarmRinger(this)
         ringers[alarmId] = created
-        created.start(usePlaceholder)
+        created.start(usePlaceholder, gentle)
         if (generations[alarmId] != generation) created.stop()
         return created
     }
