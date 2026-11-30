@@ -43,7 +43,8 @@ data class ChatPreferences(
 }
 
 /** Bump when the data sent online changes; older consent then no longer counts. */
-const val CHAT_CONSENT_VERSION = 1
+/** 2: online chat also sends the alarm list, so earlier consent is asked again. */
+const val CHAT_CONSENT_VERSION = 2
 
 class MemoryChatHistoryStore(
     private val newId: () -> String = { ChatIds.new() },

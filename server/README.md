@@ -72,7 +72,9 @@ nohup server/build/install/server/bin/server > logs/server.log 2>&1 &
 
 The process listens on `$BIND_HOST:$PORT`. With the default, that is `127.0.0.1:8080` only.
 
-`POST /v1/chat` and `DELETE /v1/chat/history` reject a body larger than 16 KiB with `413` before the JSON is parsed. A missing `Content-Length` is still capped at 16 KiB. The provider call sends `max_tokens` 256.
+`POST /v1/chat` and `DELETE /v1/chat/history` reject a body larger than 16 KiB with `413` before the JSON is parsed. A missing `Content-Length` is still capped at 16 KiB. The provider call sends `max_tokens` 256, or 400 when the request lists alarms.
+
+A chat request that lists `alarms` lets Asa offer one alarm change. The model appends an `<asa-action>` block; the server checks it (known ref, valid time and days, no extra fields), removes it from the text and returns it as `action`. History stores only the text. The app saves nothing until the user taps Lưu on the card.
 
 Check:
 

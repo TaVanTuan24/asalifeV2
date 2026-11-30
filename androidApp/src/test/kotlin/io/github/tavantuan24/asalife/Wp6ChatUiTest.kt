@@ -110,6 +110,50 @@ class Wp6ChatUiTest {
         return calls
     }
 
+    @Test
+    fun actionCard_buttonsSendTheMessageId_andASavedCardHasNoButtons() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        val taps = mutableListOf<String>()
+        val offered = ChatMessage(
+            "a9", "assistant", "Ok nè", 2L,
+            action = io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction.Create("Uống thuốc", 14, 0, 0),
+        )
+        var state by mutableStateOf(ChatPanelState(lines = listOf(offered)))
+        composeRule.activity.setContent {
+            AsaTheme {
+                ChatSheet(
+                    state = state,
+                    onDismiss = {},
+                    onDraftChange = {},
+                    onSend = {},
+                    onRetry = {},
+                    onAcceptPrivacy = {},
+                    onDismissPrivacy = {},
+                    onSpeak = {},
+                    onStopSpeech = {},
+                    actions = io.github.tavantuan24.asalife.feature.home.ChatActionCallbacks(
+                        onConfirm = { taps += "save:$it" },
+                        onDismiss = { taps += "dismiss:$it" },
+                        onEdit = { taps += "edit:$it" },
+                    ),
+                )
+            }
+        }
+        composeRule.onNodeWithText("Báo thức mới").assertIsDisplayed()
+        composeRule.onNodeWithText("14:00 · Một lần · Uống thuốc").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_action_save").performClick()
+        composeRule.onNodeWithTag("chat_action_edit").performClick()
+        composeRule.onNodeWithTag("chat_action_dismiss").performClick()
+        assertEquals(listOf("save:a9", "edit:a9", "dismiss:a9"), taps)
+        state = state.copy(actionStates = mapOf("a9" to io.github.tavantuan24.asalife.feature.chat.ChatActionState.SAVED))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_action_status").assertTextContains("Đã lưu", substring = true)
+        assertEquals(0, composeRule.onAllNodes(hasTestTag("chat_action_save")).fetchSemanticsNodes().size)
+        state = state.copy(actionStates = mapOf("a9" to io.github.tavantuan24.asalife.feature.chat.ChatActionState.DISMISSED))
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodes(hasTestTag("chat_action_card")).fetchSemanticsNodes().size)
+    }
+
     @Composable
     private fun Sheet(state: ChatPanelState, calls: Calls, onDraft: (String) -> Unit) {
         ChatSheet(

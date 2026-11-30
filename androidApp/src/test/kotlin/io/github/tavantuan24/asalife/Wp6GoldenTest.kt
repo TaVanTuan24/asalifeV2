@@ -108,6 +108,21 @@ class Wp6GoldenTest {
         )
         chat(v, d, s, "chat_error", ChatPanelState(lines = lines.take(1), notice = ChatNotice.SEND_FAILED, canRetry = true))
         chat(
+            v, d, s, "chat_action_card",
+            ChatPanelState(
+                lines = listOf(
+                    ChatMessage("u2", "user", "Nhắc mình uống thuốc lúc 2h chiều nha", 1L),
+                    ChatMessage(
+                        "a2", "assistant", "Ok nè, Asa đặt giúp bạn nha!", 2L,
+                        action = io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction.Create("Uống thuốc", 14, 0, 0),
+                    ),
+                ),
+                onlineAvailable = true,
+                mode = ChatMode.ONLINE,
+                consentGiven = true,
+            ),
+        )
+        chat(
             v, d, s, "chat_consent",
             ChatPanelState(onlineAvailable = true, draft = "chào", privacyPrompt = true, pendingSend = true),
             tag = "chat_privacy_sheet",

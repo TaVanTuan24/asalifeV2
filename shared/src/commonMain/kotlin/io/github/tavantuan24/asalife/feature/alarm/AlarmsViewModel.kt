@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.alarm.NextTriggerCalculator
 import io.github.tavantuan24.asalife.domain.alarm.WeekdayMask
 import io.github.tavantuan24.asalife.domain.alarm.formatClock
+import io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction
 import io.github.tavantuan24.asalife.domain.alarm.formatNextTrigger
 import io.github.tavantuan24.asalife.domain.model.Alarm
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
@@ -174,6 +175,23 @@ class AlarmsViewModel(
             baselineAsaWakeUp = draft.asaWakeUp,
         )
         persist()
+    }
+
+    /** Opens the editor, unsaved, on a change Asa offered in chat so the user can adjust it. */
+    fun editFromChat(action: ChatAlarmAction) {
+        when (action) {
+            is ChatAlarmAction.Create -> {
+                openCreate(action.label, action.hour, action.minute)
+                if (_state.value.page == AlarmPage.EDIT) updateDraft(_state.value.draft.copy(weekdays = action.weekdays))
+            }
+            is ChatAlarmAction.Update -> {
+                startEdit(action.target.alarmId)
+                if (_state.value.page != AlarmPage.EDIT || _state.value.draft.id != action.target.alarmId) return
+                updateTimeInput(AlarmTimeInput(action.hour.toString().padStart(2, '0'), action.minute.toString().padStart(2, '0')))
+                updateDraft(_state.value.draft.copy(label = action.label, weekdays = action.weekdays))
+            }
+            is ChatAlarmAction.Delete -> startEdit(action.target.alarmId)
+        }
     }
 
     fun updateDraft(draft: AlarmDraft) {

@@ -6,6 +6,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,6 +77,14 @@ fun AlarmsRoute(
         onDispose { lifecycle.removeObserver(observer) }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val chatEdit by container.chatAlarmEdits.collectAsStateWithLifecycle()
+    // Waits for the alarms to load, so an edit from chat finds its alarm.
+    LaunchedEffect(chatEdit, state.loading) {
+        val edit = chatEdit ?: return@LaunchedEffect
+        if (state.loading) return@LaunchedEffect
+        container.chatAlarmEdits.value = null
+        viewModel.editFromChat(edit)
+    }
     // The schedule only feeds the editor's hint; it is read once per visit.
     val rules by produceState(emptyList<ScheduleInterval>(), container) {
         value = try {

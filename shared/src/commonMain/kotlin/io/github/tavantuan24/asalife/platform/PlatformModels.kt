@@ -60,6 +60,8 @@ data class ChatMessage(
     val role: String,
     val content: String,
     val createdAtEpochMillis: Long,
+    /** A change Asa offers with this reply. Kept in memory only: history stores the text. */
+    val action: io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction? = null,
 )
 
 data class CompanionContext(
@@ -72,6 +74,8 @@ data class CompanionContext(
     val occupation: String? = null,
     val workSchedule: String? = null,
     val localTimeIso: String? = null,
+    /** The user's alarms, for online chat only; null where the gateway cannot offer changes. */
+    val alarms: List<io.github.tavantuan24.asalife.domain.chat.ChatAlarmRef>? = null,
 )
 
 sealed interface ChatResult {

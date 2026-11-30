@@ -54,6 +54,7 @@ import io.github.tavantuan24.asalife.data.repository.RoomScheduleRepository
 import io.github.tavantuan24.asalife.data.remote.RepositoryChatContextLoader
 import io.github.tavantuan24.asalife.data.remote.AndroidChatClients
 import io.github.tavantuan24.asalife.data.repository.RoomChatHistoryStore
+import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
@@ -280,11 +281,13 @@ class AndroidAppContainer(
                     profiles = profileRepository,
                     quests = questRepository,
                     time = timeEnvironment,
+                    alarms = alarmRepository,
                 ),
                 gateway = companionChatGateway,
                 speech = speechEngine,
                 deleteRemote = deleteRemoteOverride ?: backendChat::deleteHistory,
                 onlineAvailable = chatOnlineAvailable,
+                actions = ChatActionApplier(alarmRepository, rescheduleAlarms, alarmScheduler, alarmPermissions),
             )
         },
         chatOnlineAvailable = chatOnlineAvailable,
