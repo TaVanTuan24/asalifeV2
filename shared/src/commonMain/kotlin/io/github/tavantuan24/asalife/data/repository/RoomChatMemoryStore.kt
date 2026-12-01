@@ -71,6 +71,12 @@ class RoomChatMemoryStore(
         database.useWriterConnection { connection ->
             connection.immediateTransaction {
                 if (readSummary() != base) return@immediateTransaction false
+                // Same transaction as a history clear would take: never save a summary of deleted lines.
+                val covered = usePrepared("SELECT 1 FROM chat_messages WHERE id = ?") { statement ->
+                    statement.bindText(1, next.coveredId)
+                    statement.step()
+                }
+                if (!covered) return@immediateTransaction false
                 usePrepared(
                     "INSERT OR REPLACE INTO chat_summary (id, text, coveredCreatedAt, coveredId, updatedAt) VALUES (1, ?, ?, ?, ?)",
                 ) { statement ->

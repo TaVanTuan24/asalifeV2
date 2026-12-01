@@ -194,6 +194,12 @@ class Wp6ChatUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Đã bỏ").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodes(hasTestTag("chat_memory_undo")).fetchSemanticsNodes().size)
+        state = state.copy(
+            memoryNotes = mapOf("a7" to listOf(io.github.tavantuan24.asalife.feature.chat.ChatMemoryNoteUi(note, changed = true))),
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Đã đổi trong Cài đặt").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodes(hasTestTag("chat_memory_undo")).fetchSemanticsNodes().size)
     }
 
     @Test

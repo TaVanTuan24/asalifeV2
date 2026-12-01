@@ -23,7 +23,26 @@ class RoomChatMemoryStoreTest : ChatMemoryStoreContract() {
     @After
     fun tearDown() = fixture.close()
 
-    override fun newStore(): ChatMemoryStore = RoomChatMemoryStore(fixture.open(), newId = { "mem-" + next++ })
+    private var opened: io.github.tavantuan24.asalife.data.local.AsaLifeDatabase? = null
+
+    override fun newStore(): ChatMemoryStore {
+        val database = fixture.open().also { opened = it }
+        return RoomChatMemoryStore(database, newId = { "mem-" + next++ })
+    }
+
+    override suspend fun seedChatLine(id: String, createdAt: Long) {
+        opened!!.chatDao().insert(io.github.tavantuan24.asalife.data.local.entity.ChatMessageEntity(id, "user", "tin", createdAt))
+    }
+
+    @Test
+    fun saveSummaryRefusesWhenTheCoveredLineIsGone() = runBlocking {
+        val store = newStore()
+        seedChatLine("kept", 1L)
+        assertTrue(store.saveSummary(null, io.github.tavantuan24.asalife.domain.chat.ChatSummary("có", 1L, "kept"), emptyList(), 1L))
+        store.clearSummary()
+        kotlin.test.assertFalse(store.saveSummary(null, io.github.tavantuan24.asalife.domain.chat.ChatSummary("đã xóa", 2L, "gone"), emptyList(), 2L))
+        kotlin.test.assertNull(store.summary())
+    }
 
     @Test
     fun applyIsOneTransaction() = runBlocking {

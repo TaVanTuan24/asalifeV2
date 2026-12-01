@@ -4,6 +4,7 @@ import io.github.tavantuan24.asalife.data.remote.ChatMemoryOpDto
 import io.github.tavantuan24.asalife.data.remote.SummarizeReplyDto
 import io.github.tavantuan24.asalife.data.remote.SummarizeRequestDto
 import io.github.tavantuan24.asalife.domain.chat.ChatSummarizer
+import io.github.tavantuan24.asalife.domain.chat.SUMMARIZE_BODY_MAX
 import io.github.tavantuan24.asalife.domain.chat.ChatSummary
 import io.github.tavantuan24.asalife.domain.repository.MemoryChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.MemoryChatMemoryStore
@@ -61,6 +62,41 @@ class ChatSummarizerTest {
         val summarizer = ChatSummarizer(history(61), memory, { null }, { 1L })
         assertFalse(summarizer.maybeSummarize())
         assertNull(memory.summary())
+    }
+
+    @Test
+    fun clearWithNoSummaryYetDuringCallDropsResult() = runTest {
+        val memory = MemoryChatMemoryStore()
+        val lines = history(61)
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val summarizer = ChatSummarizer(lines, memory, {
+            started.complete(Unit)
+            gate.await()
+            SummarizeReplyDto("tóm tắt chuyện đã xóa")
+        }, { 1L })
+        val run = async { summarizer.maybeSummarize() }
+        started.await()
+        lines.clear()
+        gate.complete(Unit)
+        assertFalse(run.await())
+        assertNull(memory.summary())
+    }
+
+    @Test
+    fun foldStaysUnderTheBodyCap() = runTest {
+        val requests = mutableListOf<SummarizeRequestDto>()
+        val wide = MemoryChatHistoryStore(newId = { "install-0001" }).apply {
+            (1..61).forEach { append(ChatMessage("l" + it.toString().padStart(5, '0'), "user", "語".repeat(1000), it.toLong())) }
+        }
+        val memory = MemoryChatMemoryStore()
+        val summarizer = ChatSummarizer(wide, memory, { requests += it; SummarizeReplyDto("tóm tắt") }, { 1L })
+        assertTrue(summarizer.maybeSummarize())
+        val sent = requests.single()
+        val bytes = kotlinx.serialization.json.Json.encodeToString(SummarizeRequestDto.serializer(), sent).encodeToByteArray().size
+        assertTrue(bytes <= SUMMARIZE_BODY_MAX, "request was $bytes bytes")
+        assertTrue(sent.turns.isNotEmpty())
+        assertEquals("l" + sent.turns.size.toString().padStart(5, '0'), memory.summary()!!.coveredId)
     }
 
     @Test

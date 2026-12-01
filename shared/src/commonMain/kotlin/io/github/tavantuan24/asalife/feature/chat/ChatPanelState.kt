@@ -41,7 +41,7 @@ data class ChatPanelState(
 )
 
 /** [undone] after Bỏ in this session; after reopening only notes whose memory still carries the reply show. */
-data class ChatMemoryNoteUi(val note: ChatMemoryNote, val undone: Boolean = false)
+data class ChatMemoryNoteUi(val note: ChatMemoryNote, val undone: Boolean = false, val changed: Boolean = false)
 
 enum class ChatActionState { SAVING, SAVED, DISMISSED, NEEDS_EXACT_ALARM, LIMIT, GONE, FAILED }
 

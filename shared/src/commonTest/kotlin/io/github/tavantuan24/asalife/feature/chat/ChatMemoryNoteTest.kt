@@ -87,7 +87,9 @@ class ChatMemoryNoteTest {
         viewModel.undoMemory("r1", "mem-1")
         advanceUntilIdle()
         assertEquals("Tuấn", store.list().single().text)
-        assertFalse(viewModel.state.value.memoryNotes["r1"]!!.single().undone)
+        val note = viewModel.state.value.memoryNotes["r1"]!!.single()
+        assertFalse(note.undone)
+        assertTrue(note.changed, "Bỏ was refused, so the note says the memory changed and drops its button")
     }
 
     @Test

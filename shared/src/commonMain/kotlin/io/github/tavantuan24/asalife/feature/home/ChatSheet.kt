@@ -91,6 +91,7 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.chat_action_dismiss
 import io.github.tavantuan24.asalife.resources.chat_memory_asa_self
 import io.github.tavantuan24.asalife.resources.chat_memory_call_user
+import io.github.tavantuan24.asalife.resources.chat_memory_changed
 import io.github.tavantuan24.asalife.resources.chat_memory_forgot
 import io.github.tavantuan24.asalife.resources.chat_memory_full
 import io.github.tavantuan24.asalife.resources.chat_memory_saved
@@ -618,9 +619,9 @@ private fun MemoryNotes(messageId: String, notes: List<ChatMemoryNoteUi>?, actio
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (note is ChatMemoryNote.Saved) {
-                if (ui.undone) {
+                if (ui.undone || ui.changed) {
                     Text(
-                        stringResource(Res.string.chat_memory_undone),
+                        stringResource(if (ui.undone) Res.string.chat_memory_undone else Res.string.chat_memory_changed),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp).testTag("chat_memory_undone"),

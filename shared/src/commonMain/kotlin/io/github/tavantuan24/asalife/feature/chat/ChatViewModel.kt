@@ -168,12 +168,16 @@ class ChatViewModel(
         val store = memory ?: return
         viewModelScope.launch {
             val undone = runCatching { store.undo(memoryId, messageId) }.getOrDefault(false)
-            if (!undone) return@launch
+            // Refused means the memory was edited or deleted since (Cài đặt); say so instead of a dead Bỏ.
             _state.update { state ->
                 val notes = state.memoryNotes[messageId] ?: return@update state
                 val marked = notes.map { ui ->
                     val note = ui.note
-                    if (note is ChatMemoryNote.Saved && note.memoryId == memoryId) ui.copy(undone = true) else ui
+                    when {
+                        note !is ChatMemoryNote.Saved || note.memoryId != memoryId -> ui
+                        undone -> ui.copy(undone = true)
+                        else -> ui.copy(changed = true)
+                    }
                 }
                 state.copy(memoryNotes = state.memoryNotes + (messageId to marked))
             }

@@ -1114,3 +1114,6 @@ app io.github.tavantuan24.asalife.AsaMemoryUiTest|emptyStateShows
 app io.github.tavantuan24.asalife.AsaMemoryUiTest|editInPlaceSaves
 app io.github.tavantuan24.asalife.AsaMemoryUiTest|goldens
 app io.github.tavantuan24.asalife.Wp6ChatUiTest|memoryNote_showsSavedThenUndone
+shared io.github.tavantuan24.asalife.feature.chat.ChatSummarizerTest|clearWithNoSummaryYetDuringCallDropsResult
+shared io.github.tavantuan24.asalife.feature.chat.ChatSummarizerTest|foldStaysUnderTheBodyCap
+shared io.github.tavantuan24.asalife.data.repository.RoomChatMemoryStoreTest|saveSummaryRefusesWhenTheCoveredLineIsGone

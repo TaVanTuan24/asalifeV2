@@ -596,6 +596,7 @@
     <string name="chat_memory_full">Asa đã nhớ đủ 30 điều. Xóa bớt trong Cài đặt để Asa nhớ thêm.</string>
     <string name="chat_memory_undo">Bỏ</string>
     <string name="chat_memory_undone">Đã bỏ</string>
+    <string name="chat_memory_changed">Đã đổi trong Cài đặt</string>
     <string name="asa_memory_title">Asa nhớ gì về bạn</string>
     <string name="asa_memory_intro">Asa tự ghi nhớ điều quan trọng khi trò chuyện trực tuyến. Mọi thứ chỉ lưu trên máy này; bạn sửa hay xóa lúc nào cũng được.</string>
     <string name="asa_memory_empty">Asa chưa nhớ gì. Cứ trò chuyện, Asa sẽ tự ghi nhớ điều quan trọng.</string>

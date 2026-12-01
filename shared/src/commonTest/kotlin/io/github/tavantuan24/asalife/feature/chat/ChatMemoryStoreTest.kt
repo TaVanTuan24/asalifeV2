@@ -18,6 +18,9 @@ import kotlinx.coroutines.test.runTest
 abstract class ChatMemoryStoreContract {
     abstract fun newStore(): ChatMemoryStore
 
+    /** A chat line a summary may cover; stores without a transcript ignore it. */
+    open suspend fun seedChatLine(id: String, createdAt: Long) = Unit
+
     @Test
     fun addSavesWithSource_andNoteSaysSaved() = runTest {
         val store = newStore()
@@ -93,6 +96,8 @@ abstract class ChatMemoryStoreContract {
     @Test
     fun saveSummaryRefusesWhenBaseChanged() = runTest {
         val store = newStore()
+        seedChatLine("m5", 5L)
+        seedChatLine("m9", 9L)
         val first = ChatSummary("cũ", 5L, "m5")
         assertTrue(store.saveSummary(null, first, emptyList(), 1L))
         assertEquals(first, store.summary())
