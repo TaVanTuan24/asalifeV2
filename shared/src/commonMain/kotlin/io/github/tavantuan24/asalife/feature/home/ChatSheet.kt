@@ -415,6 +415,7 @@ fun ChatSheet(
                 }
             }
         }
+        // shortcut: unreachable since requestOnline no longer opens it (owner dropped the dialog); delete with its strings and goldens in a cleanup.
         if (state.privacyPrompt) {
             // Shown only after choosing online chat; offline sends never reach this dialog.
             AlertDialog(

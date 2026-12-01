@@ -360,13 +360,11 @@ class Wp6SettingsUiTest {
             composeRule.onNodeWithTag("open_settings").performClick()
             composeRule.wp5WaitForTag("settings_chat_online")
             composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff().performClick()
-            composeRule.wp5WaitForTag("settings_chat_consent_accept")
-            composeRule.onNodeWithTag("settings_chat_consent_accept").assertTextEquals("Đồng ý")
-            assertTrue(composeRule.onAllNodes(hasText("Đồng ý và gửi")).fetchSemanticsNodes().isEmpty())
-            composeRule.onNodeWithTag("settings_chat_consent_accept").performClick()
+            // No consent dialog any more: the switch turns online on directly.
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty()
+                composeRule.onAllNodes(hasTestTag("settings_chat_online") and androidx.compose.ui.test.isOn()).fetchSemanticsNodes().isNotEmpty()
             }
+            assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty())
             composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOn()
             val deadline = System.nanoTime() + 10_000_000_000L
             var storedOnline = false
