@@ -1,9 +1,13 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,31 +34,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
-import io.github.tavantuan24.asalife.app.theme.AsaClay
 import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
-import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
-import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
-import io.github.tavantuan24.asalife.feature.schedule.scheduleWeekdayShort
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.alarm_list_all
 import io.github.tavantuan24.asalife.resources.alarm_trial
-import io.github.tavantuan24.asalife.resources.alarms_disabled
+import io.github.tavantuan24.asalife.resources.icon_alarm_256
 import io.github.tavantuan24.asalife.resources.title_alarms
 import io.github.tavantuan24.asalife.resources.wp4_add_alarm
 import io.github.tavantuan24.asalife.resources.wp4_alarm_deleted
@@ -73,6 +76,7 @@ import io.github.tavantuan24.asalife.resources.wp4_save_failed
 import io.github.tavantuan24.asalife.resources.wp4_schedule_retry
 import io.github.tavantuan24.asalife.resources.wp4_switch_label
 import io.github.tavantuan24.asalife.resources.retry
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val HeroShape = RoundedCornerShape(28.dp)
@@ -118,14 +122,6 @@ fun AlarmsScreen(
                     enabled = !state.atLimit && !state.loading,
                     modifier = Modifier.fillMaxWidth().testTag("add_alarm"),
                 )
-                if (onTrial != null) {
-                    AsaTextButton(
-                        label = stringResource(Res.string.alarm_trial),
-                        onClick = onTrial,
-                        enabled = !state.atLimit && !state.loading,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).testTag("trial_alarm"),
-                    )
-                }
             }
         },
     ) { padding ->
@@ -166,14 +162,14 @@ fun AlarmsScreen(
                 item { NextAlarmCard(next) }
             }
             if (state.supported && capabilityFirst) capability()
-            if (state.supported && state.alarms.isEmpty() && !state.loadError) {
-                item { Text(stringResource(Res.string.wp4_alarm_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("alarm_empty")) }
+            if (state.supported && state.alarms.isEmpty() && !state.loading && !state.loadError) {
+                item { EmptyAlarmCard() }
             }
             if (state.alarms.isNotEmpty()) {
                 item {
                     Text(
                         stringResource(Res.string.alarm_list_all),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(top = AsaSpacing.xs).semantics { heading() },
                     )
                 }
@@ -181,43 +177,98 @@ fun AlarmsScreen(
             items(state.alarms.size) { index ->
                 AlarmRow(state.alarms[index], state.supported, onToggle, onEdit)
             }
+            if (state.supported && onTrial != null) {
+                item {
+                    AsaTextButton(
+                        label = stringResource(Res.string.alarm_trial),
+                        onClick = onTrial,
+                        enabled = !state.atLimit && !state.loading,
+                        modifier = Modifier.fillMaxWidth().testTag("trial_alarm"),
+                    )
+                }
+            }
             if (state.supported && !capabilityFirst) capability()
         }
     }
 }
 
-/** The alarm that rings next, big enough to read at a glance, with Asa beside it. */
 @Composable
 private fun NextAlarmCard(next: AlarmRowUi) {
     val scheme = MaterialTheme.colorScheme
-    // At large text Asa would sit under the words, so she steps aside.
-    val showAsa = LocalDensity.current.fontScale < 1.5f
-    Box(
+    val regularText = LocalDensity.current.fontScale < 1.5f
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .clayLip(AsaClay.lipFor(scheme.primaryContainer), HeroShape)
             .clip(HeroShape)
-            .background(scheme.primaryContainer)
+            .background(Brush.horizontalGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)))
             .semantics(mergeDescendants = true) {}
             .testTag("alarm_next_summary"),
     ) {
-        if (showAsa) {
-            AsaSpritePreview(
-                resourceName = "chibi_default_idle_6f_384",
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 16.dp, y = 18.dp)
-                    .size(136.dp)
-                    .clearAndSetSemantics { },
-            )
-        }
-        Column(
-            Modifier.padding(start = 18.dp, top = 16.dp, bottom = 18.dp, end = if (showAsa) 104.dp else 18.dp),
-            verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs),
+        val showAsa = regularText && maxWidth >= 300.dp
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(AsaSpacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
         ) {
-            Text(stringResource(Res.string.wp4_alarm_next_heading), style = MaterialTheme.typography.titleSmall, color = scheme.onPrimaryContainer)
-            Text(next.clock, style = MaterialTheme.typography.displayLarge, color = scheme.onPrimaryContainer)
-            Text((next.nextTrigger ?: next.clock) + " · " + next.label, style = MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs)) {
+                Text(
+                    stringResource(Res.string.wp4_alarm_next_heading),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onPrimaryContainer,
+                )
+                Text(next.clock, style = MaterialTheme.typography.displayLarge, color = scheme.onPrimaryContainer)
+                Text(next.label, style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer)
+                next.nextTrigger?.let { date ->
+                    Text(date, style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer)
+                }
+            }
+            if (showAsa) {
+                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                    val backdrop = scheme.onPrimaryContainer
+                    Canvas(Modifier.matchParentSize()) {
+                        drawCircle(backdrop.copy(alpha = 0.08f), radius = size.minDimension * 0.42f)
+                        drawCircle(backdrop.copy(alpha = 0.20f), style = Stroke(1.dp.toPx()))
+                    }
+                    AsaSpritePreview(
+                        resourceName = "chibi_default_idle_6f_384",
+                        modifier = Modifier.size(100.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyAlarmCard() {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("alarm_empty"),
+        shape = HeroShape,
+        color = scheme.surface,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+    ) {
+        Column(
+            Modifier.padding(AsaSpacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+        ) {
+            Box(
+                Modifier.size(88.dp).clip(CircleShape).background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.icon_alarm_256),
+                    contentDescription = null,
+                    modifier = Modifier.size(62.dp),
+                )
+            }
+            Text(
+                stringResource(Res.string.wp4_alarm_empty),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
         }
     }
 }
@@ -229,81 +280,54 @@ private fun AlarmRow(
     onToggle: (String, Boolean) -> Unit,
     onEdit: (String) -> Unit,
 ) {
-    val wide = LocalDensity.current.fontScale >= 2f
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     val scheme = MaterialTheme.colorScheme
     val switchLabel = stringResource(Res.string.wp4_switch_label, alarm.clock, alarm.label)
-    val stateLabel = if (alarm.enabled) stringResource(Res.string.wp4_on) else stringResource(Res.string.wp4_off)
-    // An alarm that is off goes flat and quiet; the state also reads as text under the switch.
-    val card = Modifier
-        .fillMaxWidth()
-        .then(if (alarm.enabled) Modifier.clayLip(scheme.primary.copy(alpha = 0.08f), AsaShapes.card) else Modifier)
-        .clip(AsaShapes.card)
-        .background(if (alarm.enabled) scheme.surface else scheme.surfaceVariant)
-        .padding(start = AsaSpacing.md, end = AsaSpacing.xs, top = AsaSpacing.sm, bottom = AsaSpacing.sm)
-    if (wide) {
-        Column(card, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            EditBlock(alarm, onEdit)
-            SwitchBlock(alarm, supported, switchLabel, stateLabel, onToggle)
-        }
-    } else {
-        Row(card, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
-            EditBlock(alarm, onEdit, Modifier.weight(1f))
-            SwitchBlock(alarm, supported, switchLabel, stateLabel, onToggle)
+    val stateLabel = stringResource(if (alarm.enabled) Res.string.wp4_on else Res.string.wp4_off)
+    val padding = Modifier.padding(start = AsaSpacing.md, end = AsaSpacing.sm, top = AsaSpacing.sm, bottom = AsaSpacing.sm)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = AsaShapes.card,
+        color = if (alarm.enabled) scheme.surface else scheme.surfaceVariant,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+    ) {
+        if (largeText) {
+            Column(padding) {
+                EditBlock(alarm, onEdit, largeText, Modifier.fillMaxWidth())
+                SwitchBlock(alarm, supported, switchLabel, stateLabel, onToggle, Modifier.align(Alignment.End))
+            }
+        } else {
+            Row(padding, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
+                EditBlock(alarm, onEdit, largeText, Modifier.weight(1f))
+                SwitchBlock(alarm, supported, switchLabel, stateLabel, onToggle)
+            }
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditBlock(alarm: AlarmRowUi, onEdit: (String) -> Unit, modifier: Modifier = Modifier) {
-    val ink = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable { onEdit(alarm.id) }
-            .testTag("alarm_" + alarm.id),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(alarm.clock, style = MaterialTheme.typography.headlineLarge, color = ink)
-            Text(alarm.label, style = MaterialTheme.typography.titleMedium, color = ink)
-        }
-        // Day dots need room; at large text the days read as words.
-        if (alarm.weekdays != 0 && LocalDensity.current.fontScale < 1.5f) {
-            WeekdayDots(alarm.weekdays, alarm.enabled, Modifier.clearAndSetSemantics { contentDescription = alarm.repeat })
-        } else {
-            Text(alarm.repeat, style = MaterialTheme.typography.bodyMedium, color = ink)
-        }
-        Text(
-            text = if (alarm.enabled && alarm.nextTrigger != null) alarm.nextTrigger else stringResource(Res.string.alarms_disabled),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun WeekdayDots(mask: Int, enabled: Boolean, modifier: Modifier = Modifier) {
+private fun EditBlock(alarm: AlarmRowUi, onEdit: (String) -> Unit, largeText: Boolean, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        ScheduleWeekday.entries.forEach { day ->
-            val on = mask and day.bit != 0
-            val fill = when {
-                on && enabled -> scheme.primary
-                on -> scheme.outline
-                enabled -> scheme.surfaceVariant
-                else -> scheme.surface
-            }
-            Box(Modifier.size(26.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
-                Text(
-                    scheduleWeekdayShort(day),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (on) scheme.onPrimary else scheme.onSurfaceVariant,
-                )
+    val ink = if (alarm.enabled) scheme.onSurface else scheme.onSurfaceVariant
+    FlowRow(
+        modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) { onEdit(alarm.id) }
+            .testTag("alarm_" + alarm.id),
+        maxItemsInEachRow = if (largeText) 1 else 2,
+        horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(alarm.clock, style = MaterialTheme.typography.headlineMedium, color = if (alarm.enabled) scheme.primary else ink)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs)) {
+            Text(alarm.label, style = MaterialTheme.typography.titleMedium, color = ink)
+            Text(alarm.repeat, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            if (alarm.enabled) {
+                alarm.nextTrigger?.let { date ->
+                    Text(date, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -316,8 +340,9 @@ private fun SwitchBlock(
     switchLabel: String,
     stateLabel: String,
     onToggle: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Switch(
             checked = alarm.enabled,
             onCheckedChange = { if (supported) onToggle(alarm.id, it) },

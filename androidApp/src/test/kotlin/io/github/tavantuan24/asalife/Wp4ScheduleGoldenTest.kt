@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import io.github.tavantuan24.asalife.feature.schedule.ScheduleEditor
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleUiState
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
@@ -51,8 +52,9 @@ class Wp4ScheduleGoldenTest {
 
     @Test
     fun manualEditorAndErrors_360And411_lightDark_100And200() {
+        val editor = ScheduleEditor(title = "English", start = "10:00", end = "12:00")
         matrix(full = true) { viewport, dark, scale ->
-            shot(viewport, dark, scale, "schedule_editor", "top", wp4EditorError().copy(editor = wp4EditorError().editor?.copy(error = null)), "schedule_save")
+            shot(viewport, dark, scale, "schedule_editor", "top", wp4PopulatedSchedule().copy(editor = editor), "schedule_save")
         }
         matrix(full = false, font200 = true) { viewport, dark, scale ->
             shot(viewport, dark, scale, "schedule_time_error", "top", wp4EditorError(), "schedule_editor_error")

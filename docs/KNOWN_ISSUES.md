@@ -306,9 +306,9 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
   - The ring's number keeps a fixed size that fits the ring. The number is hidden from TalkBack and repeated in the scalable title.
 - **Unselected chips.** The label is centered: the room kept for the check mark is split on both sides. The width is unchanged, so selecting a chip never reflows a row.
 - **Schedule time picker (from #58).**
-  - The dial applies the time as soon as you move it, like number entry, so closing the picker keeps the choice.
-  - "Dùng giờ này" and "Giữ giờ đang nhập" are gone from the schedule editor. Alarms keep them.
-  - `Wp4ScheduleUiTest.dialChoice_survivesClosingThePicker_withoutAConfirmTap` covers it.
+  - Turning the wheel or entering the time applies it immediately, so closing the picker keeps the choice.
+  - "Dùng giờ này" and "Giữ giờ đang nhập" are gone from the schedule editor.
+  - `Wp4ScheduleUiTest.wheelChoice_survivesClosingThePicker_withoutAConfirmTap` covers it.
 - **Large-text bubble.**
   - At large font the HUD wraps and Asa starts lower, so a tall bubble under the HUD covered her face.
   - The bubble now sits on the floor above the chat button whenever the HUD wraps. Normal text keeps it at the top.
@@ -340,7 +340,7 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
   - A capability problem shows right under the next card. An all-clear stays at the end.
   - The list stops above the pinned buttons, so a status row never scrolls under them.
 - **Editor.**
-  - The dial is replaced by looping hour and minute columns (`AlarmTimeWheel`). A scroll or tap applies at once, so "Dùng giờ này" / "Giữ giờ đang nhập" are gone for alarms. The schedule editor keeps its dial.
+  - The dial is replaced by looping hour and minute columns (`AlarmTimeWheel`). A scroll or tap applies at once, so "Dùng giờ này" / "Giữ giờ đang nhập" are gone for alarms. The schedule editor now uses the same wheel.
   - Typed text the columns cannot show (e.g. hour 24) is replaced by what they show when you switch to them.
   - "Nhập số" stays, and is still the default under TalkBack, at large text or on short screens.
   - Repeat, label and challenge each sit in an `AsaCard`. The repeat card adds the presets "Mỗi ngày" and "Cuối tuần" beside "Một lần" and "T2–T6".
@@ -374,9 +374,9 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 - `Wp6ChatUiTest.compactAndExpanded_actionsStayAboveIme_at200Percent` checks the full text at 411 dp, and only that the notice can be reached at 360 dp.
 - A fix belongs to the chat sheet layout, for example by moving the notice next to Retry when cramped.
 
-**Open (P3):** in the schedule editor at 360 dp with 200% text, the Material time dial is taller than the editor's scrolling body (about 396 dp vs 369 dp).
-- If the user switches to "Đồng hồ", it scrolls through and is never visible whole.
-- 200% opens the picker in numeric mode, where the hour and minute fields fit. The dial is checked whole wherever it fits (411 dp).
+**Open (P3):** in the schedule editor at 360 dp with 200% text, the time wheel can exceed the height of the editor's scrolling body.
+- When the wheel exceeds the available height, scroll to see it in "Cuộn chọn" mode.
+- 200% opens the picker in numeric mode, where the hour and minute fields fit. The test checks that the whole wheel is visible wherever it fits.
 
 **Host limit:** the default Robolectric graphics lays text out with its real height but only a few pixels wide. The new containment check therefore catches vertical faults (text pushed below or above its control, under a pinned bar) and only wide horizontal ones. Native graphics would measure real widths, but in the Room-backed Wp4 tests it fails with "sqliteJni.dll already loaded in another classloader".
 

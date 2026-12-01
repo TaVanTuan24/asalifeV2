@@ -1,13 +1,16 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -17,6 +20,8 @@ import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaTextButton
+import io.github.tavantuan24.asalife.app.theme.AsaShapes
+import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.platform.AlarmPermissionSnapshot
 import io.github.tavantuan24.asalife.resources.Res
@@ -50,7 +55,13 @@ internal fun LazyListScope.alarmCapabilityItems(
 ) {
     val level = alarmCapability(permissions)
     item {
-        Column(Modifier.fillMaxWidth().testTag("alarm_status"), verticalArrangement = Arrangement.spacedBy(Wp4Layout.actionGap)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface, AsaShapes.card)
+                .padding(horizontal = AsaSpacing.sm, vertical = AsaSpacing.xs)
+                .testTag("alarm_status"),
+        ) {
             AsaStatusMessage(
                 text = stringResource(
                     when (level) {
@@ -76,6 +87,7 @@ internal fun LazyListScope.alarmCapabilityItems(
                 label = stringResource(Res.string.wp4_alarm_status),
                 onClick = onToggle,
                 modifier = Modifier
+                    .align(Alignment.End)
                     .heightIn(min = 48.dp)
                     .testTag("alarm_status_toggle")
                     .semantics { stateDescription = if (expanded) "expanded" else "collapsed" },

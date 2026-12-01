@@ -250,7 +250,7 @@ private val wp4IconOnly = setOf(
     "chat_send",
     "quick_close",
     "schedule_add",
-)
+) + io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory.entries.map { "schedule_category_" + it.name }
 
 internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4NoOverlap(tags: List<String>) {
     val rects = tags.map { tag -> tag to onNodeWithTag(tag).getUnclippedBoundsInRoot() }

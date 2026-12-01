@@ -433,7 +433,7 @@
     <string name="wp4_missing_day">Chọn ít nhất một ngày trong tuần.</string>
     <string name="wp4_save_failed">Chưa lưu được. Nội dung bạn nhập vẫn được giữ.</string>
     <string name="wp4_load_failed">Chưa đọc được lịch trên máy.</string>
-    <string name="wp4_alarm_empty">Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.</string>
+    <string name="wp4_alarm_empty">Chưa có báo thức</string>
     <string name="wp4_alarm_first">Đặt báo thức đầu tiên</string>
     <string name="wp4_alarm_limited">Báo thức hiện có thể trễ.</string>
     <string name="wp4_alarm_exact_help">Xem cách bật đúng giờ</string>
@@ -766,6 +766,13 @@
     <string name="outfit_loading_progress">Tiến độ thay đồ</string>
     <string name="outfit_loading_wait">Đợi Asa một chút…</string>
     <string name="outfit_loading_see_asa">Xem Asa nào</string>
+    <string name="schedule_editor_name">Tên việc</string>
+    <string name="schedule_editor_name_hint">Ví dụ: Học tiếng Anh</string>
+    <string name="schedule_editor_days_hint">Chạm tên ngày để bật hoặc tắt. Ô màu nhạt là lịch đã có.</string>
+    <string name="schedule_editor_preview">Xem trước trong tuần</string>
+    <string name="schedule_editor_category">Loại</string>
+    <string name="schedule_editor_pick_weekdays">Chọn T2–T6</string>
+    <string name="schedule_time_done">Xong</string>
     <string name="settings_personality_heading">Tính cách của Asa</string>
     <string name="settings_personality_help">Chỉ áp dụng khi trò chuyện trực tuyến. Asa vẫn giữ các quy tắc an toàn.</string>
     <string name="settings_personality_cheerful">Vui vẻ</string>
