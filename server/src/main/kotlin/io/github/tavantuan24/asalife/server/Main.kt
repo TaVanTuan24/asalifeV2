@@ -6,6 +6,7 @@ import io.ktor.server.netty.Netty
 fun main() {
     val config = ServerConfig.fromEnv()
     val database = ChatDatabase(config.databasePath)
+    database.purgeMessages()
     val provider = OpenAiCompatibleClient(
         http = OpenAiCompatibleClient.httpClient(),
         baseUrl = config.providerBaseUrl,

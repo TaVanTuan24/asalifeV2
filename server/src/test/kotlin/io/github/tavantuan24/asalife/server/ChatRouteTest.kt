@@ -34,43 +34,91 @@ class ChatRouteTest {
     }
 
     @Test
-    fun chat_mapsProviderText_andDeleteDropsItFromTheNextPrompt() = testApplication {
+    fun chatStoresNothing_andUsesRequestHistory() = testApplication {
         val provider = RecordingProvider()
         val database = tempDatabase()
-        val config = testConfig(limit = 10)
-        val handler = ChatHandler(database, RateLimiter(database, 10, 10), provider, config, clock = { 1_700_000_000_000L })
+        val handler = ChatHandler(database, RateLimiter(database, 10, 10), provider, testConfig(limit = 10), clock = { 1_700_000_000_000L })
         application { installChat(handler, providerConfigured = true) }
-        val first = client.post("/v1/chat") {
+        val response = client.post("/v1/chat") {
             contentType(ContentType.Application.Json)
-            setBody(requestJson("install-0001", "xin chào", "Bạn", 40))
+            setBody(json.encodeToString(ChatRequest(
+                installId = "install-0001",
+                message = "thêm một câu",
+                history = listOf(ChatTurnWire("user", "a"), ChatTurnWire("assistant", "b")),
+            )))
         }
-        assertEquals(HttpStatusCode.OK, first.status)
-        val reply = json.decodeFromString<ChatReply>(first.bodyAsText())
-        assertEquals("assistant", reply.role)
+        assertEquals(HttpStatusCode.OK, response.status)
+        val reply = json.decodeFromString<ChatReply>(response.bodyAsText())
         assertEquals("Chào bạn", reply.content)
         assertTrue(reply.id.isNotBlank())
-        val second = client.post("/v1/chat") {
-            contentType(ContentType.Application.Json)
-            setBody(requestJson("install-0001", "thêm một câu", "Bạn", 40))
-        }
-        assertEquals(HttpStatusCode.OK, second.status)
-        val prompt = provider.prompts.last()
-        assertTrue(prompt.any { it.role == "user" && it.content == "xin chào" })
-        assertTrue(prompt.any { it.role == "assistant" && it.content == "Chào bạn" })
-        assertTrue(prompt.any { it.role == "system" && it.content.contains("Số xu: 40") })
+        val tail = provider.prompts.single().filter { it.role != "system" }
+        assertEquals(listOf(LlmTurn("user", "a"), LlmTurn("assistant", "b"), LlmTurn("user", "thêm một câu")), tail)
+        assertTrue(database.recent("install-0001", 50).isEmpty())
         val deleted = client.delete("/v1/chat/history") {
             contentType(ContentType.Application.Json)
             setBody("""{"installId":"install-0001"}""")
         }
         assertEquals(HttpStatusCode.OK, deleted.status)
         assertEquals(true, json.decodeFromString<DeleteHistoryResponse>(deleted.bodyAsText()).deleted)
-        client.post("/v1/chat") {
+    }
+
+    @Test
+    fun replyCarriesMemoryOps() = testApplication {
+        val provider = RecordingProvider(reply = "Dạ. <asa-memory>[{\"op\":\"add\",\"kind\":\"LIKE\",\"text\":\"trà\"}]</asa-memory>")
+        application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
+        val response = client.post("/v1/chat") {
             contentType(ContentType.Application.Json)
-            setBody(requestJson("install-0001", "sau khi xóa", "Bạn", 40))
+            setBody(json.encodeToString(ChatRequest(installId = "install-0001", message = "mình thích trà", memory = emptyList())))
         }
-        val afterDelete = provider.prompts.last()
-        assertFalse(afterDelete.any { it.content == "xin chào" })
-        assertTrue(afterDelete.any { it.role == "user" && it.content == "sau khi xóa" })
+        val reply = json.decodeFromString<ChatReply>(response.bodyAsText())
+        assertEquals("Dạ.", reply.content)
+        assertEquals(listOf(ChatMemoryOpWire("add", kind = "LIKE", text = "trà")), reply.memory)
+        assertTrue(provider.prompts.single().any { it.role == "system" && it.content.contains("<asa-memory>") })
+    }
+
+    @Test
+    fun oldClientWithoutHistory_getsNoHistory() = testApplication {
+        val provider = RecordingProvider()
+        application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
+        repeat(2) {
+            client.post("/v1/chat") {
+                contentType(ContentType.Application.Json)
+                setBody(requestJson("install-0001", "câu $it", "Bạn", 40))
+            }
+        }
+        val prompt = provider.prompts.last()
+        assertEquals(listOf(LlmTurn("user", "câu 1")), prompt.filter { it.role != "system" })
+        assertFalse(prompt.any { it.role == "system" && it.content.contains("<asa-memory>") })
+    }
+
+    @Test
+    fun purgeDeletesStoredMessages() {
+        val file = Files.createTempFile("asalife-chat", ".db").toFile().apply { deleteOnExit() }
+        val database = ChatDatabase(file.absolutePath)
+        java.sql.DriverManager.getConnection("jdbc:sqlite:" + file.absolutePath).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("INSERT INTO chat_messages (id, install_id, role, content, created_at) VALUES ('1', 'install-0001', 'user', 'a', 1)")
+                statement.execute("INSERT INTO chat_messages (id, install_id, role, content, created_at) VALUES ('2', 'install-0001', 'assistant', 'b', 2)")
+            }
+        }
+        assertEquals(2, database.recent("install-0001", 10).size)
+        assertEquals(2, database.purgeMessages())
+        assertTrue(database.recent("install-0001", 10).isEmpty())
+    }
+
+    @Test
+    fun bodyUnder64KiBIsAccepted() = testApplication {
+        val provider = RecordingProvider()
+        application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
+        val history = (1..40).map { ChatTurnWire(if (it % 2 == 0) "assistant" else "user", "x".repeat(1000)) }
+        val body = json.encodeToString(ChatRequest(installId = "install-0001", message = "chào", history = history))
+        assertTrue(body.length > 40_000)
+        val response = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(64 * 1024, MAX_REQUEST_BODY_BYTES)
     }
 
     @Test
@@ -260,8 +308,6 @@ class ChatRouteTest {
         installLimitPerDay = limit,
         ipLimitPerDay = limit,
         maxMessageChars = 2000,
-        maxContextMessages = 24,
-        maxStoredMessages = 200,
     )
 
     private fun tempDatabase(): ChatDatabase {

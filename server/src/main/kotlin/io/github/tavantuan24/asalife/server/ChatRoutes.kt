@@ -19,7 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
 
-internal const val MAX_REQUEST_BODY_BYTES = 16 * 1024
+internal const val MAX_REQUEST_BODY_BYTES = 64 * 1024
 
 private val requestJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
