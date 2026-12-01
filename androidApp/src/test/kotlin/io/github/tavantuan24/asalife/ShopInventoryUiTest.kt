@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife
 
+import io.github.tavantuan24.asalife.fixtures.wp5Select
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
@@ -112,10 +113,13 @@ class ShopInventoryUiTest {
             composeRule.wp5ScrollTo("item_" + id)
             composeRule.onNodeWithTag("item_" + id).assertIsDisplayed()
             composeRule.onNodeWithTag("art_" + id, useUnmergedTree = true).assertIsDisplayed()
-            composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(name))).assertIsDisplayed()
-            composeRule.onNode(hasTestTag("price_" + id) and hasContentDescription("Giá: " + price, substring = true)).assertIsDisplayed()
+            composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(name)), useUnmergedTree = true).assertIsDisplayed()
+            composeRule.onNode(hasTestTag("price_" + id) and hasContentDescription("Giá: " + price, substring = true), useUnmergedTree = true)
+                .assertIsDisplayed()
+            // The status line lives in the action bar, which shows the picked item.
+            composeRule.wp5Select(id)
             val status = if (id.startsWith("food_")) "Số lượng: 0" else "Chưa có"
-            composeRule.onNode(hasTestTag("item_" + id) and hasAnyDescendant(hasText(status))).assertIsDisplayed()
+            composeRule.onNode(hasTestTag("corner_action_bar") and hasAnyDescendant(hasText(status)), useUnmergedTree = true).assertIsDisplayed()
         }
         val category = { tag: String ->
             composeRule.wp5ScrollTo(tag)
@@ -143,8 +147,10 @@ class ShopInventoryUiTest {
         waitForTag("open_settings")
         give("food_bento", 2)
         openInventory()
+        composeRule.wp5ScrollTo("consume_food_bento")
         waitForText("Số lượng: 2")
         composeRule.onNodeWithTag("consume_food_bento").assertIsEnabled()
+        composeRule.wp5ScrollTo("category_WEARABLES")
         composeRule.onNodeWithTag("category_WEARABLES").performClick()
         // Every user owns the gifted uniform, so the wearables filter is never empty.
         composeRule.wp5ScrollTo("equip_outfit_xanhsm")
@@ -158,8 +164,11 @@ class ShopInventoryUiTest {
         openInventory()
         composeRule.wp5ScrollTo("category_ALL")
         composeRule.onNodeWithTag("category_ALL").performClick()
+        composeRule.wp5Select("accessory_beret")
         waitForText("Đang đeo")
+        composeRule.wp5Select("decor_vase")
         waitForText("Đang đặt ở bàn · Bình hoa")
+        composeRule.wp5Select("food_bento")
         waitForText("Số lượng: 2")
         showFixture()
     }
@@ -281,16 +290,14 @@ class ShopInventoryUiTest {
             }
         }
         composeRule.waitForIdle()
-        // Short screen: the preview starts collapsed, but the reaction and result stay as text.
+        // Short screen: the stage stays, and the reaction and result stay as text too.
         composeRule.onNodeWithText("Ngon quá, cảm ơn bạn nhé!").assertIsDisplayed()
-        composeRule.onNodeWithText("Đã mời Asa ăn Cơm hộp.").performScrollTo().assertIsDisplayed()
-        assertTrue(composeRule.onAllNodesWithTag("corner_preview").fetchSemanticsNodes().isEmpty())
+        composeRule.wp5ScrollTo("wp5_result")
+        composeRule.onNodeWithText("Đã mời Asa ăn Cơm hộp.").assertIsDisplayed()
         composeRule.wp5ScrollTo("owned_food_7")
         composeRule.onNodeWithTag("owned_food_7").assertIsDisplayed()
+        composeRule.wp5ScrollTo("consume_food_7")
         composeRule.onNodeWithTag("consume_food_7").assertIsNotEnabled()
-        composeRule.wp5ScrollTo("corner_preview_toggle")
-        composeRule.onNodeWithTag("corner_preview_toggle").performClick()
-        composeRule.waitForIdle()
         composeRule.wp5ScrollTo("corner_preview")
         composeRule.onNodeWithTag("asa_eating", useUnmergedTree = true).assertExists()
         composeRule.wp5ScrollTo("owned_food_7")

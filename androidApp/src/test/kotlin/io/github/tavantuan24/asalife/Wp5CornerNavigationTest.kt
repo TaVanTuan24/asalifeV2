@@ -80,7 +80,7 @@ class Wp5CornerNavigationTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.wp5WaitForTag("corner_shop")
         composeRule.onNodeWithTag("corner_shop").performClick()
-        composeRule.wp5ScrollTo("item_decor_teddy")
+        composeRule.wp5ScrollTo("item_outfit_yukata")
         val shopAll = offset("shop_list")
         assertTrue(shopAll > 0f)
         // Owned keeps its own position: it opens at its top.
@@ -134,8 +134,6 @@ class Wp5CornerNavigationTest {
         }
         composeRule.wp5WaitForTag("inventory_pending_retry")
         composeRule.wp5WaitForTag("shop_pending_retry")
-        composeRule.onNodeWithTag("corner_preview_toggle").performClick()
-        composeRule.waitForIdle()
         composeRule.onNodeWithTag("corner_shop").performClick()
         composeRule.wp5OpenDetails("food_cake")
         composeRule.activityRule.scenario.recreate()
@@ -144,9 +142,9 @@ class Wp5CornerNavigationTest {
         composeRule.onNode(hasTestTag("wp5_detail")).assertExistsWithText("Bánh dâu")
         composeRule.onNodeWithTag("wp5_detail_close").performClick()
         composeRule.waitForIdle()
-        composeRule.wp5ScrollTo("corner_preview_toggle")
-        composeRule.onNodeWithTag("corner_preview_toggle")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đã thu gọn xem trước"))
+        // The item whose details were open is still the picked one.
+        composeRule.onNodeWithTag("item_food_cake")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang chọn"))
         composeRule.wp5ScrollTo("shop_pending_retry")
         composeRule.wp5ScrollTo("inventory_pending_retry")
         assertEquals(0, purchases())

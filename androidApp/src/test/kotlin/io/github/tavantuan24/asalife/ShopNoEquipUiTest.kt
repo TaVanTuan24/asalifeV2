@@ -63,7 +63,6 @@ class ShopNoEquipUiTest {
         assertTrue(composeRule.onAllNodesWithTag("owned_decor_vase").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Trang bị").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("corner_owned").performClick()
-        waitForTag("equip_accessory_beret")
         composeRule.wp5ScrollTo("equip_accessory_beret")
         composeRule.onNodeWithTag("equip_accessory_beret").assertIsEnabled().performClick()
         waitForText("Đang đeo")

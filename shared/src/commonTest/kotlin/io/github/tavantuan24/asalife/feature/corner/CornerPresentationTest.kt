@@ -167,4 +167,26 @@ class CornerPresentationTest {
         assertEquals(ShopCategory.ALL, restoreCornerCategory("HATS", "PETS", "??"))
         assertNotNull(CornerSelection().copy(detailItemId = "food_bento").detailItemId)
     }
+
+    @Test
+    fun tryOn_putsThePickedItemInItsOwnSlotOnly() {
+        val worn = CompanionEquipment(
+            outfitId = "outfit_pajama", outfitAssetKey = "outfit.pajama.v1",
+            accessoryId = "accessory_beret", accessoryAssetKey = "accessory.beret.v1",
+            decorations = listOf(EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1")),
+        )
+        val outfit = tryOn(worn, "outfit_office", ItemType.OUTFIT, "Đồ công sở", "outfit.office.v1")
+        assertEquals("outfit.office.v1", outfit.outfitAssetKey)
+        assertEquals(worn.accessoryAssetKey, outfit.accessoryAssetKey)
+        // Glasses go to the eyewear slot, so the worn beret stays on.
+        val glasses = tryOn(worn, "accessory_glasses", ItemType.ACCESSORY, "Kính tròn", "accessory.glasses.v1")
+        assertEquals("accessory.glasses.v1", glasses.eyewearAssetKey)
+        assertEquals("accessory.beret.v1", glasses.accessoryAssetKey)
+        // A decoration takes its room slot beside the ones already placed.
+        val lamp = tryOn(worn, "decor_desk_lamp", ItemType.DECORATION, "Đèn bàn", "decor.desk_lamp.v1")
+        assertEquals(setOf("decor_vase", "decor_desk_lamp"), lamp.decorations.map { it.itemId }.toSet())
+        // Already worn or not wearable: the stage is unchanged, so no "Đang thử" chip.
+        assertEquals(worn, tryOn(worn, "decor_vase", ItemType.DECORATION, "Bình hoa anh đào", "decor.vase.v1"))
+        assertEquals(worn, tryOn(worn, "food_bento", ItemType.FOOD, "Cơm hộp", "food.bento.v1"))
+    }
 }

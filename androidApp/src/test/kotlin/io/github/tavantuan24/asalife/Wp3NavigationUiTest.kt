@@ -100,10 +100,10 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_decor_teddy"))
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_outfit_office"))
         composeRule.waitForIdle()
         val offset = scrollOffset("shop_list")
-        val row = composeRule.onNodeWithTag("item_decor_teddy").getUnclippedBoundsInRoot().top
+        val row = composeRule.onNodeWithTag("item_outfit_office").getUnclippedBoundsInRoot().top
         assertTrue(offset > 0f)
         composeRule.onNodeWithTag("tab_home").performClick()
         waitForHome()
@@ -112,7 +112,7 @@ class Wp3NavigationUiTest {
         // The section chips scroll with the list; the Shop list tag proves the restored section.
         assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size)
         assertEquals(offset, scrollOffset("shop_list"), 1f)
-        assertEquals(row.value, composeRule.onNodeWithTag("item_decor_teddy").getUnclippedBoundsInRoot().top.value, 1f)
+        assertEquals(row.value, composeRule.onNodeWithTag("item_outfit_office").getUnclippedBoundsInRoot().top.value, 1f)
     }
 
     @Test fun rootBack_returnsHomeThenExits() {
@@ -180,7 +180,7 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_decor_teddy"))
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_outfit_office"))
         composeRule.waitForIdle()
         val offset = scrollOffset("shop_list")
         assertTrue(offset > 0f)
@@ -270,7 +270,7 @@ class Wp3NavigationUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_decor_teddy"))
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("item_outfit_office"))
         composeRule.waitForIdle()
         val offset = scrollOffset("shop_list")
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()

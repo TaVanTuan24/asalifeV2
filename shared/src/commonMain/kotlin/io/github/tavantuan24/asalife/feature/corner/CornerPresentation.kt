@@ -2,7 +2,9 @@ package io.github.tavantuan24.asalife.feature.corner
 
 import io.github.tavantuan24.asalife.app.CornerSection
 import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.data.local.WearSlot
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.RoomSlot
@@ -15,7 +17,7 @@ import io.github.tavantuan24.asalife.platform.equipmentRequiresSprite
 data class CornerSelection(
     val section: CornerSection = CornerSection.Owned,
     val category: ShopCategory = ShopCategory.ALL,
-    val previewExpanded: Boolean? = null, // null = choose the initial adaptive default
+    val selectedItemId: String? = null, // null = the worn item, else the first one shown
     val detailItemId: String? = null,
 )
 
@@ -136,3 +138,22 @@ internal fun inventoryEquipment(state: InventoryUiState): CompanionEquipment? = 
     is InventoryUiState.Empty -> state.equipment
     else -> null
 }
+
+/** What the fitting room shows: [equipment] with the picked item put on in its own slot. */
+fun tryOn(equipment: CompanionEquipment, itemId: String, type: String, name: String, assetKey: String): CompanionEquipment =
+    when (type) {
+        ItemType.OUTFIT -> equipment.copy(outfitId = itemId, outfitName = name, outfitAssetKey = assetKey)
+        ItemType.ACCESSORY -> if (ShopSeeds.byId(itemId)?.wearSlot == WearSlot.EYEWEAR) {
+            equipment.copy(eyewearId = itemId, eyewearName = name, eyewearAssetKey = assetKey)
+        } else {
+            equipment.copy(accessoryId = itemId, accessoryName = name, accessoryAssetKey = assetKey)
+        }
+        ItemType.DECORATION -> cornerRoomSlot(itemId, equipment)?.let { slot ->
+            if (equipment.decorations.any { it.itemId == itemId }) {
+                equipment
+            } else {
+                equipment.copy(decorations = equipment.decorations.filterNot { it.slot == slot } + EquippedDecoration(slot, itemId, name, assetKey))
+            }
+        } ?: equipment
+        else -> equipment
+    }

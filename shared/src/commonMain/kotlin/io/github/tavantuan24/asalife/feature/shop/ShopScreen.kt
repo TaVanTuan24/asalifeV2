@@ -27,9 +27,10 @@ fun ShopScreen(
     onOpenSmallTasks: (() -> Unit)? = null,
 ) {
     var detail by rememberSaveable { mutableStateOf<String?>(null) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val category = (state as? ShopUiState.Content)?.selectedCategory ?: ShopCategory.ALL
     AsaCornerHost(
-        selection = CornerSelection(CornerSection.Shop, category, previewExpanded = false, detailItemId = detail),
+        selection = CornerSelection(CornerSection.Shop, category, selectedItemId = picked, detailItemId = detail),
         shopState = state,
         inventoryState = InventoryUiState.Loading,
         purchaseState = purchaseState,
@@ -39,6 +40,7 @@ fun ShopScreen(
             if (next.section == CornerSection.Owned) onOpenInventory()
             if (next.category != category) onSelectCategory(next.category.name)
             detail = next.detailItemId
+            picked = next.selectedItemId
         },
         onBuy = onBuy,
         onEquip = {},

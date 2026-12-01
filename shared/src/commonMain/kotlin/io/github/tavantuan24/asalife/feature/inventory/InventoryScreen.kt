@@ -54,7 +54,7 @@ fun InventoryScreen(
 ) {
     val backLabel = stringResource(Res.string.back)
     var detail by rememberSaveable { mutableStateOf<String?>(null) }
-    var preview by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val category = (state as? InventoryUiState.Content)?.selectedCategory ?: ShopCategory.ALL
     Column(modifier.fillMaxSize()) {
         TopAppBar(
@@ -77,7 +77,7 @@ fun InventoryScreen(
             },
         )
         AsaCornerHost(
-            selection = CornerSelection(CornerSection.Owned, category, preview, detail),
+            selection = CornerSelection(CornerSection.Owned, category, picked, detail),
             shopState = ShopUiState.Loading,
             inventoryState = state,
             purchaseState = ShopPurchaseState.Idle,
@@ -85,7 +85,7 @@ fun InventoryScreen(
             character = character,
             onSelectionChange = { next ->
                 if (next.category != category) onSelectCategory(next.category.name)
-                preview = next.previewExpanded
+                picked = next.selectedItemId
                 detail = next.detailItemId
             },
             onBuy = {},
