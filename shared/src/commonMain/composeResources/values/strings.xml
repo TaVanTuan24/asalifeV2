@@ -517,13 +517,9 @@
     <string name="wp5_category_wearables">Trang phục</string>
     <string name="wp5_category_food">Đồ ăn</string>
     <string name="wp5_category_decor">Trang trí</string>
-    <string name="wp5_preview_caption">Xem trước đồ đang dùng</string>
-    <string name="wp5_preview_expand">Xem phòng và Asa</string>
-    <string name="wp5_preview_collapse">Thu gọn xem trước</string>
-    <string name="wp5_preview_expanded">Đang mở xem trước</string>
-    <string name="wp5_preview_collapsed">Đã thu gọn xem trước</string>
+    <string name="wp5_trying_on">Đang thử</string>
+    <string name="wp5_tile_selected">Đang chọn</string>
     <string name="wp5_view_item">Xem món</string>
-    <string name="wp5_view_item_description">Xem món %1$s</string>
     <string name="wp5_close_item">Đóng chi tiết món</string>
     <string name="wp5_price">Giá: %1$s xu</string>
     <string name="wp5_missing_coins">Còn thiếu %1$s xu</string>

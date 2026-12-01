@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -113,7 +114,7 @@ class Sprint2RenderTest {
     @Test
     fun inventory_lightAndDark_matchGoldens() {
         showInventory(false, eating = false)
-        composeRule.onNodeWithText("Bộ đồ ngủ").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Bộ đồ ngủ")[0].assertIsDisplayed() // tile; the action bar may repeat it
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s2_inventory_light.png")
         // Lower rows are virtualized; prove the food row is reachable after the capture.
         composeRule.wp5ScrollTo("owned_food_bento")

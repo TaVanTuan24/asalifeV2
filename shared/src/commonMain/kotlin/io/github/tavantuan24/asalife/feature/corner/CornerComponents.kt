@@ -2,6 +2,16 @@ package io.github.tavantuan24.asalife.feature.corner
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.tavantuan24.asalife.resources.shop_food_count
+import io.github.tavantuan24.asalife.resources.wp5_tile_selected
+import io.github.tavantuan24.asalife.resources.wp5_trying_on
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +86,7 @@ import io.github.tavantuan24.asalife.resources.wp5_category_all
 import io.github.tavantuan24.asalife.resources.wp5_category_decor
 import io.github.tavantuan24.asalife.resources.wp5_category_food
 import io.github.tavantuan24.asalife.resources.wp5_category_wearables
+import io.github.tavantuan24.asalife.resources.wp5_buy
 import io.github.tavantuan24.asalife.resources.wp5_eat
 import io.github.tavantuan24.asalife.resources.wp5_eating
 import io.github.tavantuan24.asalife.resources.wp5_not_owned
@@ -88,11 +99,6 @@ import io.github.tavantuan24.asalife.resources.wp5_placed_notebook
 import io.github.tavantuan24.asalife.resources.wp5_placed_pillow
 import io.github.tavantuan24.asalife.resources.wp5_placed_teddy
 import io.github.tavantuan24.asalife.resources.wp5_placed_vase
-import io.github.tavantuan24.asalife.resources.wp5_preview_caption
-import io.github.tavantuan24.asalife.resources.wp5_preview_collapse
-import io.github.tavantuan24.asalife.resources.wp5_preview_collapsed
-import io.github.tavantuan24.asalife.resources.wp5_preview_expand
-import io.github.tavantuan24.asalife.resources.wp5_preview_expanded
 import io.github.tavantuan24.asalife.resources.wp5_price
 import io.github.tavantuan24.asalife.resources.wp5_missing_coins
 import io.github.tavantuan24.asalife.resources.shop_price
@@ -107,7 +113,6 @@ import io.github.tavantuan24.asalife.resources.wp5_unsupported_use
 import io.github.tavantuan24.asalife.resources.wp5_use_description
 import io.github.tavantuan24.asalife.resources.wp5_using
 import io.github.tavantuan24.asalife.resources.wp5_view_item
-import io.github.tavantuan24.asalife.resources.wp5_view_item_description
 import io.github.tavantuan24.asalife.resources.wp5_wear
 import io.github.tavantuan24.asalife.resources.wp5_worn
 import org.jetbrains.compose.resources.painterResource
@@ -185,24 +190,24 @@ fun CornerSectionFilter(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CornerCategoryFilter(
     selected: ShopCategory,
     onSelect: (ShopCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
+    // One scrolling row: wrapping chips pushed the items below the fold.
+    Row(
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = AsaSpacing.md).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
     ) {
         ShopCategory.entries.forEach { category ->
             AsaChoiceChip(
                 label = categoryLabel(category),
                 selected = selected == category,
                 onClick = { onSelect(category) },
-                modifier = Modifier.testTag("category_" + category.name),
+                // Intrinsic width: the chip label is weighted, which collapses under an unbounded scrolling row.
+                modifier = Modifier.width(IntrinsicSize.Max).testTag("category_" + category.name),
             )
         }
     }
@@ -288,58 +293,61 @@ internal fun OwnershipLine(text: String, confirmed: Boolean, modifier: Modifier 
     }
 }
 
-@Suppress("DEPRECATION") // The single-decoration column is still the legacy room fallback.
+/** The fitting room: Asa in her room, wearing whatever item is picked below. */
 @Composable
-fun CornerPreview(
+fun FittingStage(
     equipment: CompanionEquipment?,
     character: AsaPresentationState,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
+    tryingOn: Boolean,
     onTapAsa: () -> Unit,
     motionAllowed: Boolean,
     modifier: Modifier = Modifier,
     compactHeight: Boolean = false,
 ) {
-    val stateLabel = stringResource(if (expanded) Res.string.wp5_preview_expanded else Res.string.wp5_preview_collapsed)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
-        // Asa's reaction stays readable as text even when the preview is collapsed.
+        // The reaction line stays readable as text above the stage.
         character.bubbleLine?.let { DialogueBubble(it) }
-        AsaSecondaryButton(
-            label = stringResource(if (expanded) Res.string.wp5_preview_collapse else Res.string.wp5_preview_expand),
-            onClick = { onExpandedChange(!expanded) },
-            modifier = Modifier.fillMaxWidth().testTag("corner_preview_toggle").semantics { stateDescription = stateLabel },
-        )
-        if (expanded) {
-            Text(
-                text = stringResource(Res.string.wp5_preview_caption),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (equipment == null) {
+            // Never fall back to the default outfit while the saved look is unknown.
+            AsaStatusMessage(text = stringResource(Res.string.wp5_loading), tone = AsaMessageTone.Info)
+            return@Column
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(AsaShapes.card)
+                .background(AsaDesign.colors.surfaceRaised)
+                .testTag("corner_preview"),
+        ) {
+            AsaCharacterStage(
+                presentation = character,
+                outfitAssetKey = equipment.outfitAssetKey,
+                accessoryAssetKey = equipment.accessoryAssetKey,
+                decorationAssetKey = null,
+                outfitName = equipment.outfitName,
+                accessoryName = equipment.accessoryName,
+                decorationName = equipment.decorations.joinToString { it.name }.ifBlank { null },
+                eyewearAssetKey = equipment.eyewearAssetKey,
+                eyewearName = equipment.eyewearName,
+                decorations = equipment.decorations,
+                foodName = character.animation.eatingAssetKey?.let { key -> ShopSeeds.all.firstOrNull { it.assetKey == key }?.name },
+                onTap = onTapAsa,
+                motionAllowed = motionAllowed,
+                compact = true,
+                stageHeight = if (compactHeight) Wp5Layout.compactPreviewHeight else Wp5Layout.previewHeight,
+                showDialogue = false,
             )
-            if (equipment == null) {
-                // Never fall back to the default outfit while the saved look is unknown.
-                AsaStatusMessage(text = stringResource(Res.string.wp5_loading), tone = AsaMessageTone.Info)
-            } else {
-                AsaCharacterStage(
-                    presentation = character,
-                    outfitAssetKey = equipment.outfitAssetKey,
-                    accessoryAssetKey = equipment.accessoryAssetKey,
-                    decorationAssetKey = equipment.decorationAssetKey,
-                    outfitName = equipment.outfitName,
-                    accessoryName = equipment.accessoryName,
-                    decorationName = equipment.decorations.joinToString { it.name }.ifBlank { null },
-                    eyewearAssetKey = equipment.eyewearAssetKey,
-                    eyewearName = equipment.eyewearName,
-                    decorations = equipment.decorations,
-                    foodName = character.animation.eatingAssetKey?.let { key -> ShopSeeds.all.firstOrNull { it.assetKey == key }?.name },
-                    onTap = onTapAsa,
-                    motionAllowed = motionAllowed,
-                    compact = true,
-                    stageHeight = if (compactHeight) Wp5Layout.compactPreviewHeight else Wp5Layout.previewHeight,
-                    showDialogue = false,
+            if (tryingOn) {
+                Text(
+                    text = stringResource(Res.string.wp5_trying_on),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
-                        .clip(AsaShapes.card)
-                        .background(AsaDesign.colors.surfaceRaised)
-                        .testTag("corner_preview"),
+                        .align(Alignment.TopStart)
+                        .padding(AsaSpacing.sm)
+                        .background(MaterialTheme.colorScheme.surface, AsaShapes.chip)
+                        .padding(horizontal = AsaSpacing.sm, vertical = AsaSpacing.xxs)
+                        .testTag("corner_trying_on"),
                 )
             }
         }
@@ -347,146 +355,79 @@ fun CornerPreview(
 }
 
 @Composable
-private fun ItemArt(assetKey: String, itemId: String, size: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier
-            .size(size)
-            .background(AsaDesign.colors.surfaceRaised, AsaShapes.card),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Decorative: the neighbouring name already identifies the item.
-        ShopItemArtwork(
-            assetKey = assetKey,
-            contentDescription = null,
-            testTag = "art_$itemId",
-            expand = true,
-            modifier = Modifier.size(size).padding(AsaSpacing.xs),
-        )
-    }
-}
-
-@Composable
-private fun CornerCard(
+private fun CornerTile(
     tag: String,
-    assetKey: String,
     itemId: String,
-    stacked: Boolean,
+    name: String,
+    assetKey: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
     modifier: Modifier,
-    /** Pinned to the bottom of a stacked card so grid neighbours line up. */
-    footer: @Composable () -> Unit = {},
-    content: @Composable () -> Unit,
+    topBadge: (@Composable () -> Unit)? = null,
+    bottomBadge: (@Composable () -> Unit)? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val selectedLabel = stringResource(Res.string.wp5_tile_selected)
     Surface(
+        selected = selected,
+        onClick = onSelect,
         modifier = modifier
-            .fillMaxWidth()
-            .clayLip(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), AsaShapes.card)
+            .semantics { if (selected) stateDescription = selectedLabel }
             .testTag(tag),
         shape = AsaShapes.card,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        color = scheme.surface,
+        border = BorderStroke(if (selected) 3.dp else 1.dp, if (selected) scheme.primary else AsaDesign.colors.divider),
     ) {
-        if (stacked) {
-            Column(
-                Modifier.fillMaxHeight().padding(AsaSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+        Column(Modifier.padding(AsaSpacing.xs), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .background(AsaDesign.colors.surfaceRaised, AsaShapes.card),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(Wp5Layout.stackedArtwork + AsaSpacing.md)
-                        .background(AsaDesign.colors.surfaceRaised, AsaShapes.card),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Decorative: the neighbouring name already identifies the item.
-                    ShopItemArtwork(
-                        assetKey = assetKey,
-                        contentDescription = null,
-                        testTag = "art_$itemId",
-                        expand = true,
-                        modifier = Modifier.size(Wp5Layout.stackedArtwork).padding(AsaSpacing.xs),
-                    )
-                }
-                Column(
-                    Modifier.fillMaxHeight().padding(horizontal = AsaSpacing.xxs),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) { content() }
-                    Box(Modifier.padding(top = AsaSpacing.xs)) { footer() }
-                }
+                // Decorative: the name below identifies the item.
+                ShopItemArtwork(
+                    assetKey = assetKey,
+                    contentDescription = null,
+                    testTag = "art_$itemId",
+                    expand = true,
+                    modifier = Modifier.fillMaxSize().padding(AsaSpacing.xs),
+                )
+                topBadge?.let { Box(Modifier.align(Alignment.TopEnd).padding(AsaSpacing.xxs)) { it() } }
+                bottomBadge?.let { Box(Modifier.align(Alignment.BottomCenter).padding(AsaSpacing.xxs)) { it() } }
             }
-        } else {
-            Row(Modifier.padding(AsaSpacing.md), horizontalArrangement = Arrangement.spacedBy(AsaSpacing.md)) {
-                ItemArt(assetKey, itemId, Wp5Layout.rowArtwork)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
-                    content()
-                    footer()
-                }
-            }
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleSmall,
+                color = scheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = AsaSpacing.xxs),
+            )
         }
     }
 }
 
 @Composable
-private fun ItemTitle(name: String, stacked: Boolean) {
+private fun WornBadge() {
+    Box(
+        Modifier.size(24.dp).background(AsaDesign.colors.success.foreground, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { CheckMark(AsaDesign.colors.success.onForeground, Modifier.size(14.dp)) }
+}
+
+@Composable
+private fun TextBadge(text: String) {
     Text(
-        text = name,
-        style = MaterialTheme.typography.titleMedium,
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurface,
-        maxLines = if (stacked) Int.MAX_VALUE else 2,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-    )
-}
-
-@Composable
-private fun ViewButton(
-    itemId: String,
-    name: String,
-    onOpen: (String) -> Unit,
-    focusRequester: FocusRequester?,
-) {
-    val description = stringResource(Res.string.wp5_view_item_description, name)
-    AsaSecondaryButton(
-        label = stringResource(Res.string.wp5_view_item),
-        onClick = { onOpen(itemId) },
+        maxLines = 1,
         modifier = Modifier
-            .fillMaxWidth()
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .testTag("view_$itemId")
-            .semantics { contentDescription = description },
+            .background(MaterialTheme.colorScheme.surface, AsaShapes.chip)
+            .padding(horizontal = AsaSpacing.xs, vertical = 2.dp),
     )
-}
-
-@Composable
-fun CornerShopItemCard(
-    item: ShopItem,
-    equipment: CompanionEquipment,
-    stacked: Boolean,
-    onOpen: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    focusRequester: FocusRequester? = null,
-    /** Null while loading: no shortfall is shown rather than a guessed one. */
-    balance: Long? = null,
-) {
-    val equipped = isEquippedIn(item.id, item.type, equipment)
-    val ownedDurable = !item.isConsumable && item.ownedQuantity >= 1L
-    CornerCard(
-        "item_${item.id}",
-        item.assetKey,
-        item.id,
-        stacked,
-        modifier,
-        footer = { ViewButton(item.id, item.name, onOpen, focusRequester) },
-    ) {
-        ItemTitle(item.name, stacked)
-        Text(typeLabel(item.type), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        PriceChip(item.id, item.price)
-        OwnershipLine(
-            text = ownershipLabel(item.id, item.type, item.ownedQuantity, equipped, equipment),
-            confirmed = equipped || ownedDurable,
-        )
-        if (balance != null && !ownedDurable && balance < item.price) Shortfall(item.id, balance, item.price)
-    }
 }
 
 @Composable
@@ -502,11 +443,12 @@ private fun PriceChip(itemId: String, price: Long) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xxs),
     ) {
-        Image(painter = painterResource(artDrawable("icon_asa_coin_256")), contentDescription = null, modifier = Modifier.size(20.dp))
+        Image(painter = painterResource(artDrawable("icon_asa_coin_256")), contentDescription = null, modifier = Modifier.size(18.dp))
         Text(
             text = stringResource(Res.string.shop_price, price.toString()),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelLarge,
             color = AsaDesign.colors.warning.onContainer,
+            maxLines = 1,
         )
     }
 }
@@ -533,8 +475,143 @@ private fun Shortfall(itemId: String, balance: Long, price: Long) {
     }
 }
 
+private fun <T> LazyListScope.cornerGrid(
+    keyPrefix: String,
+    items: List<T>,
+    id: (T) -> String,
+    columns: Int,
+    tile: @Composable (T, Modifier) -> Unit,
+) {
+    val rows = items.chunked(columns)
+    items(rows.size, key = { keyPrefix + id(rows[it].first()) }) { index ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max)
+                .padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
+            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+        ) {
+            rows[index].forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
+            repeat(columns - rows[index].size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+fun LazyListScope.cornerShopTiles(
+    state: ShopUiState.Content,
+    columns: Int,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
+) = cornerGrid("shop_", state.visibleItems(), { it.id }, columns) { item, modifier ->
+    val ownedDurable = !item.isConsumable && item.ownedQuantity >= 1L
+    CornerTile(
+        tag = "item_${item.id}",
+        itemId = item.id,
+        name = item.name,
+        assetKey = item.assetKey,
+        selected = item.id == selectedId,
+        onSelect = { onSelect(item.id) },
+        modifier = modifier,
+        topBadge = if (isEquippedIn(item.id, item.type, state.equipment)) ({ WornBadge() }) else null,
+        bottomBadge = if (ownedDurable) ({ TextBadge(stringResource(Res.string.wp5_owned)) }) else ({ PriceChip(item.id, item.price) }),
+    )
+}
+
+fun LazyListScope.cornerOwnedTiles(
+    state: InventoryUiState.Content,
+    columns: Int,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
+) = cornerGrid("owned_", state.visibleItems(), { it.itemId }, columns) { item, modifier ->
+    CornerTile(
+        tag = "owned_${item.itemId}",
+        itemId = item.itemId,
+        name = item.name,
+        assetKey = item.assetKey,
+        selected = item.itemId == selectedId,
+        onSelect = { onSelect(item.itemId) },
+        modifier = modifier,
+        topBadge = if (item.equipped) ({ WornBadge() }) else null,
+        bottomBadge = if (item.type == ItemType.FOOD) ({ TextBadge(stringResource(Res.string.shop_food_count, item.quantity.toString())) }) else null,
+    )
+}
+
 @Composable
-fun CornerOwnedItemRow(
+private fun ActionBarFrame(name: String, modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier = modifier.fillMaxWidth().testTag("corner_action_bar"),
+        shape = AsaShapes.sheet,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
+    ) {
+        Column(
+            Modifier.padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+        ) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("corner_action_name"),
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ViewButton(
+    itemId: String,
+    label: String,
+    primary: Boolean,
+    onOpen: (String) -> Unit,
+    focusRequester: FocusRequester?,
+    modifier: Modifier,
+) {
+    val tagged = modifier
+        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        .testTag("view_$itemId")
+    if (primary) {
+        AsaPrimaryButton(label = label, onClick = { onOpen(itemId) }, modifier = tagged)
+    } else {
+        AsaSecondaryButton(label = label, onClick = { onOpen(itemId) }, modifier = tagged)
+    }
+}
+
+/** Shop section: buying always goes through the details sheet, which confirms the price. */
+@Composable
+fun CornerShopActionBar(
+    item: ShopItem,
+    equipment: CompanionEquipment,
+    balance: Long?,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+) {
+    val equipped = isEquippedIn(item.id, item.type, equipment)
+    val ownedDurable = !item.isConsumable && item.ownedQuantity >= 1L
+    ActionBarFrame(item.name, modifier) {
+        OwnershipLine(
+            text = ownershipLabel(item.id, item.type, item.ownedQuantity, equipped, equipment),
+            confirmed = equipped || ownedDurable,
+        )
+        if (balance != null && !ownedDurable && balance < item.price) Shortfall(item.id, balance, item.price)
+        val buyable = !ownedDurable && item.price > 0L
+        ViewButton(
+            itemId = item.id,
+            label = if (buyable) stringResource(Res.string.wp5_buy, item.price.toString()) else stringResource(Res.string.wp5_view_item),
+            primary = buyable,
+            onOpen = onOpen,
+            focusRequester = focusRequester,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+fun CornerOwnedActionBar(
     item: InventoryItem,
     canUse: Boolean,
     busy: Boolean,
@@ -548,133 +625,71 @@ fun CornerOwnedItemRow(
     focusRequester: FocusRequester? = null,
 ) {
     val action = cornerUseAction(item.type)
-    CornerCard("owned_${item.itemId}", item.assetKey, item.itemId, stacked, modifier) {
-        ItemTitle(item.name, stacked)
-        Text(typeLabel(item.type), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    ActionBarFrame(item.name, modifier) {
         OwnershipLine(
             text = ownershipLabel(item.itemId, item.type, item.quantity, item.equipped, equipment),
             confirmed = item.equipped,
         )
         val description = action?.let { stringResource(Res.string.wp5_use_description, useLabel(it), item.name) }
-        when {
-            action == null -> Text(
-                stringResource(Res.string.wp5_unsupported_use),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val wearPending = action != null && action != CornerUseAction.Eat && !item.equipped
+        val outOfFood = action == CornerUseAction.Eat && item.quantity < 1L
+        if (action == null) {
+            Text(stringResource(Res.string.wp5_unsupported_use), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (outOfFood) {
+            Text(stringResource(Res.string.wp5_out_of_stock), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+        if (wearPending && itemRequiresSprite(item.itemId, item.type, item.assetKey)) {
+            // Shown before the user can apply the wearable, in both renderer modes.
+            AsaStatusMessage(
+                text = stringResource(Res.string.wp5_sprite_explanation),
+                tone = AsaMessageTone.Info,
+                modifier = Modifier.testTag("sprite_note_${item.itemId}"),
             )
-            action == CornerUseAction.Eat && item.quantity < 1L -> {
-                Text(stringResource(Res.string.wp5_out_of_stock), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+        val primary: (@Composable (Modifier) -> Unit)? = when {
+            outOfFood -> { m ->
                 AsaSecondaryButton(
                     label = stringResource(Res.string.wp5_open_shop_food),
                     onClick = onOpenShopFood,
-                    modifier = Modifier.fillMaxWidth().testTag("shop_food_${item.itemId}"),
+                    modifier = m.testTag("shop_food_${item.itemId}"),
                 )
             }
-            action == CornerUseAction.Eat -> AsaPrimaryButton(
-                label = useLabel(action),
-                onClick = { onUse(item.itemId) },
-                enabled = canUse,
-                loading = busy && busyAction == InventoryViewModel.ACTION_CONSUME,
-                loadingLabel = stringResource(Res.string.wp5_eating),
-                modifier = Modifier.fillMaxWidth().testTag("consume_${item.itemId}").semantics { contentDescription = description!! },
-            )
-            item.equipped -> Unit
-            else -> {
-                if (itemRequiresSprite(item.itemId, item.type, item.assetKey)) {
-                    // Shown before the user can apply the wearable, in both renderer modes.
-                    AsaStatusMessage(
-                        text = stringResource(Res.string.wp5_sprite_explanation),
-                        tone = AsaMessageTone.Info,
-                        modifier = Modifier.testTag("sprite_note_${item.itemId}"),
-                    )
-                }
+            action == CornerUseAction.Eat -> { m ->
                 AsaPrimaryButton(
                     label = useLabel(action),
                     onClick = { onUse(item.itemId) },
                     enabled = canUse,
+                    loading = busy && busyAction == InventoryViewModel.ACTION_CONSUME,
+                    loadingLabel = stringResource(Res.string.wp5_eating),
+                    modifier = m.testTag("consume_${item.itemId}").semantics { contentDescription = description!! },
+                )
+            }
+            wearPending -> { m ->
+                AsaPrimaryButton(
+                    label = useLabel(action!!),
+                    onClick = { onUse(item.itemId) },
+                    enabled = canUse,
                     loading = busy && busyAction == InventoryViewModel.ACTION_EQUIP,
                     loadingLabel = stringResource(Res.string.wp5_using),
-                    modifier = Modifier.fillMaxWidth().testTag("equip_${item.itemId}").semantics { contentDescription = description!! },
+                    modifier = m.testTag("equip_${item.itemId}").semantics { contentDescription = description!! },
                 )
             }
+            else -> null
         }
-        ViewButton(item.itemId, item.name, onOpen, focusRequester)
-    }
-}
-
-fun LazyListScope.cornerShopItems(
-    state: ShopUiState.Content,
-    stacked: Boolean,
-    onOpen: (String) -> Unit,
-    focusRequesters: (String) -> FocusRequester? = { null },
-) {
-    val visible = state.visibleItems()
-    if (stacked) {
-        items(visible.size, key = { "shop_" + visible[it].id }) { index ->
-            val item = visible[index]
-            CornerShopItemCard(
-                item = item,
-                equipment = state.equipment,
-                stacked = true,
-                onOpen = onOpen,
-                focusRequester = focusRequesters(item.id),
-                balance = state.balance,
-                modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
-            )
+        val view: @Composable (Modifier) -> Unit = { m ->
+            ViewButton(item.itemId, stringResource(Res.string.wp5_view_item), primary = false, onOpen = onOpen, focusRequester = focusRequester, modifier = m)
         }
-        return
-    }
-    val rows = visible.chunked(2)
-    items(rows.size, key = { "shop_" + rows[it].first().id }) { index ->
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max)
-                .padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
-            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
-        ) {
-            rows[index].forEach { item ->
-                CornerShopItemCard(
-                    item = item,
-                    equipment = state.equipment,
-                    stacked = true,
-                    onOpen = onOpen,
-                    focusRequester = focusRequesters(item.id),
-                    balance = state.balance,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
+        when {
+            primary == null -> view(Modifier.fillMaxWidth())
+            stacked -> {
+                primary(Modifier.fillMaxWidth())
+                view(Modifier.fillMaxWidth())
             }
-            if (rows[index].size == 1) Spacer(Modifier.weight(1f))
+            else -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+                primary(Modifier.weight(1.4f).fillMaxHeight())
+                view(Modifier.weight(1f).fillMaxHeight())
+            }
         }
-    }
-}
-
-fun LazyListScope.cornerOwnedItems(
-    state: InventoryUiState.Content,
-    mutationsBlocked: Boolean,
-    stacked: Boolean,
-    onOpen: (String) -> Unit,
-    onEquip: (String) -> Unit,
-    onConsume: (String) -> Unit,
-    onOpenShopFood: () -> Unit = {},
-    focusRequesters: (String) -> FocusRequester? = { null },
-) {
-    val visible = state.visibleItems()
-    items(visible.size, key = { "owned_" + visible[it].itemId }) { index ->
-        val item = visible[index]
-        val food = item.type == ItemType.FOOD
-        CornerOwnedItemRow(
-            item = item,
-            canUse = !mutationsBlocked && if (food) state.canConsume(item) else state.canEquip(item),
-            busy = state.busyItemId == item.itemId,
-            busyAction = state.busyAction,
-            stacked = stacked,
-            onOpen = onOpen,
-            onUse = if (food) onConsume else onEquip,
-            equipment = state.equipment,
-            onOpenShopFood = onOpenShopFood,
-            focusRequester = focusRequesters(item.itemId),
-            modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = Wp5Layout.itemGap / 2),
-        )
     }
 }

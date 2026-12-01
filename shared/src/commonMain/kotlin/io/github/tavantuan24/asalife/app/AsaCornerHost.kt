@@ -36,15 +36,20 @@ import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.ShopSnapshot
 import io.github.tavantuan24.asalife.feature.corner.CornerCategoryFilter
 import io.github.tavantuan24.asalife.feature.corner.CornerHeading
-import io.github.tavantuan24.asalife.feature.corner.CornerPreview
+import io.github.tavantuan24.asalife.feature.corner.CornerOwnedActionBar
+import io.github.tavantuan24.asalife.feature.corner.CornerShopActionBar
+import io.github.tavantuan24.asalife.feature.corner.FittingStage
 import io.github.tavantuan24.asalife.feature.corner.CornerSectionFilter
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
 import io.github.tavantuan24.asalife.feature.corner.ItemDetailSheet
 import io.github.tavantuan24.asalife.feature.corner.PurchaseResultMessage
 import io.github.tavantuan24.asalife.feature.corner.cornerItemDetails
-import io.github.tavantuan24.asalife.feature.corner.cornerOwnedItems
-import io.github.tavantuan24.asalife.feature.corner.cornerShopItems
+import io.github.tavantuan24.asalife.feature.corner.cornerOwnedTiles
+import io.github.tavantuan24.asalife.feature.corner.cornerShopTiles
 import io.github.tavantuan24.asalife.feature.corner.inventoryEquipment
+import io.github.tavantuan24.asalife.feature.corner.isEquippedIn
+import io.github.tavantuan24.asalife.feature.corner.tryOn
+import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.inventory.InventoryNotice
 import io.github.tavantuan24.asalife.feature.inventory.InventoryNoticeKind
@@ -134,10 +139,39 @@ fun AsaCornerHost(
         val contentWidth = maxWidth - AsaSpacing.md * 2
         val stacked = fontScale >= Wp5Layout.stackedFontScale || contentWidth < Wp5Layout.stackedBelowWidth
         val roomy = fontScale < Wp5Layout.stackedFontScale && maxHeight >= Wp5Layout.shortContentHeight
-        val expanded = selection.previewExpanded ?: roomy
+        val columns = if (stacked) 2 else 3
         val live = liveEquipment(shopState, inventoryState)
         val equipment = live ?: retainedInventory?.equipment ?: retainedShop?.equipment
         val showingRetained = live == null && equipment != null
+        val shopContent = (shopState as? ShopUiState.Content)?.copy(selectedCategory = selection.category)
+        val ownedContent = (inventoryState as? InventoryUiState.Content)?.copy(selectedCategory = selection.category)
+        // The picked item, else the worn one, else the first shown: the bar always has something to act on.
+        val pickedShop = if (selection.section == CornerSection.Shop) {
+            shopContent?.visibleItems()?.let { items ->
+                items.firstOrNull { it.id == selection.selectedItemId }
+                    ?: items.firstOrNull { isEquippedIn(it.id, it.type, shopContent.equipment) }
+                    ?: items.firstOrNull()
+            }
+        } else {
+            null
+        }
+        val pickedOwned = if (selection.section == CornerSection.Owned) {
+            ownedContent?.visibleItems()?.let { items ->
+                items.firstOrNull { it.itemId == selection.selectedItemId } ?: items.firstOrNull { it.equipped } ?: items.firstOrNull()
+            }
+        } else {
+            null
+        }
+        val pickedId = pickedShop?.id ?: pickedOwned?.itemId
+        val stageEquipment = equipment?.let { worn ->
+            when {
+                pickedShop != null -> tryOn(worn, pickedShop.id, pickedShop.type, pickedShop.name, pickedShop.assetKey)
+                pickedOwned != null && pickedOwned.type != ItemType.FOOD ->
+                    tryOn(worn, pickedOwned.itemId, pickedOwned.type, pickedOwned.name, pickedOwned.assetKey)
+                else -> worn
+            }
+        }
+        val pick: (String) -> Unit = { id -> onSelectionChange(selection.copy(selectedItemId = id)) }
         val balance = (shopState as? ShopUiState.Content)?.balance
             ?: (inventoryState as? InventoryUiState.Content)?.balance
             ?: (inventoryState as? InventoryUiState.Empty)?.balance
@@ -145,6 +179,9 @@ fun AsaCornerHost(
         val listKey = "${selection.section.name}_${selection.category.name}"
         val sheetOpen = detailId != null
 
+        // The list ends where the action bar starts, so no row ever sits under it.
+        Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         holder.SaveableStateProvider(listKey) {
             val listState = rememberLazyListState()
             // After process death the restored position arrives before the rows do: the first layout with only
@@ -217,7 +254,7 @@ fun AsaCornerHost(
                 if (selection.section != CornerSection.Owned) return@LaunchedEffect
                 val index = content.visibleItems().indexOfFirst { it.itemId == target }
                 val headerRows = if (character != null) HEADER_ROWS else HEADER_ROWS - 1
-                if (index >= 0) listState.scrollToItem(headerRows + index)
+                if (index >= 0) listState.scrollToItem(headerRows + index / columns)
                 scrollToOwned = null
             }
             // Restored details never pass through openDetails, which is what normally records the
@@ -253,16 +290,15 @@ fun AsaCornerHost(
                 }
                 if (character != null) item(key = "preview") {
                     Column(Modifier.padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm)) {
-                        CornerPreview(
-                            equipment = equipment,
+                        FittingStage(
+                            equipment = stageEquipment,
                             character = character,
-                            expanded = expanded,
-                            onExpandedChange = { onSelectionChange(selection.copy(previewExpanded = it)) },
+                            tryingOn = stageEquipment != null && stageEquipment != equipment,
                             onTapAsa = onTapAsa,
                             motionAllowed = motionAllowed && !reducedMotion && !sheetOpen,
                             compactHeight = !roomy,
                         )
-                        if (showingRetained && expanded) {
+                        if (showingRetained) {
                             AsaStatusMessage(stringResource(Res.string.wp5_retained_preview), AsaMessageTone.Info)
                         }
                     }
@@ -280,7 +316,7 @@ fun AsaCornerHost(
                     CornerCategoryFilter(
                         selected = selection.category,
                         onSelect = { onSelectionChange(selection.copy(category = it)) },
-                        modifier = Modifier.padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.xs),
+                        modifier = Modifier.padding(vertical = AsaSpacing.xs),
                     )
                 }
                 item(key = "notice") {
@@ -295,26 +331,56 @@ fun AsaCornerHost(
                 }
                 when (selection.section) {
                     CornerSection.Shop -> shopRows(
-                        state = (shopState as? ShopUiState.Content)?.copy(selectedCategory = selection.category) ?: shopState,
-                        stacked = stacked,
-                        onOpen = ::openDetails,
+                        state = shopContent ?: shopState,
+                        columns = columns,
+                        selectedId = pickedId,
+                        onSelect = pick,
                         onRetry = onRetryShop,
-                        focusRequesters = { id -> focusRequesters.getOrPut(id) { FocusRequester() } },
                     )
                     CornerSection.Owned -> ownedRows(
-                        state = (inventoryState as? InventoryUiState.Content)?.copy(selectedCategory = selection.category) ?: inventoryState,
-                        blocked = blockedForOwned,
-                        stacked = stacked,
+                        state = ownedContent ?: inventoryState,
+                        columns = columns,
                         category = selection.category,
-                        onOpen = ::openDetails,
-                        onEquip = onEquip,
-                        onConsume = onConsume,
+                        selectedId = pickedId,
+                        onSelect = pick,
                         onRetry = onRetryInventory,
                         onOpenShop = { category -> onSelectionChange(selection.copy(section = CornerSection.Shop, category = category)) },
-                        focusRequesters = { id -> focusRequesters.getOrPut(id) { FocusRequester() } },
                     )
                 }
             }
+        }
+
+        }
+
+        // The one action for the picked item, pinned above the tab bar like a checkout row.
+        val barModifier = if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier
+        when {
+            pickedShop != null && shopContent != null -> CornerShopActionBar(
+                item = pickedShop,
+                equipment = shopContent.equipment,
+                balance = balance,
+                onOpen = ::openDetails,
+                focusRequester = focusRequesters.getOrPut(pickedShop.id) { FocusRequester() },
+                modifier = barModifier,
+            )
+            pickedOwned != null && ownedContent != null -> {
+                val food = pickedOwned.type == ItemType.FOOD
+                CornerOwnedActionBar(
+                    item = pickedOwned,
+                    canUse = !blockedForOwned && if (food) ownedContent.canConsume(pickedOwned) else ownedContent.canEquip(pickedOwned),
+                    busy = ownedContent.busyItemId == pickedOwned.itemId,
+                    busyAction = ownedContent.busyAction,
+                    stacked = stacked,
+                    onOpen = ::openDetails,
+                    onUse = if (food) onConsume else onEquip,
+                    equipment = ownedContent.equipment,
+                    onOpenShopFood = { onSelectionChange(selection.copy(section = CornerSection.Shop, category = ShopCategory.FOOD)) },
+                    focusRequester = focusRequesters.getOrPut(pickedOwned.itemId) { FocusRequester() },
+                    modifier = barModifier,
+                )
+            }
+            else -> Unit
+        }
         }
 
         if (detailId != null) {
@@ -326,7 +392,7 @@ fun AsaCornerHost(
                 onOpenOwned = { id ->
                     onClearPurchaseFeedback()
                     scrollToOwned = id
-                    dismissDetail(selection.copy(section = CornerSection.Owned, detailItemId = null))
+                    dismissDetail(selection.copy(section = CornerSection.Owned, detailItemId = null, selectedItemId = id))
                 },
                 onOpenSmallTasks = onOpenSmallTasks?.let { open ->
                     {
@@ -417,10 +483,10 @@ private fun LazyListScope.stateRow(key: String, content: @Composable () -> Unit)
 
 private fun LazyListScope.shopRows(
     state: ShopUiState,
-    stacked: Boolean,
-    onOpen: (String) -> Unit,
+    columns: Int,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
     onRetry: () -> Unit,
-    focusRequesters: (String) -> FocusRequester,
 ) {
     when (state) {
         ShopUiState.Loading -> stateRow("shop_loading") {
@@ -440,22 +506,19 @@ private fun LazyListScope.shopRows(
                     AsaStatusMessage(stringResource(Res.string.wp5_shop_category_empty), AsaMessageTone.Info)
                 }
             }
-            cornerShopItems(state, stacked, onOpen, focusRequesters)
+            cornerShopTiles(state, columns, selectedId, onSelect)
         }
     }
 }
 
 private fun LazyListScope.ownedRows(
     state: InventoryUiState,
-    blocked: Boolean,
-    stacked: Boolean,
+    columns: Int,
     category: ShopCategory,
-    onOpen: (String) -> Unit,
-    onEquip: (String) -> Unit,
-    onConsume: (String) -> Unit,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
     onRetry: () -> Unit,
     onOpenShop: (ShopCategory) -> Unit,
-    focusRequesters: (String) -> FocusRequester,
 ) {
     when (state) {
         InventoryUiState.Loading -> stateRow("owned_loading") {
@@ -472,16 +535,7 @@ private fun LazyListScope.ownedRows(
             if (state.visibleItems().isEmpty()) {
                 stateRow("owned_category_empty") { EmptyOwned(category, onOpenShop) }
             }
-            cornerOwnedItems(
-                state = state,
-                mutationsBlocked = blocked,
-                stacked = stacked,
-                onOpen = onOpen,
-                onEquip = onEquip,
-                onConsume = onConsume,
-                onOpenShopFood = { onOpenShop(ShopCategory.FOOD) },
-                focusRequesters = focusRequesters,
-            )
+            cornerOwnedTiles(state, columns, selectedId, onSelect)
         }
     }
 }

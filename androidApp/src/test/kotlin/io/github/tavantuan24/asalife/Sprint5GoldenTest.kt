@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -149,7 +150,7 @@ class Sprint5GoldenTest {
     @Test
     fun shopCategoryFood_matchesGolden() {
         showShop(dark = false, category = ShopCategory.FOOD)
-        composeRule.onNodeWithText("Cơm hộp").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Cơm hộp")[0].assertIsDisplayed() // tile; the action bar may repeat it
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_shop_category_food.png")
     }
 
@@ -159,7 +160,7 @@ class Sprint5GoldenTest {
             io.github.tavantuan24.asalife.fixtures.OwnedDecorCorner()
         }
         composeRule.onNodeWithText("Đồ của mình").assertIsDisplayed()
-        composeRule.onNodeWithText("Bình hoa anh đào").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Bình hoa anh đào")[0].assertIsDisplayed() // tile; the action bar may repeat it
     }
 
     private fun captureReplacement(name: String, content: @Composable () -> Unit) {
