@@ -86,6 +86,7 @@ fun ScheduleScreen(
             onBack = onDismissEditor,
             onDelete = onDelete,
             modifier = modifier,
+            rules = state.rules,
         )
         state.preview != null && state.replaceConfirmationOpen -> ScheduleReplaceConfirmation(
             affectedRules = state.preview.replacementSnapshot.ifEmpty {

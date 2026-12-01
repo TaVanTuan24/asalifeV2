@@ -207,7 +207,8 @@ class Wp8RestoreUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_outfit_yukata"))
+        // Retries until the catalog has loaded the row.
+        composeRule.wp5ScrollTo("item_outfit_yukata")
         composeRule.waitForIdle()
         val offset = scrollOffset()
         assertTrue(offset > 0f, "the list really scrolled")

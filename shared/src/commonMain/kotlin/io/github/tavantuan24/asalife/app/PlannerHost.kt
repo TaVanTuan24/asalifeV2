@@ -31,31 +31,34 @@ fun PlannerHost(
     modifier: Modifier = Modifier,
     schedule: @Composable () -> Unit,
     alarms: @Composable () -> Unit,
+    showSections: Boolean = true,
 ) {
     val holder = rememberSaveableStateHolder()
     AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
         Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm)
-                    .semantics { selectableGroup() },
-                horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
-            ) {
-                AsaChoiceChip(
-                    label = stringResource(Res.string.wp3_planner_schedule),
-                    selected = section == PlannerSection.Schedule,
-                    onClick = { onSectionChange(PlannerSection.Schedule) },
-                    modifier = Modifier.testTag("planner_schedule"),
-                )
-                AsaChoiceChip(
-                    label = stringResource(Res.string.wp3_planner_alarms),
-                    selected = section == PlannerSection.Alarms,
-                    onClick = { onSectionChange(PlannerSection.Alarms) },
-                    modifier = Modifier.testTag("planner_alarms"),
-                )
+            if (showSections) {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(horizontal = AsaSpacing.md, vertical = AsaSpacing.sm)
+                        .semantics { selectableGroup() },
+                    horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
+                ) {
+                    AsaChoiceChip(
+                        label = stringResource(Res.string.wp3_planner_schedule),
+                        selected = section == PlannerSection.Schedule,
+                        onClick = { onSectionChange(PlannerSection.Schedule) },
+                        modifier = Modifier.testTag("planner_schedule"),
+                    )
+                    AsaChoiceChip(
+                        label = stringResource(Res.string.wp3_planner_alarms),
+                        selected = section == PlannerSection.Alarms,
+                        onClick = { onSectionChange(PlannerSection.Alarms) },
+                        modifier = Modifier.testTag("planner_alarms"),
+                    )
+                }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 holder.SaveableStateProvider(section.name) {

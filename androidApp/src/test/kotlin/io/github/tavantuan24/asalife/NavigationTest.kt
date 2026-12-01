@@ -152,7 +152,7 @@ class NavigationTest {
     fun alarmBack_returnsToExistingHome() {
         waitForHome()
         openHomeDestination("open_alarms")
-        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
+        waitUntilText("Chưa có báo thức")
         composeRule.onNodeWithTag("tab_schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("planner_alarms").assertIsDisplayed()
         // The list sits under the Lịch tab with no back button of its own.
@@ -162,7 +162,7 @@ class NavigationTest {
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
         assertEquals(1, routeCount<Home>())
         openHomeDestination("open_alarms")
-        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
+        waitUntilText("Chưa có báo thức")
         pressSystemBack()
         waitForHome()
         composeRule.onNodeWithTag("open_settings").assertIsDisplayed()
@@ -261,13 +261,13 @@ class NavigationTest {
         composeRule.runOnUiThread {
             composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, BubbleRoutes.ALARMS))
         }
-        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
+        waitUntilText("Chưa có báo thức")
         composeRule.runOnUiThread {
             composeRule.activity.deliverRoute(Intent().putExtra(BubbleRoutes.EXTRA, "Shop"))
         }
         composeRule.waitForIdle()
         assertTrue(
-            composeRule.onAllNodesWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
+            composeRule.onAllNodesWithText("Chưa có báo thức")
                 .fetchSemanticsNodes()
                 .isNotEmpty(),
         )
@@ -290,7 +290,7 @@ class NavigationTest {
     /** The alarm list has no top bar, so measure the editor's and come back home. */
     private fun alarmEditorTopBarHeight(): Float {
         openHomeDestination("open_alarms")
-        waitUntilText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.")
+        waitUntilText("Chưa có báo thức")
         // The add button stays disabled until the list has loaded.
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("add_alarm") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("add_alarm").performClick()

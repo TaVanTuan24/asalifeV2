@@ -98,26 +98,23 @@ class Wp4ScheduleUiTest {
     }
 
     @Test
-    fun dialChoice_survivesClosingThePicker_withoutAConfirmTap() {
+    fun wheelChoice_survivesClosingThePicker_withoutAConfirmTap() {
         composeRule.wp4OpenSchedule()
         composeRule.wp4IdleUntil("schedule_add")
         composeRule.onNodeWithTag("schedule_add").performClick()
         composeRule.wp4IdleUntil("schedule_editor_title")
         composeRule.onNodeWithTag("schedule_editor_title").performTextReplacement("Đọc")
         composeRule.onNodeWithTag("schedule_editor_start").performScrollTo().performClick()
-        composeRule.wp4IdleUntil("alarm_time_dial")
+        composeRule.wp4IdleUntil("alarm_time_wheel")
         composeRule.onAllNodesWithTag("alarm_time_dial_confirm").assertCountEquals(0)
-        // Material's clock face labels each hour by content description on the clickable's child.
-        composeRule.onNode(
-            androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyChild(androidx.compose.ui.test.hasContentDescription("10 hours")),
-            useUnmergedTree = true,
-        ).performClick()
+        // The draft starts at 08:30, so 09 is the row under the middle one.
+        composeRule.onNodeWithTag("alarm_wheel_hour_9").performScrollTo().performClick()
         composeRule.waitForIdle()
-        // Tapping the field again closes the picker; the dial's hour must already be in the draft.
+        // Tapping the field again closes the picker; the wheel's hour must already be in the draft.
         composeRule.onNodeWithTag("schedule_editor_start").performScrollTo().performClick()
         composeRule.onNodeWithTag("schedule_save").performClick()
         composeRule.wp4IdleUntil("schedule_add")
-        assertEquals(10, composeRule.wp4Rules().single().startMinute / 60)
+        assertEquals(9, composeRule.wp4Rules().single().startMinute / 60)
     }
 
     @Test
@@ -456,20 +453,20 @@ class Wp4ScheduleUiTest {
                 composeRule.wp4IdleUntil("alarm_hour_input")
                 listOf("alarm_time_dial_mode", "alarm_hour_input", "alarm_minute_input").forEach { composeRule.wp4Operational(it) }
                 composeRule.onNodeWithTag("alarm_time_dial_mode").performSemanticsAction(SemanticsActions.OnClick)
-                runCatching { composeRule.wp4IdleUntil("alarm_time_dial") }.onFailure {
+                runCatching { composeRule.wp4IdleUntil("alarm_time_wheel") }.onFailure {
                     val chips = composeRule.onAllNodesWithTag("alarm_time_dial_mode").fetchSemanticsNodes().map { n -> n.config }
-                    throw AssertionError("dial did not open for $field at $qualifiers ime=$imePx: $chips", it)
+                    throw AssertionError("wheel did not open for $field at $qualifiers ime=$imePx: $chips", it)
                 }
                 composeRule.wp4Operational("alarm_time_numeric_mode")
-                composeRule.onNodeWithTag("alarm_time_dial").performScrollTo()
+                composeRule.onNodeWithTag("alarm_time_wheel").performScrollTo()
                 composeRule.waitForIdle()
-                val dial = composeRule.onNodeWithTag("alarm_time_dial").getUnclippedBoundsInRoot()
-                val shown = composeRule.onNodeWithTag("alarm_time_dial").getBoundsInRoot()
+                val dial = composeRule.onNodeWithTag("alarm_time_wheel").getUnclippedBoundsInRoot()
+                val shown = composeRule.onNodeWithTag("alarm_time_wheel").getBoundsInRoot()
                 val body = composeRule.onNodeWithTag("editor_body_scroll").getBoundsInRoot()
                 if (shown.height + 1.dp >= dial.height) {
-                    composeRule.wp4Complete("alarm_time_dial", scroll = false)
+                    composeRule.wp4Complete("alarm_time_wheel", scroll = false)
                 } else {
-                    // Known issue (docs/KNOWN_ISSUES.md): at 360dp/200% the dial is taller than the body, so it is
+                    // Known issue (docs/KNOWN_ISSUES.md): at 360dp/200% the wheel is taller than the body, so it is
                     // scrolled through, never whole. 200% opens in numeric mode, which fits (checked above).
                     assertTrue(dial.height > body.height + 1.dp, "dial $dial is cut although the body $body could hold it at $qualifiers")
                     assertTrue(shown.height + 1.dp >= body.height, "dial does not fill the body at $qualifiers")
