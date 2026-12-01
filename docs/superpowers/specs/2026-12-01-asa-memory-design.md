@@ -200,6 +200,8 @@ Each PR passes `scripts/verify.sh` and updates `required-tests.txt` and the gold
 - Existing users: summarize at most the latest 200 old messages.
 - Memories stay in Android cloud backup with the rest of the database.
 - `ASA_SELF` is online only.
+- `history` sends every saved line, offline scripted replies included; a line still waiting to send is left out.
+- If a reply is retried or replaced, its memory changes apply once, from the reply that is finally saved.
 - Server history is deleted on deploy, not migrated (the phone already has the full transcript).
 
 ## Left to the builder
