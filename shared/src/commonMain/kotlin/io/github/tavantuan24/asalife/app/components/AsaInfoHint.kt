@@ -1,9 +1,11 @@
 package io.github.tavantuan24.asalife.app.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RichTooltip
@@ -16,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -37,7 +40,12 @@ fun AsaInfoHint(text: String, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { RichTooltip { Text(text) } },
+        tooltip = {
+            // A thin edge: the bubble's fill equals the card colour, so without it the bubble melts into a card in dark mode.
+            RichTooltip(
+                Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, TooltipDefaults.richTooltipContainerShape),
+            ) { Text(text) }
+        },
         state = state,
         modifier = modifier,
         // Only a tap (or Enter) opens it: focus moving here after a dialog closes must not pop a bubble.
@@ -46,6 +54,7 @@ fun AsaInfoHint(text: String, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .size(48.dp)
+                .clip(CircleShape)
                 .clickable(role = Role.Button) { scope.launch { state.show() } }
                 .semantics { contentDescription = text },
             contentAlignment = Alignment.Center,
