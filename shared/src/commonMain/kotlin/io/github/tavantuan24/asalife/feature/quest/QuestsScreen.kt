@@ -113,6 +113,9 @@ private fun QuestContent(
             editingGoal = null
         }
     }
+    if (state.week.isNotEmpty()) {
+        WeekReview(week = state.week, streak = state.streak, perDay = state.quests.size)
+    }
     QuestHero(
         done = state.quests.count { it.completedToday },
         total = state.quests.size,
@@ -161,9 +164,6 @@ private fun QuestContent(
                 onCancel = { editingGoal = null },
             )
         }
-    }
-    if (state.week.isNotEmpty()) {
-        WeekReview(week = state.week, perDay = state.quests.size)
     }
     Text(
         text = stringResource(Res.string.wp3_self_report),

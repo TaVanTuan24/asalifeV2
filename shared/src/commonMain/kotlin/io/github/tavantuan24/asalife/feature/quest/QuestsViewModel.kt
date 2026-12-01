@@ -6,6 +6,7 @@ import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DayProgress
+import io.github.tavantuan24.asalife.domain.model.DayStreak
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
 import io.github.tavantuan24.asalife.domain.time.LocalDayObserver
@@ -55,6 +56,7 @@ class QuestsViewModel(
     private var lastBalance: Long = 0L
     private var lastQuests: List<DailyQuest> = emptyList()
     private var lastWeek: List<DayProgress> = emptyList()
+    private var lastStreak: DayStreak = DayStreak.NONE
     private var dayGeneration = 0
 
     init {
@@ -186,8 +188,10 @@ class QuestsViewModel(
                         questRepository.observeDay(id, prepared.localDate),
                         observeWallet(id),
                         questRepository.observeWeek(id, prepared.localDate),
-                    ) { quests, balance, week ->
+                        questRepository.observeStreak(id, prepared.localDate),
+                    ) { quests, balance, week, streak ->
                         lastWeek = week
+                        lastStreak = streak
                         Triple(prepared, quests, balance)
                     }.collect { (snap, quests, balance) ->
                         if (generation != dayGeneration) return@collect
@@ -237,6 +241,7 @@ class QuestsViewModel(
             earnedToday = earnedToday,
             maxToday = maxToday,
             week = lastWeek,
+            streak = lastStreak,
             goalSave = goalSave,
         )
     }
