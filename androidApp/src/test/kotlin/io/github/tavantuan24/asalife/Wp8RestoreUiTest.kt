@@ -123,7 +123,8 @@ class Wp8RestoreUiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForTag("shop_list")
+        // The first catalog row: an empty or loading list has nothing to scroll to.
+        waitForTag("item_accessory_beret")
         composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("view_food_bento"))
         composeRule.onNodeWithTag("view_food_bento").performClick()
         waitForTag("wp5_detail_close")
@@ -205,7 +206,7 @@ class Wp8RestoreUiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForTag("shop_list")
+        waitForTag("item_accessory_beret")
         composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_decor_teddy"))
         composeRule.waitForIdle()
         val offset = scrollOffset()
