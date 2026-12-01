@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -134,7 +135,14 @@ class AmiVoiceSettingsThemeTest {
                 }
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("Chất lượng giọng Asa").performScrollTo().assertIsDisplayed()
-                composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
+                if (visible.startsWith("Giàu cảm xúc")) {
+                    // The quality explanation sits behind the (!) next to the heading; the bubble is a popup.
+                    composeRule.onNodeWithContentDescription(visible).performScrollTo().performClick()
+                    composeRule.waitForIdle()
+                    composeRule.onNodeWithText(visible).assertIsDisplayed()
+                } else {
+                    composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
+                }
                 composeRule.onNodeWithTag("settings_ami_quality_fast").performScrollTo().performClick()
                 check(picked == listOf(AmiVoiceQuality.FAST)) { "picked=$picked" }
             }
