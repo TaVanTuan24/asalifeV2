@@ -54,6 +54,7 @@ import io.github.tavantuan24.asalife.data.repository.RoomScheduleRepository
 import io.github.tavantuan24.asalife.data.remote.RepositoryChatContextLoader
 import io.github.tavantuan24.asalife.data.remote.AndroidChatClients
 import io.github.tavantuan24.asalife.data.repository.RoomChatHistoryStore
+import io.github.tavantuan24.asalife.data.repository.RoomChatMemoryStore
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.platform.ChatIds
@@ -169,6 +170,7 @@ class AndroidAppContainer(
         userId = { profileRepository.initialize().id },
         newId = { ChatIds.new() },
     )
+    val chatMemoryStore = RoomChatMemoryStore(database, newId = { ChatIds.new() })
     val backendChat = BackendChatGateway(
         clientProvider = { chatClients.get() },
         baseUrl = BuildConfig.CHAT_BACKEND_URL,
@@ -284,6 +286,7 @@ class AndroidAppContainer(
                     alarms = alarmRepository,
                     schedule = scheduleRepository,
                     settings = settingsRepository,
+                    memory = chatMemoryStore,
                 ),
                 gateway = companionChatGateway,
                 speech = speechEngine,

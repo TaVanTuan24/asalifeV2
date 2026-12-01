@@ -67,7 +67,21 @@ class RepositoryChatContextLoaderTest {
         assertNull(blank.personalityCustom)
     }
 
-    private fun loader(settings: SettingsRepository? = null): RepositoryChatContextLoader {
+    @Test
+    fun loadsMemoryAndSummary() = runTest {
+        val store = io.github.tavantuan24.asalife.domain.repository.MemoryChatMemoryStore(newId = { "mem-1" })
+        store.apply(listOf(io.github.tavantuan24.asalife.domain.chat.ChatMemoryOp.Add(io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind.LIKE, "thích trà")), null, 1L)
+        store.saveSummary(null, io.github.tavantuan24.asalife.domain.chat.ChatSummary("tóm tắt", 5L, "m5"), emptyList(), 2L)
+        val loaded = loader(memory = store).load()
+        assertEquals(listOf("m1" to "thích trà"), loaded.memory!!.map { it.ref to it.memory.text })
+        assertEquals("tóm tắt", loaded.summary!!.text)
+        assertNull(loader().load().memory)
+    }
+
+    private fun loader(
+        settings: SettingsRepository? = null,
+        memory: io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore? = null,
+    ): RepositoryChatContextLoader {
         val profile = UserProfile(
             id = "user",
             displayName = "Lan",
@@ -111,6 +125,7 @@ class RepositoryChatContextLoaderTest {
                 timeZoneProvider = TimeZoneProvider { TimeZone.of("Asia/Bangkok") },
             ),
             settings = settings,
+            memory = memory,
         )
     }
 }

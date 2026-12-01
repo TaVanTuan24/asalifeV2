@@ -28,10 +28,10 @@ class BackendChatGateway(
             val id = installId()
             val response = clientProvider().post("$root/v1/chat") {
                 contentType(ContentType.Application.Json)
-                setBody(context.toChatRequest(id, user))
+                setBody(context.toChatRequest(id, user, messages))
             }
             if (response.status.value !in 200..299) return offline(messages, context)
-            val message = response.body<ChatReplyDto>().toChatMessageOrNull(context.alarms.orEmpty(), context.schedule.orEmpty()) ?: return offline(messages, context)
+            val message = response.body<ChatReplyDto>().toChatMessageOrNull(context.alarms.orEmpty(), context.schedule.orEmpty(), context.memory.orEmpty()) ?: return offline(messages, context)
             ChatResult.Success(message)
         } catch (cancelled: CancellationException) {
             throw cancelled

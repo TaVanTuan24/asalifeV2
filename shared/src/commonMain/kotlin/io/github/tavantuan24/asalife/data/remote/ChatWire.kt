@@ -2,6 +2,10 @@ package io.github.tavantuan24.asalife.data.remote
 
 import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
 import io.github.tavantuan24.asalife.domain.chat.ChatAlarmRef
+import io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind
+import io.github.tavantuan24.asalife.domain.chat.ChatMemoryOp
+import io.github.tavantuan24.asalife.domain.chat.ChatMemoryRef
+import io.github.tavantuan24.asalife.domain.chat.chatHistoryWindow
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleRef
 import io.github.tavantuan24.asalife.domain.chat.resolveChatAlarmAction
 import io.github.tavantuan24.asalife.domain.chat.resolveChatScheduleAction
@@ -32,6 +36,31 @@ data class ChatRequestDto(
     val schedule: List<ChatScheduleDto>? = null,
     val personality: String? = null,
     val personalityCustom: String? = null,
+    val memory: List<ChatMemoryDto>? = null,
+    val summary: String? = null,
+    val history: List<ChatTurnDto>? = null,
+)
+
+/** A memory by its short ref; the id never leaves the phone. */
+@Serializable
+data class ChatMemoryDto(
+    val ref: String,
+    val kind: String,
+    val text: String,
+)
+
+@Serializable
+data class ChatTurnDto(
+    val role: String,
+    val content: String,
+)
+
+@Serializable
+data class ChatMemoryOpDto(
+    val op: String,
+    val ref: String? = null,
+    val kind: String? = null,
+    val text: String? = null,
 )
 
 /** A weekly schedule block by its short ref; the id never leaves the phone. */
@@ -77,6 +106,7 @@ data class ChatReplyDto(
     val content: String,
     val createdAtEpochMillis: Long,
     val action: ChatActionDto? = null,
+    val memory: List<ChatMemoryOpDto>? = null,
 )
 
 @Serializable
@@ -96,10 +126,14 @@ fun CompanionContext.toDto(): CompanionContextDto = CompanionContextDto(
     localTimeIso = localTimeIso?.trim()?.ifEmpty { null },
 )
 
-fun CompanionContext.toChatRequest(installId: String, message: String): ChatRequestDto = ChatRequestDto(
+/** [lines] is the transcript; the turns after the summary cursor go along as history. */
+fun CompanionContext.toChatRequest(installId: String, message: String, lines: List<ChatMessage> = emptyList()): ChatRequestDto = ChatRequestDto(
     installId = installId,
     message = message,
     context = toDto(),
+    memory = memory?.map { ChatMemoryDto(it.ref, it.memory.kind.name, it.memory.text) },
+    summary = if (memory != null) summary?.text else null,
+    history = chatHistoryWindow(lines, if (memory != null) summary else null).map { ChatTurnDto(it.role, it.content) }.ifEmpty { null },
     personality = personality,
     personalityCustom = personalityCustom?.trim()?.take(AsaPersonality.CUSTOM_MAX),
     alarms = alarms?.map { alarm ->
@@ -129,6 +163,7 @@ private val DAY_NAMES = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FR
 fun ChatReplyDto.toChatMessageOrNull(
     alarms: List<ChatAlarmRef> = emptyList(),
     schedule: List<ChatScheduleRef> = emptyList(),
+    memory: List<ChatMemoryRef> = emptyList(),
 ): ChatMessage? {
     if (id.isBlank() || content.isBlank() || role != "assistant") return null
     return ChatMessage(
@@ -143,5 +178,20 @@ fun ChatReplyDto.toChatMessageOrNull(
                 resolveChatAlarmAction(it.type, it.ref, it.time, it.days, it.label, it.enabled, alarms)
             }
         },
+        memory = this.memory.orEmpty().mapNotNull { it.toOpOrNull(memory) },
     )
+}
+
+/** A memory change from the server, its ref resolved against the refs sent; anything unknown is dropped. */
+fun ChatMemoryOpDto.toOpOrNull(refs: List<ChatMemoryRef>): ChatMemoryOp? {
+    val id = refs.firstOrNull { it.ref == ref }?.memory?.id
+    return when (op) {
+        "add" -> {
+            val kind = ChatMemoryKind.fromStored(kind) ?: return null
+            text?.let { ChatMemoryOp.Add(kind, it) }
+        }
+        "update" -> if (id == null || text == null) null else ChatMemoryOp.Update(id, text)
+        "remove" -> id?.let { ChatMemoryOp.Remove(it) }
+        else -> null
+    }
 }
