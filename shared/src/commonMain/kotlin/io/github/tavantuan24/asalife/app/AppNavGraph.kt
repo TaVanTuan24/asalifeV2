@@ -492,6 +492,7 @@ fun AppNavGraph(
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
                         chat = chatSettings,
+                        onPersonalityChange = null,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,
@@ -534,6 +535,8 @@ fun AppNavGraph(
                     val nudgesEnabled by viewModel.nudgesEnabled.collectAsStateWithLifecycle()
                     val nudgeDenied by viewModel.nudgeDenied.collectAsStateWithLifecycle()
                     val nudgeFrequency by viewModel.nudgeFrequency.collectAsStateWithLifecycle()
+                    val personality by viewModel.personality.collectAsStateWithLifecycle()
+                    val personalityCustom by viewModel.personalityCustom.collectAsStateWithLifecycle()
                     val scheduleReminder by viewModel.scheduleReminder.collectAsStateWithLifecycle()
                     val scheduleNow by viewModel.scheduleNow.collectAsStateWithLifecycle()
                     val themeChoice by viewModel.themeChoice.collectAsStateWithLifecycle()
@@ -551,6 +554,10 @@ fun AppNavGraph(
                         live2dAvailable = live2dAvailable,
                         onCharacterRenderMode = viewModel::setCharacterRenderMode,
                         chat = chatSettings,
+                        personality = personality,
+                        personalityCustom = personalityCustom,
+                        onPersonalityChange = viewModel::setPersonality,
+                        onPersonalityCustomSave = viewModel::setPersonalityCustom,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,

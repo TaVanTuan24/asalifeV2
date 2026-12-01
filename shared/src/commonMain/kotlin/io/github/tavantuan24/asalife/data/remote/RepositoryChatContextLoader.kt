@@ -1,11 +1,13 @@
 package io.github.tavantuan24.asalife.data.remote
 
+import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
 import io.github.tavantuan24.asalife.domain.chat.chatAlarmRefs
 import io.github.tavantuan24.asalife.domain.chat.chatScheduleRefs
 import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.toOffsetDateTime
 import io.github.tavantuan24.asalife.platform.CompanionContext
@@ -23,6 +25,7 @@ class RepositoryChatContextLoader(
     private val alarms: AlarmRepository? = null,
     /** Lets online chat offer schedule changes; null keeps chat to talk only. */
     private val schedule: ScheduleRepository? = null,
+    private val settings: SettingsRepository? = null,
 ) : ChatContextLoader {
     override suspend fun load(): CompanionContext {
         val profile = profiles.initialize()
@@ -36,6 +39,15 @@ class RepositoryChatContextLoader(
         } else {
             "Đã hoàn thành: " + done.joinToString(", ")
         }
+        val personality = AsaPersonality.fromStored(settings?.chatPersonality(profile.id))
+        val custom = if (personality == AsaPersonality.CUSTOM) {
+            settings?.chatPersonalityCustom(profile.id)?.takeIf { it.isNotBlank() }
+        } else null
+        val personalityKey = when (personality) {
+            AsaPersonality.CHEERFUL -> null
+            AsaPersonality.CUSTOM -> custom?.let { personality.name }
+            else -> personality.name
+        }
         return CompanionContext(
             displayName = profile.displayName,
             coinBalance = home?.coinBalance ?: 0L,
@@ -48,6 +60,8 @@ class RepositoryChatContextLoader(
             localTimeIso = snapshot.toOffsetDateTime(),
             alarms = alarms?.let { repository -> chatAlarmRefs(repository.list()) },
             schedule = schedule?.let { repository -> chatScheduleRefs(repository.list(profile.id)) },
+            personality = personalityKey,
+            personalityCustom = custom,
         )
     }
 }

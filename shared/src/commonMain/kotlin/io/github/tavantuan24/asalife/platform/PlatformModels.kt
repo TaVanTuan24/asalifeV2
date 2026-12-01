@@ -78,6 +78,8 @@ data class CompanionContext(
     val alarms: List<io.github.tavantuan24.asalife.domain.chat.ChatAlarmRef>? = null,
     /** The weekly schedule blocks, same rule as [alarms]. */
     val schedule: List<io.github.tavantuan24.asalife.domain.chat.ChatScheduleRef>? = null,
+    val personality: String? = null,
+    val personalityCustom: String? = null,
 )
 
 sealed interface ChatResult {

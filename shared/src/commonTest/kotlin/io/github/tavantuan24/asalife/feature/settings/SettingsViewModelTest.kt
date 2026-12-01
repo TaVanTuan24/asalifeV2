@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.settings
 
 import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
+import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
@@ -38,6 +39,18 @@ class SettingsViewModelTest {
         }
         override fun observeNudgesEnabled(userId: String): Flow<Boolean?> = nudges
         override suspend fun nudgesEnabled(userId: String): Boolean = nudges.value == true
+        val personality = MutableStateFlow<String?>(null)
+        val personalityCustom = MutableStateFlow<String?>(null)
+        override fun observeChatPersonality(userId: String): Flow<String?> = personality
+        override fun observeChatPersonalityCustom(userId: String): Flow<String?> = personalityCustom
+        override suspend fun setChatPersonality(userId: String, personality: String) {
+            if (failWrites) error("disk")
+            this.personality.value = personality
+        }
+        override suspend fun setChatPersonalityCustom(userId: String, custom: String) {
+            if (failWrites) error("disk")
+            personalityCustom.value = custom
+        }
         val scheduleNow = MutableStateFlow(false)
         override fun observeScheduleNowOnLock(userId: String): Flow<Boolean> = scheduleNow
         override suspend fun scheduleNowOnLock(userId: String): Boolean = scheduleNow.value
@@ -73,6 +86,37 @@ class SettingsViewModelTest {
             assertEquals(AsaThemeChoice.SYSTEM, AsaThemeChoice.fromStored(null))
             assertEquals(AsaThemeChoice.SYSTEM, AsaThemeChoice.fromStored("PURPLE"))
             assertEquals(AsaThemeChoice.LIGHT, AsaThemeChoice.fromStored("LIGHT"))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun personality_selectsAndSavesCustom_andRollsBackOnFailure() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = Repo()
+            val viewModel = SettingsViewModel(profiles, repo, MemorySoundGate())
+            advanceUntilIdle()
+            assertEquals(AsaPersonality.CHEERFUL, viewModel.personality.value)
+            viewModel.setPersonality(AsaPersonality.GENTLE)
+            assertEquals(AsaPersonality.GENTLE, viewModel.personality.value)
+            advanceUntilIdle()
+            assertEquals("GENTLE", repo.personality.value)
+            viewModel.setPersonality(AsaPersonality.CUSTOM)
+            viewModel.setPersonalityCustom("  Gọi mình là cậu  ")
+            advanceUntilIdle()
+            assertEquals("CUSTOM", repo.personality.value)
+            assertEquals("Gọi mình là cậu", repo.personalityCustom.value)
+            assertEquals("Gọi mình là cậu", viewModel.personalityCustom.value)
+            repo.failWrites = true
+            viewModel.setPersonality(AsaPersonality.CALM)
+            viewModel.setPersonalityCustom("Nói chậm")
+            assertEquals("Nói chậm", viewModel.personalityCustom.value)
+            advanceUntilIdle()
+            assertEquals(AsaPersonality.CUSTOM, viewModel.personality.value)
+            assertEquals("Gọi mình là cậu", viewModel.personalityCustom.value)
+            assertTrue(viewModel.saveFailed.value)
         } finally {
             Dispatchers.resetMain()
         }

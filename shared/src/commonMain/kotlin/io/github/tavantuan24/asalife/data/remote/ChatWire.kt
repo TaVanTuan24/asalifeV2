@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.data.remote
 
+import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
 import io.github.tavantuan24.asalife.domain.chat.ChatAlarmRef
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleRef
 import io.github.tavantuan24.asalife.domain.chat.resolveChatAlarmAction
@@ -29,6 +30,8 @@ data class ChatRequestDto(
     val context: CompanionContextDto,
     val alarms: List<ChatAlarmDto>? = null,
     val schedule: List<ChatScheduleDto>? = null,
+    val personality: String? = null,
+    val personalityCustom: String? = null,
 )
 
 /** A weekly schedule block by its short ref; the id never leaves the phone. */
@@ -97,6 +100,8 @@ fun CompanionContext.toChatRequest(installId: String, message: String): ChatRequ
     installId = installId,
     message = message,
     context = toDto(),
+    personality = personality,
+    personalityCustom = personalityCustom?.trim()?.take(AsaPersonality.CUSTOM_MAX),
     alarms = alarms?.map { alarm ->
         ChatAlarmDto(
             ref = alarm.ref,

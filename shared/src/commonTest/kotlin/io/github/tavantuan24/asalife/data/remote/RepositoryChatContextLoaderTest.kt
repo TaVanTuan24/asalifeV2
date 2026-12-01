@@ -7,11 +7,13 @@ import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.TimeSnapshot
 import io.github.tavantuan24.asalife.domain.time.TimeZoneProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +25,49 @@ import kotlinx.datetime.TimeZone
 class RepositoryChatContextLoaderTest {
     @Test
     fun bangkokClock_addsLocalTime_andKeepsOutfitName() = runTest {
+        val context = loader().load()
+        assertEquals("Bộ đồ ngủ", context.equippedAssetKey)
+        assertEquals(12L, context.coinBalance)
+        assertEquals("FEMALE", context.gender)
+        assertEquals(21, context.ageYears)
+        assertEquals("sinh viên", context.occupation)
+        assertEquals("ca sáng", context.workSchedule)
+        assertEquals("2026-11-06T13:00:00+07:00", context.localTimeIso)
+        assertEquals("Chưa hoàn thành nhiệm vụ hôm nay.", context.todaySummary)
+        assertNull(context.personality)
+        assertNull(context.personalityCustom)
+    }
+
+    @Test
+    fun personality_sendsOnlyTheSelectedTone_andOmitsBlankCustom() = runTest {
+        var saved: String? = "CHEERFUL"
+        var custom = "Gọi mình là cậu"
+        val loader = loader(object : SettingsRepository {
+            override fun observeSound(userId: String) = flowOf(true)
+            override suspend fun setSoundEnabled(userId: String, enabled: Boolean) = Unit
+            override fun observeCharacterRenderMode(userId: String) = flowOf(null)
+            override suspend fun setCharacterRenderMode(userId: String, mode: String) = Unit
+            override suspend fun chatPersonality(userId: String) = saved
+            override suspend fun chatPersonalityCustom(userId: String) = custom
+        })
+        assertNull(loader.load().personality)
+        saved = "UNKNOWN"
+        assertNull(loader.load().personality)
+        saved = "GENTLE"
+        val preset = loader.load()
+        assertEquals("GENTLE", preset.personality)
+        assertNull(preset.personalityCustom)
+        saved = "CUSTOM"
+        val customized = loader.load()
+        assertEquals("CUSTOM", customized.personality)
+        assertEquals(custom, customized.personalityCustom)
+        custom = "   "
+        val blank = loader.load()
+        assertNull(blank.personality)
+        assertNull(blank.personalityCustom)
+    }
+
+    private fun loader(settings: SettingsRepository? = null): RepositoryChatContextLoader {
         val profile = UserProfile(
             id = "user",
             displayName = "Lan",
@@ -33,7 +78,7 @@ class RepositoryChatContextLoaderTest {
             occupation = "sinh viên",
             workSchedule = "ca sáng",
         )
-        val loader = RepositoryChatContextLoader(
+        return RepositoryChatContextLoader(
             profiles = object : ProfileRepository {
                 override suspend fun initialize(): UserProfile = profile
                 override fun observeHome(): Flow<HomeSnapshot?> = flowOf(
@@ -65,15 +110,7 @@ class RepositoryChatContextLoaderTest {
                 },
                 timeZoneProvider = TimeZoneProvider { TimeZone.of("Asia/Bangkok") },
             ),
+            settings = settings,
         )
-        val context = loader.load()
-        assertEquals("Bộ đồ ngủ", context.equippedAssetKey)
-        assertEquals(12L, context.coinBalance)
-        assertEquals("FEMALE", context.gender)
-        assertEquals(21, context.ageYears)
-        assertEquals("sinh viên", context.occupation)
-        assertEquals("ca sáng", context.workSchedule)
-        assertEquals("2026-11-06T13:00:00+07:00", context.localTimeIso)
-        assertEquals("Chưa hoàn thành nhiệm vụ hôm nay.", context.todaySummary)
     }
 }

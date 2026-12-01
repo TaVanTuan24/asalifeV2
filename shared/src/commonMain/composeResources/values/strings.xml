@@ -766,4 +766,23 @@
     <string name="outfit_loading_progress">Tiến độ thay đồ</string>
     <string name="outfit_loading_wait">Đợi Asa một chút…</string>
     <string name="outfit_loading_see_asa">Xem Asa nào</string>
+    <string name="settings_personality_heading">Tính cách của Asa</string>
+    <string name="settings_personality_help">Chỉ áp dụng khi trò chuyện trực tuyến. Asa vẫn giữ các quy tắc an toàn.</string>
+    <string name="settings_personality_cheerful">Vui vẻ</string>
+    <string name="settings_personality_cheerful_desc">Vui vẻ, cổ vũ và luôn động viên bạn.</string>
+    <string name="settings_personality_gentle">Dịu dàng</string>
+    <string name="settings_personality_gentle_desc">Nhẹ nhàng, ân cần, hay hỏi han cảm xúc và an ủi.</string>
+    <string name="settings_personality_playful">Tinh nghịch</string>
+    <string name="settings_personality_playful_desc">Hóm hỉnh, trêu nhẹ và dùng emoji vừa phải.</string>
+    <string name="settings_personality_calm">Điềm tĩnh</string>
+    <string name="settings_personality_calm_desc">Ngắn gọn, rõ ràng, ít cảm thán và đi thẳng vào ý.</string>
+    <string name="settings_personality_coach">Huấn luyện viên</string>
+    <string name="settings_personality_coach_desc">Nhiệt tình gợi ý bước tiếp theo, không chê bai hay gây áp lực.</string>
+    <string name="settings_personality_custom">Tự đặt</string>
+    <string name="settings_personality_custom_desc">Asa trò chuyện theo cách bạn mô tả.</string>
+    <string name="settings_personality_custom_label">Cách Asa trò chuyện</string>
+    <string name="settings_personality_custom_placeholder">Ví dụ: nói chuyện như một người chị hiền, hay pha trò, gọi mình là cậu</string>
+    <string name="settings_personality_counter">%1$d/%2$d</string>
+    <string name="settings_personality_save">Lưu</string>
+    <string name="settings_personality_offline">Bật trò chuyện trực tuyến để Asa dùng tính cách này.</string>
 </resources>
