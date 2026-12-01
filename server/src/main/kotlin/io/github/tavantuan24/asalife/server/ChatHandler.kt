@@ -42,11 +42,12 @@ class ChatHandler(
         val turns = buildList {
             add(LlmTurn("system", AsaPersona.system))
             add(LlmTurn("system", AsaPersona.contextSystem(parsed.context)))
+            parsed.alarms?.let { add(LlmTurn("system", alarmActionPrompt(it))) }
             history.forEach { add(LlmTurn(it.role, it.content)) }
             add(LlmTurn("user", message))
         }
         val raw = try {
-            provider.complete(turns)
+            if (parsed.alarms == null) provider.complete(turns) else provider.complete(turns, ACTION_MAX_TOKENS)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: ProviderUnconfigured) {
@@ -54,7 +55,9 @@ class ChatHandler(
         } catch (error: ProviderFailed) {
             return ChatOutcome.Rejected(502, ErrorResponse(error = "provider_failed", detail = error.message))
         }
-        val content = moderateAssistantReply(raw.trim())
+        // History keeps only the spoken text; the action goes back to the app once.
+        val split = splitAction(raw.trim(), parsed.alarms)
+        val content = moderateAssistantReply(split.text)
         if (content.isEmpty()) {
             return ChatOutcome.Rejected(502, ErrorResponse(error = "provider_failed", detail = "empty_completion"))
         }
@@ -69,6 +72,7 @@ class ChatHandler(
                 role = "assistant",
                 content = content,
                 createdAtEpochMillis = assistantTurn.createdAtEpochMillis,
+                action = split.action,
             ),
         )
     }

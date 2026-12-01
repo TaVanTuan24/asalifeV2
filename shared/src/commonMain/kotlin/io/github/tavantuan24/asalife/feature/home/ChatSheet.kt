@@ -75,12 +75,24 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
+import io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction
+import io.github.tavantuan24.asalife.domain.chat.chatAlarmCard
+import io.github.tavantuan24.asalife.feature.chat.ChatActionState
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.resources.Res
+import io.github.tavantuan24.asalife.resources.chat_action_dismiss
+import io.github.tavantuan24.asalife.resources.chat_action_edit
+import io.github.tavantuan24.asalife.resources.chat_action_failed
+import io.github.tavantuan24.asalife.resources.chat_action_gone
+import io.github.tavantuan24.asalife.resources.chat_action_limit
+import io.github.tavantuan24.asalife.resources.chat_action_needs_exact
+import io.github.tavantuan24.asalife.resources.chat_action_save
+import io.github.tavantuan24.asalife.resources.chat_action_saved
+import io.github.tavantuan24.asalife.resources.chat_action_saving
 import io.github.tavantuan24.asalife.resources.wp6_starters
 import io.github.tavantuan24.asalife.resources.wp6_consent_accept
 import io.github.tavantuan24.asalife.resources.wp6_consent_accept_send
@@ -155,6 +167,7 @@ fun ChatSheet(
     onStopSpeech: () -> Unit,
     onRequestOnline: () -> Unit = {},
     onUseOffline: () -> Unit = {},
+    actions: ChatActionCallbacks = ChatActionCallbacks(),
 ) {
     val dismiss = rememberUpdatedState(onDismiss)
     val scope = rememberCoroutineScope()
@@ -332,7 +345,7 @@ fun ChatSheet(
                                 ) {
                                     header(false)
                                 }
-                                ChatTranscript(state, onSpeak, onStopSpeech, lazy = true, listState = transcriptList)
+                                ChatTranscript(state, onSpeak, onStopSpeech, lazy = true, listState = transcriptList, actions = actions)
                             } else {
                                 Column(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -340,7 +353,7 @@ fun ChatSheet(
                                 ) {
                                     state.notice?.let { notice -> ChatNoticeLine(notice) }
                                     ChatModeLine(state.mode)
-                                    ChatTranscript(state, onSpeak, onStopSpeech, lazy = false, listState = transcriptList)
+                                    ChatTranscript(state, onSpeak, onStopSpeech, lazy = false, listState = transcriptList, actions = actions)
                                 }
                             }
                         }
@@ -484,6 +497,7 @@ private fun ColumnScope.ChatTranscript(
     onStopSpeech: () -> Unit,
     lazy: Boolean,
     listState: androidx.compose.foundation.lazy.LazyListState,
+    actions: ChatActionCallbacks,
 ) {
     if (lazy) {
         LazyColumn(
@@ -495,14 +509,14 @@ private fun ColumnScope.ChatTranscript(
                 .testTag("chat_transcript"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            chatTranscriptItems(state, onSpeak, onStopSpeech)
+            chatTranscriptItems(state, onSpeak, onStopSpeech, actions)
         }
     } else {
         Column(
             modifier = Modifier.fillMaxWidth().testTag("chat_transcript"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ChatTranscriptBody(state, onSpeak, onStopSpeech)
+            ChatTranscriptBody(state, onSpeak, onStopSpeech, actions)
         }
     }
 }
@@ -511,17 +525,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.chatTranscriptItems(
     state: ChatPanelState,
     onSpeak: (String) -> Unit,
     onStopSpeech: () -> Unit,
+    actions: ChatActionCallbacks,
 ) {
     if (state.lines.isEmpty()) {
         item(key = "empty") { ChatGreeting() }
     }
     items(state.lines, key = { it.id }) { line ->
-        MessageRow(
-            line = line,
-            speaking = state.speakingId == line.id,
-            onSpeak = onSpeak,
-            onStopSpeech = onStopSpeech,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MessageRow(
+                line = line,
+                speaking = state.speakingId == line.id,
+                onSpeak = onSpeak,
+                onStopSpeech = onStopSpeech,
+            )
+            line.action?.let { ActionCard(line.id, it, state.actionStates[line.id], actions) }
+        }
     }
     if (state.sending) {
         item(key = "typing") { ChatTyping() }
@@ -533,6 +551,7 @@ private fun ChatTranscriptBody(
     state: ChatPanelState,
     onSpeak: (String) -> Unit,
     onStopSpeech: () -> Unit,
+    actions: ChatActionCallbacks,
 ) {
     if (state.lines.isEmpty()) ChatGreeting()
     state.lines.forEach { line ->
@@ -542,8 +561,69 @@ private fun ChatTranscriptBody(
             onSpeak = onSpeak,
             onStopSpeech = onStopSpeech,
         )
+        line.action?.let { ActionCard(line.id, it, state.actionStates[line.id], actions) }
     }
     if (state.sending) ChatTyping()
+}
+
+/** Taps on the cards Asa offers with a reply, by message id. */
+data class ChatActionCallbacks(
+    val onConfirm: (String) -> Unit = {},
+    val onDismiss: (String) -> Unit = {},
+    val onEdit: (String) -> Unit = {},
+)
+
+/** What Asa offers to change, written by the app from what will be saved; nothing changes until Lưu. */
+@Composable
+private fun ActionCard(messageId: String, action: ChatAlarmAction, status: ChatActionState?, actions: ChatActionCallbacks) {
+    if (status == ChatActionState.DISMISSED) return
+    val card = chatAlarmCard(action)
+    Surface(
+        modifier = Modifier.padding(start = 48.dp).widthIn(max = 300.dp).testTag("chat_action_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                card.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(card.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            val note = when (status) {
+                ChatActionState.SAVING -> Res.string.chat_action_saving
+                ChatActionState.SAVED -> Res.string.chat_action_saved
+                ChatActionState.NEEDS_EXACT_ALARM -> Res.string.chat_action_needs_exact
+                ChatActionState.LIMIT -> Res.string.chat_action_limit
+                ChatActionState.GONE -> Res.string.chat_action_gone
+                ChatActionState.FAILED -> Res.string.chat_action_failed
+                ChatActionState.DISMISSED, null -> null
+            }
+            note?.let {
+                val problem = status != ChatActionState.SAVING && status != ChatActionState.SAVED
+                Text(
+                    stringResource(it),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.testTag("chat_action_status"),
+                )
+            }
+            if (status != ChatActionState.SAVING && status != ChatActionState.SAVED) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { actions.onConfirm(messageId) }, modifier = Modifier.testTag("chat_action_save")) {
+                        Text(stringResource(Res.string.chat_action_save))
+                    }
+                    TextButton(onClick = { actions.onEdit(messageId) }, modifier = Modifier.testTag("chat_action_edit")) {
+                        Text(stringResource(Res.string.chat_action_edit))
+                    }
+                    TextButton(onClick = { actions.onDismiss(messageId) }, modifier = Modifier.testTag("chat_action_dismiss")) {
+                        Text(stringResource(Res.string.chat_action_dismiss))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

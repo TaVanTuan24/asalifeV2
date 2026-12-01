@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -215,7 +216,11 @@ class Wp6SettingsUiTest {
         composeRule.wp5WaitForTag("settings_nudges")
         // The label is part of the switch, so TalkBack reads "Lời nhắn từ Asa" with its state.
         composeRule.onNodeWithTag("settings_nudges").performScrollTo().assertIsOff().assertTextContains("Lời nhắn từ Asa")
-        composeRule.onNodeWithText("Thỉnh thoảng Asa gửi một lời nhắn ngắn. Bạn có thể tắt bất kỳ lúc nào.").assertIsDisplayed()
+        // The intro sits behind the group's (!) hint and shows in a bubble on tap.
+        val intro = "Thỉnh thoảng Asa gửi một lời nhắn ngắn. Bạn có thể tắt bất kỳ lúc nào."
+        composeRule.onNode(hasContentDescription(intro, substring = true)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(intro, substring = true).assertIsDisplayed()
         assertTrue(composeRule.onAllNodes(hasText("đang đợi bạn", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
@@ -303,6 +308,8 @@ class Wp6SettingsUiTest {
         showSettings(chat(online = true))
         composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
+        // What the share switch sends is a privacy disclosure: it stays on screen, not behind a (!).
+        composeRule.onNodeWithText("Gửi giới tính, tuổi, nghề nghiệp và ghi chú lịch khi trò chuyện trực tuyến.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
         composeRule.onNodeWithText("tên Asa gọi bạn", substring = true).assertIsDisplayed()
         // Turning online on from here shows the consent in place.
