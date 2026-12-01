@@ -79,6 +79,8 @@ import io.github.tavantuan24.asalife.resources.wp8_profile_load_failed
 import io.github.tavantuan24.asalife.resources.onboarding_body
 import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.wp4_preference_unsaved
+import io.github.tavantuan24.asalife.feature.schedule.ScheduleUiState
+import io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel
 import org.jetbrains.compose.resources.stringResource
 import io.github.tavantuan24.asalife.feature.home.CloseOnBack
 
@@ -943,6 +945,24 @@ private fun PlannerDestination(
             preferenceWarning = !saved
         }
     }
+    val scheduleViewModel = if (section == PlannerSection.Schedule) {
+        viewModel<ScheduleViewModel>(
+            viewModelStoreOwner = entry,
+            key = "wp3.schedule",
+        ) {
+            ScheduleViewModel(
+                userId = { container.profileRepository.initialize().id },
+                repository = container.scheduleRepository,
+                interpreter = container.scheduleInterpreter,
+                time = container.timeEnvironment,
+                settings = container.settingsRepository,
+                timeChanges = container.timeChanges,
+                interpretationAvailable = container.scheduleInterpretationAvailable,
+                savedStateHandle = entry.savedStateHandle,
+            )
+        }
+    } else null
+    val scheduleState = scheduleViewModel?.state?.collectAsStateWithLifecycle()?.value
     Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
         PlannerHost(
             section = section,
@@ -950,8 +970,13 @@ private fun PlannerDestination(
                 entry.savedStateHandle[PLANNER_SECTION_KEY] = chosen.name
                 entry.savedStateHandle[PLANNER_PERSIST_KEY] = true
             },
-            schedule = { ScheduleBody(container, navController, entry) },
+            schedule = {
+                if (scheduleViewModel != null && scheduleState != null) {
+                    ScheduleBody(container, scheduleViewModel, scheduleState, navController)
+                }
+            },
             alarms = { AlarmsRoute(container = container) },
+            showSections = scheduleState?.editor == null,
         )
         if (preferenceWarning) {
             androidx.compose.material3.Text(
@@ -965,24 +990,10 @@ private fun PlannerDestination(
 @Composable
 private fun ScheduleBody(
     container: AppContainer,
+    viewModel: ScheduleViewModel,
+    state: ScheduleUiState,
     navController: NavHostController,
-    entry: androidx.navigation.NavBackStackEntry,
 ) {
-    val viewModel = viewModel<io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel>(
-        viewModelStoreOwner = entry,
-        key = "wp3.schedule",
-    ) {
-        io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel(
-            userId = { container.profileRepository.initialize().id },
-            repository = container.scheduleRepository,
-            interpreter = container.scheduleInterpreter,
-            time = container.timeEnvironment,
-            settings = container.settingsRepository,
-            timeChanges = container.timeChanges,
-            interpretationAvailable = container.scheduleInterpretationAvailable,
-            savedStateHandle = entry.savedStateHandle,
-        )
-    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -991,7 +1002,6 @@ private fun ScheduleBody(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val state by viewModel.state.collectAsStateWithLifecycle()
     val chatEdit by container.chatScheduleEdits.collectAsStateWithLifecycle()
     // Waits for the schedule to load, so an edit from chat finds its block.
     LaunchedEffect(chatEdit, state.ready) {

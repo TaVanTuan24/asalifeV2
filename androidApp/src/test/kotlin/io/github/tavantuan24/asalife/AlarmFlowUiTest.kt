@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -44,7 +43,8 @@ class AlarmFlowUiTest {
     @Test
     fun createAndDelete_updatesTheList() {
         openAlarmsFromHome()
-        composeRule.onNodeWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.").assertIsDisplayed()
+        composeRule.wp4IdleUntil("alarm_empty")
+        composeRule.onNodeWithTag("alarm_empty").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("add_alarm").performClick()
         composeRule.onNodeWithTag("save_alarm").performClick()
@@ -59,7 +59,7 @@ class AlarmFlowUiTest {
         composeRule.onNodeWithTag("delete_alarm").performClick()
         composeRule.onNodeWithTag("confirm_delete_alarm").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("alarm_empty").fetchSemanticsNodes().isNotEmpty()
         }
     }
 

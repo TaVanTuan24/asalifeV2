@@ -80,7 +80,7 @@ class AlarmGoldenTest {
     @Test
     fun alarmList_empty_lightAndDark_matchGoldens() {
         showList(dark = false, rows = emptyList())
-        composeRule.onNodeWithText("Chưa có báo thức. Đặt một giờ để bắt đầu ngày cùng Asa.").assertIsDisplayed()
+        composeRule.onNodeWithText("Chưa có báo thức").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_empty_light.png")
         showList(dark = true, rows = emptyList())
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_empty_dark.png")

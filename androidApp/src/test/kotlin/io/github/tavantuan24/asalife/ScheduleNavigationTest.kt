@@ -80,6 +80,8 @@ class ScheduleNavigationTest {
         waitForTag("schedule_grid")
         composeRule.onNodeWithTag("schedule_add").performClick()
         waitForTag("schedule_editor_title")
+        composeRule.onAllNodesWithTag("planner_schedule").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("planner_alarms").assertCountEquals(0)
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitForIdle()
         ShadowLooper.idleMainLooper()
