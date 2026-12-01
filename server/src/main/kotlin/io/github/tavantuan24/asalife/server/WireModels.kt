@@ -32,6 +32,35 @@ data class ChatRequest(
     val schedule: List<ChatScheduleWire>? = null,
     val personality: String? = null,
     val personalityCustom: String? = null,
+    /** What Asa remembers, kept on the phone; null for an app that cannot save memories. */
+    val memory: List<ChatMemoryWire>? = null,
+    /** The phone's summary of everything older than [history]. */
+    val summary: String? = null,
+    /** The latest turns from the phone's transcript; the server stores none. */
+    val history: List<ChatTurnWire>? = null,
+)
+
+/** A remembered fact by its short ref; the id never leaves the phone. */
+@Serializable
+data class ChatMemoryWire(
+    val ref: String,
+    val kind: String,
+    val text: String,
+)
+
+@Serializable
+data class ChatTurnWire(
+    val role: String,
+    val content: String,
+)
+
+/** A memory change Asa made; the phone saves it at once and shows a note with Bỏ. */
+@Serializable
+data class ChatMemoryOpWire(
+    val op: String,
+    val ref: String? = null,
+    val kind: String? = null,
+    val text: String? = null,
 )
 
 /** A weekly schedule block as Asa sees it: a short ref instead of its id. */
@@ -78,6 +107,7 @@ data class ChatReply(
     val content: String,
     val createdAtEpochMillis: Long,
     val action: ChatActionWire? = null,
+    val memory: List<ChatMemoryOpWire>? = null,
 )
 
 @Serializable
