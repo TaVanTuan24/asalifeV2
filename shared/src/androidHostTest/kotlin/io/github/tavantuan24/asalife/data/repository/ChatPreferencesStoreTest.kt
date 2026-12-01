@@ -4,7 +4,6 @@ import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
 import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
-import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.platform.ChatMessage
@@ -92,10 +91,7 @@ class ChatPreferencesStoreTest {
             ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS)
         }
         assertEquals(ChatPreferencesStatus.SAVED, viewModel.state.value.preferencesStatus)
-        assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
-        assertTrue(viewModel.state.value.onlineSelected)
         assertTrue(viewModel.state.value.shareProfile)
-        assertTrue(viewModel.state.value.consentGiven)
         assertEquals(chosen, runBlocking { store.chatPreferences() })
     }
 }

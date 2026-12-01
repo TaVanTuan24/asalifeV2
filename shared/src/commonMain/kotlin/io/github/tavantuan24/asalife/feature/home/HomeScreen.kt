@@ -30,6 +30,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -105,12 +111,8 @@ fun HomeScreen(
     onChatDraftChange: (String) -> Unit = {},
     onChatSend: () -> Unit = {},
     onChatRetry: () -> Unit = {},
-    onChatAcceptPrivacy: () -> Unit = {},
-    onChatDismissPrivacy: () -> Unit = {},
     onChatSpeak: (String) -> Unit = {},
     onChatStopSpeech: () -> Unit = {},
-    onChatRequestOnline: () -> Unit = {},
-    onChatUseOffline: () -> Unit = {},
     chatActions: ChatActionCallbacks = ChatActionCallbacks(),
     chatLaunchToken: Long = 0L,
     onChatLaunch: () -> Unit = {},
@@ -147,12 +149,8 @@ fun HomeScreen(
             onChatDraftChange = onChatDraftChange,
             onChatSend = onChatSend,
             onChatRetry = onChatRetry,
-            onChatAcceptPrivacy = onChatAcceptPrivacy,
-            onChatDismissPrivacy = onChatDismissPrivacy,
             onChatSpeak = onChatSpeak,
             onChatStopSpeech = onChatStopSpeech,
-            onChatRequestOnline = onChatRequestOnline,
-            onChatUseOffline = onChatUseOffline,
             chatActions = chatActions,
             chatLaunchToken = chatLaunchToken,
             onChatLaunch = onChatLaunch,
@@ -190,12 +188,8 @@ private fun HomeContent(
     onChatDraftChange: (String) -> Unit,
     onChatSend: () -> Unit,
     onChatRetry: () -> Unit,
-    onChatAcceptPrivacy: () -> Unit,
-    onChatDismissPrivacy: () -> Unit,
     onChatSpeak: (String) -> Unit,
     onChatStopSpeech: () -> Unit,
-    onChatRequestOnline: () -> Unit,
-    onChatUseOffline: () -> Unit,
     chatActions: ChatActionCallbacks,
     chatLaunchToken: Long,
     onChatLaunch: () -> Unit,
@@ -211,7 +205,9 @@ private fun HomeContent(
     }
     val reducedMotion = rememberReducedMotion()
     var regionVisible by remember { mutableStateOf(true) }
-    val stageMotion = motionAllowed && !reducedMotion && regionVisible && !chatOpen
+    // Asa stays visible (and alive) behind the chat, fitted into the area above its dialog box.
+    val stageMotion = motionAllowed && !reducedMotion && regionVisible
+    var chatArea by remember { mutableStateOf<Rect?>(null) }
     val equipment = state.wornEquipment()
     val renderModeNow = rememberUpdatedState(characterRenderMode)
     val live2dAvailableNow = rememberUpdatedState(live2dAvailable)
@@ -230,50 +226,53 @@ private fun HomeContent(
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val largeHud = hudHeight > 48.dp
         val live2dTop = if (largeHud) statusTop + AsaSpacing.md + hudHeight + AsaSpacing.xs else 0.dp
-        CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onTapAsaLive2d, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it }, live2dTop)
-        HomeHud(
-            coins = state.coinBalance,
-            tasks = tasks,
-            onOpenCorner = onOpenCorner,
-            onOpenTasks = onOpenTasks,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                // End room keeps the chips clear of the settings button.
-                .padding(start = AsaSpacing.md, top = AsaSpacing.md, end = AsaSpacing.md * 2 + 48.dp)
-                .onSizeChanged { hudHeight = with(density) { it.height.toDp() } },
-        )
-        character?.bubbleLine?.let { line ->
-            // At large font the HUD pushes Asa down and a tall bubble below it would cover her face,
-            // so the bubble moves to the floor, above the chat button.
-            DialogueBubble(
-                line,
-                if (largeHud) {
-                    Modifier.align(Alignment.BottomCenter)
-                        .padding(start = AsaSpacing.md, end = AsaSpacing.md, bottom = AsaSpacing.md + 64.dp + AsaSpacing.sm)
-                } else {
-                    Modifier.align(Alignment.TopCenter).statusBarsPadding()
-                        .padding(top = 72.dp, start = AsaSpacing.md, end = AsaSpacing.md)
-                },
+        CharacterBlock(state, character, maxHeight, stageMotion, showLive2d, onTapAsa, onTapAsaLive2d, onLive2dFailed, live2dContent, { resolveHomeCharacter(renderModeNow.value, live2dAvailableNow.value, equipmentNow.value) }, { failedThisVisit = true }, { regionVisible = it }, live2dTop, chatArea.takeIf { chatOpen })
+        // The chat brings its own top bar; Home's chips and buttons would sit on top of Asa.
+        if (!chatOpen) {
+            HomeHud(
+                coins = state.coinBalance,
+                tasks = tasks,
+                onOpenCorner = onOpenCorner,
+                onOpenTasks = onOpenTasks,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    // End room keeps the chips clear of the settings button.
+                    .padding(start = AsaSpacing.md, top = AsaSpacing.md, end = AsaSpacing.md * 2 + 48.dp)
+                    .onSizeChanged { hudHeight = with(density) { it.height.toDp() } },
             )
+            character?.bubbleLine?.let { line ->
+                // At large font the HUD pushes Asa down and a tall bubble below it would cover her face,
+                // so the bubble moves to the floor, above the chat button.
+                DialogueBubble(
+                    line,
+                    if (largeHud) {
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(start = AsaSpacing.md, end = AsaSpacing.md, bottom = AsaSpacing.md + 64.dp + AsaSpacing.sm)
+                    } else {
+                        Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                            .padding(top = 72.dp, start = AsaSpacing.md, end = AsaSpacing.md)
+                    },
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(AsaSpacing.md)
+                    .size(48.dp)
+                    .clayLip(AsaClay.lipFor(AsaDesign.colors.surfaceRaised), CircleShape)
+                    .clip(CircleShape)
+                    .background(AsaDesign.colors.surfaceRaised)
+                    .testTag("open_settings")
+                    .semantics { contentDescription = settingsLabel }
+                    .clickable(role = Role.Button, onClick = onOpenSettings),
+                contentAlignment = Alignment.Center,
+            ) {
+                GearGlyph(MaterialTheme.colorScheme.onSurface)
+            }
+            ChatFab(onClick = { chatOpen = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(AsaSpacing.md))
         }
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(AsaSpacing.md)
-                .size(48.dp)
-                .clayLip(AsaClay.lipFor(AsaDesign.colors.surfaceRaised), CircleShape)
-                .clip(CircleShape)
-                .background(AsaDesign.colors.surfaceRaised)
-                .testTag("open_settings")
-                .semantics { contentDescription = settingsLabel }
-                .clickable(role = Role.Button, onClick = onOpenSettings),
-            contentAlignment = Alignment.Center,
-        ) {
-            GearGlyph(MaterialTheme.colorScheme.onSurface)
-        }
-        ChatFab(onClick = { chatOpen = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(AsaSpacing.md))
     }
     if (chatOpen) {
         AsaTheme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
@@ -286,13 +285,11 @@ private fun HomeContent(
                 onDraftChange = onChatDraftChange,
                 onSend = onChatSend,
                 onRetry = onChatRetry,
-                onAcceptPrivacy = onChatAcceptPrivacy,
-                onDismissPrivacy = onChatDismissPrivacy,
                 onSpeak = onChatSpeak,
                 onStopSpeech = onChatStopSpeech,
-                onRequestOnline = onChatRequestOnline,
-                onUseOffline = onChatUseOffline,
                 actions = chatActions,
+                figure = if (showLive2d) ChatAsaFigure.Live2D else ChatAsaFigure.Sprite,
+                onAsaArea = { chatArea = it },
             )
         }
     }
@@ -313,12 +310,32 @@ private fun CharacterBlock(
     markFailed: () -> Unit,
     onVisible: (Boolean) -> Unit,
     live2dTop: Dp,
+    chatArea: Rect?,
 ) {
+    var regionBounds by remember { mutableStateOf(Rect.Zero) }
+    // While chatting, Asa is fitted whole (feet included) into the free area above the chat box.
+    val chatPadding = chatArea?.let { area ->
+        with(LocalDensity.current) {
+            PaddingValues(
+                start = (area.left - regionBounds.left).coerceAtLeast(0f).toDp(),
+                top = (area.top - regionBounds.top).coerceAtLeast(0f).toDp(),
+                end = (regionBounds.right - area.right).coerceAtLeast(0f).toDp(),
+                bottom = (regionBounds.bottom - area.bottom).coerceAtLeast(0f).toDp(),
+            )
+        }
+    }
+    // Live2D keeps its size and is scaled and shifted instead (see ChatAsaFigure.moveInto).
+    var liveBounds by remember { mutableStateOf(Rect.Zero) }
+    val move = chatArea?.let { ChatAsaFigure.Live2D.moveInto(liveBounds, it) } ?: ChatFigureMove.None
+    val liveScale by animateFloatAsState(move.scale, tween(250))
+    val liveDx by animateFloatAsState(move.dx, tween(250))
+    val liveDy by animateFloatAsState(move.dy, tween(250))
     Box(
         Modifier
             .fillMaxSize()
             .testTag("home_character_region")
             .onGloballyPositioned { coords ->
+                regionBounds = coords.boundsInWindow()
                 val bounds = coords.boundsInRoot()
                 var rootNode = coords
                 var parent = rootNode.parentLayoutCoordinates
@@ -344,6 +361,13 @@ private fun CharacterBlock(
                             Modifier
                                 .fillMaxSize()
                                 .padding(top = live2dTop, bottom = Wp3Layout.heroBottomGap)
+                                .onGloballyPositioned { liveBounds = it.boundsInWindow() }
+                                .graphicsLayer {
+                                    scaleX = liveScale
+                                    scaleY = liveScale
+                                    translationX = liveDx
+                                    translationY = liveDy
+                                }
                                 .testTag("asa_character")
                                 .clickable(onClick = onTapLive2d, role = Role.Button)
                                 .semantics {
@@ -363,7 +387,24 @@ private fun CharacterBlock(
                 }
             },
             sprite = {
-                if (character != null) {
+                if (character != null && chatPadding != null) {
+                    AsaRoom(
+                        decorationAssetKey = state.equippedDecorationAssetKey,
+                        decorations = state.equippedDecorations,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Box(Modifier.fillMaxSize().padding(chatPadding), contentAlignment = Alignment.Center) {
+                            AsaCharacter(
+                                expression = character.animation.expression,
+                                outfitAssetKey = state.equippedOutfitAssetKey ?: AssetCatalog.DEFAULT_OUTFIT,
+                                accessoryAssetKey = state.equippedAccessoryAssetKey,
+                                eyewearAssetKey = state.equippedEyewearAssetKey,
+                                modifier = Modifier.fillMaxSize().testTag("asa_character"),
+                                contentDescription = characterDescription(state, character.animation.expression),
+                            )
+                        }
+                    }
+                } else if (character != null) {
                     AsaCharacterStage(
                         presentation = character,
                         outfitAssetKey = state.equippedOutfitAssetKey,

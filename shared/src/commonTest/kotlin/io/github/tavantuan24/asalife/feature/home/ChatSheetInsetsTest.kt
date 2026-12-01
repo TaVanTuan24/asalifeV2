@@ -222,16 +222,27 @@ class ChatSheetInsetsTest {
     }
 
     @Test
-    fun height_appliesTheFractionOnlyAboveTheInset() {
-        // 40% of the area above a 900px keyboard, plus the band the surface paints under.
-        assertEquals(1500f, chatSheetHeightPx(0.40f, windowHeightPx = 2400f, contentBottomPx = 900f), 0.01f)
-        assertEquals(600f, chatSheetHeightPx(0.40f, 2400f, 900f) - 900f, 0.01f)
-        // 90% of that same visible area.
-        assertEquals(2250f, chatSheetHeightPx(0.90f, windowHeightPx = 2400f, contentBottomPx = 900f), 0.01f)
-        // No inset: the fraction is of the window, as before.
-        assertEquals(960f, chatSheetHeightPx(ChatSheetCompactFraction, windowHeightPx = 2400f, contentBottomPx = 0f), 0.01f)
-        assertEquals(2160f, chatSheetHeightPx(ChatSheetExpandedFraction, windowHeightPx = 2400f, contentBottomPx = 0f), 0.01f)
-        // An inset taller than the window cannot make the sheet taller than the window.
-        assertEquals(2400f, chatSheetHeightPx(0.40f, windowHeightPx = 2400f, contentBottomPx = 3000f), 0.01f)
+    fun asaChin_isFoundForTallAndShortStages() {
+        val live2d = ChatAsaFigure.Live2D
+        // Short stage (keyboard up): the canvas fills the height, chin at 16% of it.
+        assertEquals(0.16f * 300f, live2d.chinY(width = 1080f, height = 300f), 0.01f)
+        // Tall stage: the canvas fills the width (1440px tall) and is centred, 60px down.
+        assertEquals(60f + 0.16f * 1440f, live2d.chinY(width = 1080f, height = 1560f), 0.01f)
+        // The square sprite in a wide stage: fills the height.
+        assertEquals(0.40f * 500f, ChatAsaFigure.Sprite.chinY(width = 1080f, height = 500f), 0.01f)
+    }
+
+    @Test
+    fun asaMove_fitsTheHomeStageIntoTheChatArea() {
+        val figure = ChatAsaFigure.Live2D
+        // Home stage 1080x2064 draws the canvas 1080 wide; a 1080x540 area draws it 405 wide.
+        val home = androidx.compose.ui.geometry.Rect(0f, 0f, 1080f, 2064f)
+        val area = androidx.compose.ui.geometry.Rect(0f, 280f, 1080f, 820f)
+        val move = figure.moveInto(home, area)
+        assertEquals(405f / 1080f, move.scale, 0.001f)
+        assertEquals(0f, move.dx, 0.01f)
+        assertEquals(550f - 1032f, move.dy, 0.01f)
+        // Nothing measured yet: Asa stays where she is.
+        assertEquals(ChatFigureMove.None, figure.moveInto(androidx.compose.ui.geometry.Rect.Zero, area))
     }
 }

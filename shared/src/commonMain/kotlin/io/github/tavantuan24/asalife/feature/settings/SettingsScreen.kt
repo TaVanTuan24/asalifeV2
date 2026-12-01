@@ -55,7 +55,6 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome
-import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency
 import io.github.tavantuan24.asalife.feature.nudge.NudgeSettingsController
@@ -91,19 +90,12 @@ import io.github.tavantuan24.asalife.resources.settings_live2d_license_body
 import io.github.tavantuan24.asalife.resources.settings_live2d_license_title
 import io.github.tavantuan24.asalife.resources.wp6_auto_read
 import io.github.tavantuan24.asalife.resources.wp6_chat_mode_body
-import io.github.tavantuan24.asalife.resources.wp6_chat_mode_label
 import io.github.tavantuan24.asalife.resources.wp6_chat_offline_only
 import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_load_failed
 import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_loading
 import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_saving
 import io.github.tavantuan24.asalife.resources.wp6_chat_prefs_unsaved
 import io.github.tavantuan24.asalife.resources.wp6_consent_scope
-import io.github.tavantuan24.asalife.resources.wp6_consent_title
-import io.github.tavantuan24.asalife.resources.wp6_consent_summary
-import io.github.tavantuan24.asalife.resources.wp6_consent_profile
-import io.github.tavantuan24.asalife.resources.wp6_consent_storage
-import io.github.tavantuan24.asalife.resources.wp6_consent_accept
-import io.github.tavantuan24.asalife.resources.wp6_go_offline
 import io.github.tavantuan24.asalife.resources.wp6_delete_body
 import io.github.tavantuan24.asalife.resources.wp6_delete_body_remote
 import io.github.tavantuan24.asalife.resources.wp6_delete_both
@@ -114,7 +106,6 @@ import io.github.tavantuan24.asalife.resources.wp6_delete_local
 import io.github.tavantuan24.asalife.resources.wp6_delete_remote_failed
 import io.github.tavantuan24.asalife.resources.wp6_delete_local_failed
 import io.github.tavantuan24.asalife.resources.wp6_delete_title
-import io.github.tavantuan24.asalife.resources.wp6_delete_scope_unknown
 import io.github.tavantuan24.asalife.resources.wp6_floating_label
 import io.github.tavantuan24.asalife.resources.wp6_font_license
 import io.github.tavantuan24.asalife.resources.wp6_group_about
@@ -353,18 +344,11 @@ class SettingsViewModel(
 /** Chat controls for Cài đặt; null hides the group when there is no chat model. */
 data class SettingsChatState(
     val autoRead: Boolean,
+    /** A chat server is configured; chat is always online, so its copy of the chat exists too. */
     val onlineAvailable: Boolean,
-    val mode: ChatMode,
     val shareProfile: Boolean,
-    val consentGiven: Boolean,
     val deleteOutcome: ChatDeleteOutcome?,
-    val consentPrompt: Boolean = false,
     val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,
-    val onlineSelected: Boolean = mode == ChatMode.ONLINE,
-    /** Server history may exist even when the current mode is offline and send consent is absent. */
-    val serverHistoryMayExist: Boolean = false,
-    /** False until that answer is known. Confirmation must not assume local-only. */
-    val serverHistoryScopeKnown: Boolean = true,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -384,11 +368,7 @@ fun SettingsScreen(
     chat: SettingsChatState? = null,
     onChatAutoRead: (Boolean) -> Unit = {},
     onChatDeleteHistory: () -> Unit = {},
-    onResolveServerHistory: () -> Unit = {},
-    onChatOnline: (Boolean) -> Unit = {},
     onChatShareProfile: (Boolean) -> Unit = {},
-    onChatAcceptConsent: () -> Unit = {},
-    onChatDeclineConsent: () -> Unit = {},
     onChatRetryPreferences: () -> Unit = {},
     personality: AsaPersonality = AsaPersonality.CHEERFUL,
     personalityCustom: String = "",
@@ -517,7 +497,7 @@ fun SettingsScreen(
                 PersonalitySection(
                     personality = personality,
                     savedCustom = personalityCustom,
-                    online = chat.mode == ChatMode.ONLINE,
+                    online = chat.onlineAvailable,
                     onPersonalityChange = onPersonalityChange,
                     onCustomSave = onPersonalityCustomSave,
                 )
@@ -608,16 +588,7 @@ fun SettingsScreen(
             }
             if (chat != null) {
                 Group(Res.string.wp6_group_data, "settings_chat_heading") {
-                    ChatDataSection(
-                        chat,
-                        onChatOnline,
-                        onChatShareProfile,
-                        onChatDeleteHistory,
-                        onResolveServerHistory,
-                        onChatAcceptConsent,
-                        onChatDeclineConsent,
-                        onChatRetryPreferences,
-                    )
+                    ChatDataSection(chat, onChatShareProfile, onChatDeleteHistory, onChatRetryPreferences)
                 }
             }
             Group(Res.string.wp6_group_about, "settings_about_heading") {
@@ -785,49 +756,11 @@ internal fun ToggleRow(
 @Composable
 private fun ChatDataSection(
     chat: SettingsChatState,
-    onOnline: (Boolean) -> Unit,
     onShareProfile: (Boolean) -> Unit,
     onDelete: () -> Unit,
-    onResolveScope: () -> Unit,
-    onAcceptConsent: () -> Unit,
-    onDeclineConsent: () -> Unit,
     onRetryPreferences: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
-    var awaitingScope by remember { mutableStateOf(false) }
-    val scopeKnown = !chat.onlineAvailable || chat.serverHistoryScopeKnown
-    LaunchedEffect(scopeKnown, awaitingScope) {
-        if (awaitingScope && scopeKnown) {
-            awaitingScope = false
-            confirm = true
-        }
-    }
-    if (chat.consentPrompt) {
-        // Enabling online here never sends a draft. This button is only “Đồng ý”.
-        AlertDialog(
-            onDismissRequest = onDeclineConsent,
-            modifier = Modifier.testTag("settings_chat_consent"),
-            title = { Text(stringResource(Res.string.wp6_consent_title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.wp6_consent_summary))
-                    Text(stringResource(Res.string.wp6_consent_scope))
-                    Text(stringResource(Res.string.wp6_consent_profile))
-                    Text(stringResource(Res.string.wp6_consent_storage))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = onAcceptConsent, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_consent_accept")) {
-                    Text(stringResource(Res.string.wp6_consent_accept))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDeclineConsent, modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_consent_decline")) {
-                    Text(stringResource(Res.string.wp6_go_offline))
-                }
-            },
-        )
-    }
     if (chat.onlineAvailable) {
         when (chat.preferencesStatus) {
             ChatPreferencesStatus.LOADING -> {
@@ -845,9 +778,8 @@ private fun ChatDataSection(
                         modifier = Modifier.testTag("settings_chat_prefs_saving"),
                     )
                 }
-                ToggleRow(Res.string.wp6_chat_mode_label, chat.onlineSelected, "settings_chat_online", onOnline)
                 // Whether and what gets sent is a privacy disclosure, so these stay visible rather than behind a (!).
-                Note(Res.string.wp6_chat_mode_body)
+                Note(Res.string.wp6_chat_mode_body, Modifier.testTag("settings_chat_online_note"))
                 ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile)
                 Note(Res.string.wp6_share_profile_body)
                 if (chat.preferencesStatus == ChatPreferencesStatus.UNSAVED) {
@@ -864,22 +796,12 @@ private fun ChatDataSection(
     } else {
         Note(Res.string.wp6_chat_offline_only, Modifier.testTag("settings_chat_privacy"))
     }
-    val askDelete: () -> Unit = {
-        if (scopeKnown) {
-            confirm = true
-        } else {
-            awaitingScope = true
-            onResolveScope()
-        }
-    }
+    val askDelete: () -> Unit = { confirm = true }
     AsaSecondaryButton(
         label = stringResource(Res.string.wp6_delete_history),
         onClick = askDelete,
         modifier = Modifier.fillMaxWidth().testTag("settings_chat_delete_history"),
     )
-    if (chat.onlineAvailable && !chat.serverHistoryScopeKnown && chat.preferencesStatus != ChatPreferencesStatus.LOADING) {
-        Note(Res.string.wp6_delete_scope_unknown, Modifier.testTag("settings_chat_delete_scope_unknown"))
-    }
     chat.deleteOutcome?.let { outcome ->
         val (text, tone) = when (outcome) {
             ChatDeleteOutcome.LOCAL_ONLY -> Res.string.wp6_delete_local to AsaMessageTone.Success
@@ -890,7 +812,6 @@ private fun ChatDataSection(
         AsaStatusMessage(stringResource(text), tone, announce = true, modifier = Modifier.testTag("settings_chat_notice"))
         if (outcome == ChatDeleteOutcome.LOCAL_FAILED) {
             TextButton(
-                // Same path as Delete: the scope may have changed since the confirmed attempt.
                 onClick = askDelete,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("settings_chat_delete_retry"),
             ) {
@@ -898,9 +819,9 @@ private fun ChatDataSection(
             }
         }
     }
-    if (confirm && scopeKnown) {
-        // Offline-only builds cannot reach a server, so the copy stays local even for old installs.
-        val remote = chat.onlineAvailable && chat.serverHistoryMayExist
+    if (confirm) {
+        // Builds without a chat server never sent anything, so only the phone's copy exists.
+        val remote = chat.onlineAvailable
         AlertDialog(
             onDismissRequest = { confirm = false },
             modifier = Modifier.testTag("settings_chat_delete_dialog"),
