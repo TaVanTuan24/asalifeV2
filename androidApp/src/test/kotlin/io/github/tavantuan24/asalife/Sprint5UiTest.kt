@@ -72,14 +72,14 @@ class Sprint5UiTest {
         assertTrue(composeRule.onAllNodesWithText("Tự đọc").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Xóa lịch sử").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Đọc").fetchSemanticsNodes().isEmpty())
-        val compact = sheetFraction()
-        assertTrue("compact fraction $compact", compact in 0.34f..0.46f)
+        // The chat leaves Asa on screen: its stage is the free area above the dialog box.
+        composeRule.onNodeWithTag("chat_stage").assertExists()
         composeRule.onNodeWithTag("chat_sheet_close").performClick()
         composeRule.waitForIdle()
     }
 
     @Test
-    fun chatSheet_showsAvatars_andDragExpandsThenCollapses() {
+    fun chatSheet_historyShowsAvatars_andNoNameLabels() {
         composeRule.activity.setContent {
             AsaTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -94,29 +94,22 @@ class Sprint5UiTest {
                         onDraftChange = {},
                         onSend = {},
                         onRetry = {},
-                        onAcceptPrivacy = {},
-                        onDismissPrivacy = {},
                         onSpeak = {},
                         onStopSpeech = {},
                     )
                 }
             }
         }
+        // The story box speaks the last line; avatars live in Lịch sử.
+        composeRule.onNodeWithTag("chat_speak").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_history").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("chat_avatar_asa").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_avatar_you").assertIsDisplayed()
-        composeRule.onNodeWithTag("chat_speak").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Đọc").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Bạn").fetchSemanticsNodes().isEmpty())
-        // The only visible "Asa" is the sheet title; avatars carry no name label.
+        // The only visible "Asa" is the dialog box's name tag; avatars carry no name label.
         assertEquals(1, composeRule.onAllNodesWithText("Asa").fetchSemanticsNodes().size)
-        dragSheetBy(composeRule.onNodeWithTag("chat_transcript"), -1100f)
-        composeRule.waitForIdle()
-        val expanded = sheetFraction()
-        assertTrue("expanded fraction $expanded", expanded in 0.82f..0.96f)
-        dragSheetBy(composeRule.onNodeWithTag("chat_sheet_handle"), 1200f)
-        composeRule.waitForIdle()
-        val collapsed = sheetFraction()
-        assertTrue("collapsed fraction $collapsed", collapsed in 0.34f..0.46f)
     }
 
     @Test
@@ -155,9 +148,7 @@ class Sprint5UiTest {
                     chat = io.github.tavantuan24.asalife.feature.settings.SettingsChatState(
                         autoRead = false,
                         onlineAvailable = false,
-                        mode = io.github.tavantuan24.asalife.feature.chat.ChatMode.OFFLINE,
                         shareProfile = false,
-                        consentGiven = false,
                         deleteOutcome = outcome,
                     ),
                     onChatDeleteHistory = { outcome = io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome.LOCAL_ONLY },
@@ -229,8 +220,6 @@ class Sprint5UiTest {
                         onDraftChange = {},
                         onSend = { calls += 1 },
                         onRetry = {},
-                        onAcceptPrivacy = {},
-                        onDismissPrivacy = {},
                         onSpeak = {},
                         onStopSpeech = {},
                     )
@@ -276,20 +265,6 @@ class Sprint5UiTest {
         composeRule.onAllNodesWithTag("complete_wake").assertCountEquals(0)
         composeRule.onAllNodesWithTag("quest_ring_done").assertCountEquals(0)
         assertTrue(composeRule.onAllNodesWithText("%", substring = true).fetchSemanticsNodes().isEmpty())
-    }
-
-    private fun sheetFraction(): Float {
-        val window = composeRule.onNodeWithTag("chat_sheet_window").fetchSemanticsNode().boundsInRoot
-        val sheet = composeRule.onNodeWithTag("chat_sheet").fetchSemanticsNode().boundsInRoot
-        return sheet.height / window.height
-    }
-
-    private fun dragSheetBy(node: androidx.compose.ui.test.SemanticsNodeInteraction, deltaY: Float) {
-        node.performTouchInput {
-            down(center)
-            moveBy(Offset(0f, deltaY))
-            up()
-        }
     }
 
     private fun waitForTag(tag: String) {
