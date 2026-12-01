@@ -19,7 +19,8 @@ internal const val CHAT_MEMORY_OPS_MAX = 3
 private val MEMORY_BLOCK = Regex("""<asa-memory>(.*?)(?:</asa-memory>|$)""", RegexOption.DOT_MATCHES_ALL)
 private val MEMORY_REF = Regex("""^m\d{1,2}$""")
 private val KINDS = setOf("CALL_USER", "ASA_SELF", "HABIT", "LIKE", "GOAL", "PEOPLE", "OTHER")
-private val memoryJson = Json { ignoreUnknownKeys = false; isLenient = false }
+// A stray field from the model must not cost every change in the block.
+private val memoryJson = Json { ignoreUnknownKeys = true; isLenient = false }
 
 data class MemorySplit(val text: String, val ops: List<ChatMemoryOpWire>)
 
@@ -52,7 +53,8 @@ private fun checkedOp(op: ChatMemoryOpWire, known: Set<String>): ChatMemoryOpWir
 }
 
 internal fun cleanMemoryText(value: String?, max: Int): String? =
-    value?.replace(Regex("""[<>"\p{Cntrl}]"""), " ")?.replace(Regex("""\s+"""), " ")?.trim()?.take(max)?.trim()?.ifEmpty { null }
+    // «» too: the prompt quotes each memory in «…», so its text must not be able to end the quote.
+    value?.replace(Regex("""[<>"«»\p{Cntrl}]"""), " ")?.replace(Regex("""\s+"""), " ")?.trim()?.take(max)?.trim()?.ifEmpty { null }
 
 /** The phone's latest turns, newest kept: at most 20, each cut to 1000 chars, 8000 in total. */
 fun historyTurns(history: List<ChatTurnWire>?): List<LlmTurn> {
