@@ -6,6 +6,9 @@ import io.github.tavantuan24.asalife.domain.model.Alarm
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
 import io.github.tavantuan24.asalife.domain.model.SaveAlarmResult
 import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
+import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
+import io.github.tavantuan24.asalife.domain.repository.ScheduleWriteResult
+import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.domain.usecase.RescheduleAllAlarmsUseCase
 import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor
 import io.github.tavantuan24.asalife.platform.AlarmScheduler
@@ -27,7 +30,9 @@ fun chatAlarmRefs(alarms: List<Alarm>): List<ChatAlarmRef> = alarms.take(AlarmLi
 }
 
 /** A change Asa offers in chat, already checked on the phone. Nothing is saved until [ChatActionApplier.apply]. */
-sealed interface ChatAlarmAction {
+sealed interface ChatAction
+
+sealed interface ChatAlarmAction : ChatAction {
     data class Create(val label: String, val hour: Int, val minute: Int, val weekdays: Int) : ChatAlarmAction
 
     data class Update(
@@ -93,22 +98,27 @@ private fun ChatAlarmAction.Update.changes(): Boolean =
     label != target.label || hour != target.hour || minute != target.minute || weekdays != target.weekdays || enabled != target.enabled
 
 /** The card's text, written by the app from exactly what will be saved. */
-data class ChatAlarmCard(val title: String, val detail: String)
+data class ChatActionCard(val title: String, val detail: String)
 
-fun chatAlarmCard(action: ChatAlarmAction): ChatAlarmCard = when (action) {
-    is ChatAlarmAction.Create -> ChatAlarmCard("Báo thức mới", alarmLine(action.hour, action.minute, action.weekdays, action.label))
+fun chatActionCard(action: ChatAction): ChatActionCard = when (action) {
+    is ChatAlarmAction -> chatAlarmCard(action)
+    is ChatScheduleAction -> chatScheduleCard(action)
+}
+
+fun chatAlarmCard(action: ChatAlarmAction): ChatActionCard = when (action) {
+    is ChatAlarmAction.Create -> ChatActionCard("Báo thức mới", alarmLine(action.hour, action.minute, action.weekdays, action.label))
     is ChatAlarmAction.Update -> {
         val before = action.target
         val after = alarmLine(action.hour, action.minute, action.weekdays, action.label)
         val onlySwitch = action.label == before.label && action.hour == before.hour &&
             action.minute == before.minute && action.weekdays == before.weekdays
         when {
-            onlySwitch && action.enabled -> ChatAlarmCard("Bật báo thức", after)
-            onlySwitch -> ChatAlarmCard("Tắt báo thức", after)
-            else -> ChatAlarmCard("Sửa báo thức", "${alarmLine(before.hour, before.minute, before.weekdays, before.label)} → $after")
+            onlySwitch && action.enabled -> ChatActionCard("Bật báo thức", after)
+            onlySwitch -> ChatActionCard("Tắt báo thức", after)
+            else -> ChatActionCard("Sửa báo thức", "${alarmLine(before.hour, before.minute, before.weekdays, before.label)} → $after")
         }
     }
-    is ChatAlarmAction.Delete -> with(action.target) { ChatAlarmCard("Xoá báo thức", alarmLine(hour, minute, weekdays, label)) }
+    is ChatAlarmAction.Delete -> with(action.target) { ChatActionCard("Xoá báo thức", alarmLine(hour, minute, weekdays, label)) }
 }
 
 private fun alarmLine(hour: Int, minute: Int, weekdays: Int, label: String): String =
@@ -116,14 +126,58 @@ private fun alarmLine(hour: Int, minute: Int, weekdays: Int, label: String): Str
 
 enum class ChatActionOutcome { SAVED, NEEDS_EXACT_ALARM, LIMIT, GONE, FAILED }
 
-/** Saves a confirmed card through the same paths as the Báo thức screen. */
+/** Saves a confirmed card through the same paths as the Báo thức and Lịch screens. */
 class ChatActionApplier(
     private val alarms: AlarmRepository,
     private val reschedule: RescheduleAllAlarmsUseCase,
     private val scheduler: AlarmScheduler,
     private val permissions: AlarmPermissionMonitor,
+    private val schedule: ScheduleRepository? = null,
+    private val userId: suspend () -> String = { "" },
 ) {
-    suspend fun apply(action: ChatAlarmAction): ChatActionOutcome = try {
+    suspend fun apply(action: ChatAction): ChatActionOutcome = when (action) {
+        is ChatAlarmAction -> applyAlarm(action)
+        is ChatScheduleAction -> applySchedule(action)
+    }
+
+    private suspend fun applySchedule(action: ChatScheduleAction): ChatActionOutcome = try {
+        val repository = schedule ?: return ChatActionOutcome.FAILED
+        val user = userId()
+        suspend fun current(target: ChatScheduleRef) = repository.list(user).firstOrNull { it.id == target.interval.id }
+        // Reminders and the ring-time schedule follow the repository, as after a save on the Lịch screen.
+        val result = when (action) {
+            is ChatScheduleAction.Add -> repository.save(user, action.block.copy(id = ChatIds.new(), exceptionDates = emptySet()))
+            is ChatScheduleAction.Update -> {
+                val row = current(action.target) ?: return ChatActionOutcome.GONE
+                repository.save(
+                    user,
+                    row.copy(
+                        title = action.block.title,
+                        category = action.block.category,
+                        weekdaysMask = action.block.weekdaysMask,
+                        startMinute = action.block.startMinute,
+                        endMinute = action.block.endMinute,
+                        ambiguous = false,
+                    ),
+                )
+            }
+            is ChatScheduleAction.Delete -> {
+                val row = current(action.target) ?: return ChatActionOutcome.GONE
+                repository.delete(user, row.id)
+            }
+            is ChatScheduleAction.Skip -> {
+                val row = current(action.target) ?: return ChatActionOutcome.GONE
+                repository.skipDate(user, row.id, action.date.toString())
+            }
+        }
+        if (result == ScheduleWriteResult.Saved) ChatActionOutcome.SAVED else ChatActionOutcome.FAILED
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        ChatActionOutcome.FAILED
+    }
+
+    private suspend fun applyAlarm(action: ChatAlarmAction): ChatActionOutcome = try {
         when (action) {
             is ChatAlarmAction.Create -> {
                 // The editor asks for exact alarms first; chat sends the user there instead of saving a late alarm.

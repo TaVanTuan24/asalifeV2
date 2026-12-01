@@ -75,8 +75,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.window.Dialog
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
-import io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction
-import io.github.tavantuan24.asalife.domain.chat.chatAlarmCard
+import io.github.tavantuan24.asalife.domain.chat.ChatAction
+import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
+import io.github.tavantuan24.asalife.domain.chat.chatActionCard
 import io.github.tavantuan24.asalife.feature.chat.ChatActionState
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
@@ -88,6 +89,7 @@ import io.github.tavantuan24.asalife.resources.chat_action_dismiss
 import io.github.tavantuan24.asalife.resources.chat_action_edit
 import io.github.tavantuan24.asalife.resources.chat_action_failed
 import io.github.tavantuan24.asalife.resources.chat_action_gone
+import io.github.tavantuan24.asalife.resources.chat_action_gone_schedule
 import io.github.tavantuan24.asalife.resources.chat_action_limit
 import io.github.tavantuan24.asalife.resources.chat_action_needs_exact
 import io.github.tavantuan24.asalife.resources.chat_action_save
@@ -413,6 +415,7 @@ fun ChatSheet(
                 }
             }
         }
+        // shortcut: unreachable since requestOnline no longer opens it (owner dropped the dialog); delete with its strings and goldens in a cleanup.
         if (state.privacyPrompt) {
             // Shown only after choosing online chat; offline sends never reach this dialog.
             AlertDialog(
@@ -575,9 +578,9 @@ data class ChatActionCallbacks(
 
 /** What Asa offers to change, written by the app from what will be saved; nothing changes until Lưu. */
 @Composable
-private fun ActionCard(messageId: String, action: ChatAlarmAction, status: ChatActionState?, actions: ChatActionCallbacks) {
+private fun ActionCard(messageId: String, action: ChatAction, status: ChatActionState?, actions: ChatActionCallbacks) {
     if (status == ChatActionState.DISMISSED) return
-    val card = chatAlarmCard(action)
+    val card = chatActionCard(action)
     Surface(
         modifier = Modifier.padding(start = 48.dp).widthIn(max = 300.dp).testTag("chat_action_card"),
         shape = RoundedCornerShape(16.dp),
@@ -596,7 +599,7 @@ private fun ActionCard(messageId: String, action: ChatAlarmAction, status: ChatA
                 ChatActionState.SAVED -> Res.string.chat_action_saved
                 ChatActionState.NEEDS_EXACT_ALARM -> Res.string.chat_action_needs_exact
                 ChatActionState.LIMIT -> Res.string.chat_action_limit
-                ChatActionState.GONE -> Res.string.chat_action_gone
+                ChatActionState.GONE -> if (action is ChatScheduleAction) Res.string.chat_action_gone_schedule else Res.string.chat_action_gone
                 ChatActionState.FAILED -> Res.string.chat_action_failed
                 ChatActionState.DISMISSED, null -> null
             }

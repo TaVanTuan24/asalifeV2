@@ -31,7 +31,7 @@ class BackendChatGateway(
                 setBody(context.toChatRequest(id, user))
             }
             if (response.status.value !in 200..299) return offline(messages, context)
-            val message = response.body<ChatReplyDto>().toChatMessageOrNull(context.alarms.orEmpty()) ?: return offline(messages, context)
+            val message = response.body<ChatReplyDto>().toChatMessageOrNull(context.alarms.orEmpty(), context.schedule.orEmpty()) ?: return offline(messages, context)
             ChatResult.Success(message)
         } catch (cancelled: CancellationException) {
             throw cancelled

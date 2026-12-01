@@ -94,7 +94,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun onlineChoice_needsCurrentConsentVersion_notLegacyBoolean() = runTest {
+    fun choosingOnline_isTheConsent_noDialog() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val gateway = CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "online", 2L)))
@@ -106,18 +106,11 @@ class ChatViewModelTest {
             assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
             viewModel.onDraftChange("chào")
             viewModel.requestOnline(sendAfterConsent = true)
-            assertTrue(viewModel.state.value.privacyPrompt)
-            assertTrue(viewModel.state.value.pendingSend)
-            viewModel.dismissPrivacy()
-            advanceUntilIdle()
-            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
-            assertEquals(0, history.chatPreferences().consentVersion)
-            viewModel.requestOnline(sendAfterConsent = true)
-            viewModel.acceptPrivacy()
+            assertFalse(viewModel.state.value.privacyPrompt, "no dialog: choosing online is the consent")
             advanceUntilIdle()
             assertEquals(ChatMode.ONLINE, viewModel.state.value.mode)
             assertEquals(CHAT_CONSENT_VERSION, history.chatPreferences().consentVersion)
-            // Accepting with a draft sends it once, online.
+            // Choosing online from chat with a draft sends it once, online.
             assertEquals(1, gateway.calls)
             assertEquals(1, viewModel.state.value.lines.count { it.role == "user" })
             // A build without a server never offers online.
@@ -142,18 +135,6 @@ class ChatViewModelTest {
             advanceUntilIdle()
             viewModel.onDraftChange("nháp giữ")
             viewModel.requestOnline(sendAfterConsent = false)
-            assertTrue(viewModel.state.value.privacyPrompt)
-            assertFalse(viewModel.state.value.pendingSend)
-            viewModel.dismissPrivacy()
-            advanceUntilIdle()
-            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
-            assertEquals(0, history.chatPreferences().consentVersion)
-            assertEquals("nháp giữ", viewModel.state.value.draft)
-            assertEquals(0, gateway.calls)
-            // Reopening from chat must not survive into the settings accept button.
-            viewModel.requestOnline(sendAfterConsent = true)
-            assertTrue(viewModel.state.value.pendingSend)
-            viewModel.acceptOnlineFromSettings()
             advanceUntilIdle()
             assertEquals(0, gateway.calls)
             assertEquals("nháp giữ", viewModel.state.value.draft)
@@ -192,16 +173,7 @@ class ChatViewModelTest {
             advanceUntilIdle()
             viewModel.onDraftChange("chào")
             viewModel.requestOnline(sendAfterConsent = true)
-            assertTrue(viewModel.state.value.pendingSend)
-            viewModel.dismissPrivacy()
-            advanceUntilIdle()
-            assertEquals(0, gateway.calls)
-            assertEquals("chào", viewModel.state.value.draft)
-            assertEquals(ChatMode.OFFLINE, viewModel.state.value.mode)
-            assertFalse(viewModel.state.value.pendingSend)
             viewModel.requestOnline(sendAfterConsent = true)
-            viewModel.acceptPrivacy()
-            viewModel.acceptPrivacy()
             advanceUntilIdle()
             assertEquals(1, gateway.calls)
             assertEquals(listOf("chào"), viewModel.state.value.lines.filter { it.role == "user" }.map { it.content })
