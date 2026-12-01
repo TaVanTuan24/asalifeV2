@@ -111,6 +111,7 @@ fun HomeScreen(
     onChatStopSpeech: () -> Unit = {},
     onChatRequestOnline: () -> Unit = {},
     onChatUseOffline: () -> Unit = {},
+    chatActions: ChatActionCallbacks = ChatActionCallbacks(),
     chatLaunchToken: Long = 0L,
     onChatLaunch: () -> Unit = {},
     tasks: TodayTasks? = null,
@@ -152,6 +153,7 @@ fun HomeScreen(
             onChatStopSpeech = onChatStopSpeech,
             onChatRequestOnline = onChatRequestOnline,
             onChatUseOffline = onChatUseOffline,
+            chatActions = chatActions,
             chatLaunchToken = chatLaunchToken,
             onChatLaunch = onChatLaunch,
             tasks = tasks,
@@ -194,6 +196,7 @@ private fun HomeContent(
     onChatStopSpeech: () -> Unit,
     onChatRequestOnline: () -> Unit,
     onChatUseOffline: () -> Unit,
+    chatActions: ChatActionCallbacks,
     chatLaunchToken: Long,
     onChatLaunch: () -> Unit,
     tasks: TodayTasks?,
@@ -289,6 +292,7 @@ private fun HomeContent(
                 onStopSpeech = onChatStopSpeech,
                 onRequestOnline = onChatRequestOnline,
                 onUseOffline = onChatUseOffline,
+                actions = chatActions,
             )
         }
     }

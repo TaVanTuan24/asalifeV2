@@ -1,5 +1,7 @@
 package io.github.tavantuan24.asalife.data.remote
 
+import io.github.tavantuan24.asalife.domain.chat.ChatAlarmRef
+import io.github.tavantuan24.asalife.domain.chat.resolveChatAlarmAction
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.platform.CompanionContext
 import kotlinx.serialization.Serializable
@@ -22,6 +24,27 @@ data class ChatRequestDto(
     val installId: String,
     val message: String,
     val context: CompanionContextDto,
+    val alarms: List<ChatAlarmDto>? = null,
+)
+
+/** An alarm by its short ref; the id never leaves the phone. */
+@Serializable
+data class ChatAlarmDto(
+    val ref: String,
+    val label: String,
+    val time: String,
+    val days: List<String>,
+    val enabled: Boolean,
+)
+
+@Serializable
+data class ChatActionDto(
+    val type: String,
+    val ref: String? = null,
+    val time: String? = null,
+    val days: List<String>? = null,
+    val label: String? = null,
+    val enabled: Boolean? = null,
 )
 
 @Serializable
@@ -30,6 +53,7 @@ data class ChatReplyDto(
     val role: String,
     val content: String,
     val createdAtEpochMillis: Long,
+    val action: ChatActionDto? = null,
 )
 
 @Serializable
@@ -53,14 +77,27 @@ fun CompanionContext.toChatRequest(installId: String, message: String): ChatRequ
     installId = installId,
     message = message,
     context = toDto(),
+    alarms = alarms?.map { alarm ->
+        ChatAlarmDto(
+            ref = alarm.ref,
+            label = alarm.label,
+            time = alarm.hour.toString().padStart(2, '0') + ":" + alarm.minute.toString().padStart(2, '0'),
+            days = DAY_NAMES.filterIndexed { index, _ -> alarm.weekdays and (1 shl index) != 0 },
+            enabled = alarm.enabled,
+        )
+    },
 )
 
-fun ChatReplyDto.toChatMessageOrNull(): ChatMessage? {
+private val DAY_NAMES = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+
+/** [alarms] are the refs sent with this turn; an action on anything else is dropped. */
+fun ChatReplyDto.toChatMessageOrNull(alarms: List<ChatAlarmRef> = emptyList()): ChatMessage? {
     if (id.isBlank() || content.isBlank() || role != "assistant") return null
     return ChatMessage(
         id = id,
         role = role,
         content = content,
         createdAtEpochMillis = createdAtEpochMillis,
+        action = action?.let { resolveChatAlarmAction(it.type, it.ref, it.time, it.days, it.label, it.enabled, alarms) },
     )
 }

@@ -537,7 +537,7 @@ private class MutableZone(var id: String) : TimeZoneProvider {
     override fun current(): TimeZone = TimeZone.of(id)
 }
 
-private object NoScheduler : AlarmScheduler {
+internal object NoScheduler : AlarmScheduler {
     override suspend fun schedule(rule: AlarmRule) = ScheduleResult.Success(rule.id, AlarmCapability.Inexact, 0L)
     override suspend fun scheduleSnooze(alarmId: String, triggerAtEpochMillis: Long, originEpochMillis: Long) =
         ScheduleResult.Success(alarmId, AlarmCapability.Inexact, triggerAtEpochMillis)
@@ -545,7 +545,7 @@ private object NoScheduler : AlarmScheduler {
     override fun capability() = AlarmCapability.Inexact
 }
 
-private class FakePermissions : AlarmPermissionMonitor {
+internal class FakePermissions : AlarmPermissionMonitor {
     var snapshot = AlarmPermissionSnapshot()
     var exactOpens = 0
     override fun current() = snapshot
@@ -556,7 +556,7 @@ private class FakePermissions : AlarmPermissionMonitor {
     override fun requestNotifications() = Unit
 }
 
-private class FakeAlarmRepository : AlarmRepository {
+internal class FakeAlarmRepository : AlarmRepository {
     val rows = MutableStateFlow<List<Alarm>>(emptyList())
     var upserts = 0
     var failSave = false
@@ -624,7 +624,7 @@ private class FakeAlarmRepository : AlarmRepository {
 
 private fun sample(index: Int) = sampleAlarm("a$index", AlarmDraft(id = "a$index", label = "A$index", hour = index, minute = 0))
 
-private fun sampleAlarm(id: String, draft: AlarmDraft) = Alarm(
+internal fun sampleAlarm(id: String, draft: AlarmDraft) = Alarm(
     id = id,
     userId = "user",
     label = draft.label.ifBlank { "Báo thức" },

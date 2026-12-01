@@ -33,7 +33,11 @@ data class ChatPanelState(
     /** Desired online switch. Effective [mode] stays offline until an opt-in is saved. */
     val onlineSelected: Boolean = false,
     val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,
+    /** Cards Asa offered, by message id. A card with no entry is waiting for the user. */
+    val actionStates: Map<String, ChatActionState> = emptyMap(),
 )
+
+enum class ChatActionState { SAVING, SAVED, DISMISSED, NEEDS_EXACT_ALARM, LIMIT, GONE, FAILED }
 
 enum class ChatMode { OFFLINE, ONLINE }
 

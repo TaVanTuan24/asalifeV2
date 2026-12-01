@@ -85,6 +85,8 @@ class AppContainer(
     val characterRenderer: CharacterRendererFactory = UnavailableCharacterRendererFactory(),
     val live2dHome: @Composable (Live2DHomeRequest) -> Unit = { request -> request.onFailed() },
     val chatOpens: MutableStateFlow<ChatOpenRequest?> = MutableStateFlow(null),
+    /** A card from chat the user wants to adjust; the alarm editor opens on it. */
+    val chatAlarmEdits: MutableStateFlow<io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction?> = MutableStateFlow(null),
     val notificationConsent: NotificationConsent = UnavailableNotificationConsent,
     val nudgeScheduler: NudgeScheduler = NoOpNudgeScheduler,
     val nudgeSettings: NudgeSettingsController? = null,

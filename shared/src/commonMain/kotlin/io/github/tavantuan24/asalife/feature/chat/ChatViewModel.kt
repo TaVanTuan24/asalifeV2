@@ -3,6 +3,8 @@ package io.github.tavantuan24.asalife.feature.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
+import io.github.tavantuan24.asalife.domain.chat.ChatActionOutcome
 import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
@@ -35,6 +37,9 @@ import kotlinx.coroutines.withContext
 
 const val HomeChatViewModelKey = "home-chat"
 
+/** A card in one of these states takes no more taps. */
+private val FINAL_ACTION_STATES = setOf(ChatActionState.SAVING, ChatActionState.SAVED, ChatActionState.DISMISSED)
+
 class ChatViewModel(
     private val history: ChatHistoryStore,
     private val contextLoader: ChatContextLoader,
@@ -45,6 +50,8 @@ class ChatViewModel(
     private val ids: () -> String = { ChatIds.new() },
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val onlineAvailable: Boolean = false,
+    /** Saves a card the user confirmed; null where chat cannot change alarms. */
+    private val actions: ChatActionApplier? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         ChatPanelState(
@@ -124,6 +131,29 @@ class ChatViewModel(
             if (state.sending || state.draft.isNotBlank()) state
             else state.copy(draft = draft.take(MAX_DRAFT))
         }
+    }
+
+    /** Saves the change offered with [messageId]. Only a tap on Lưu gets here. */
+    fun confirmAction(messageId: String) {
+        val applier = actions ?: return
+        val action = _state.value.lines.firstOrNull { it.id == messageId }?.action ?: return
+        if (_state.value.actionStates[messageId] in FINAL_ACTION_STATES) return
+        _state.update { it.copy(actionStates = it.actionStates + (messageId to ChatActionState.SAVING)) }
+        viewModelScope.launch {
+            val done = when (applier.apply(action)) {
+                ChatActionOutcome.SAVED -> ChatActionState.SAVED
+                ChatActionOutcome.NEEDS_EXACT_ALARM -> ChatActionState.NEEDS_EXACT_ALARM
+                ChatActionOutcome.LIMIT -> ChatActionState.LIMIT
+                ChatActionOutcome.GONE -> ChatActionState.GONE
+                ChatActionOutcome.FAILED -> ChatActionState.FAILED
+            }
+            _state.update { it.copy(actionStates = it.actionStates + (messageId to done)) }
+        }
+    }
+
+    fun dismissAction(messageId: String) {
+        if (_state.value.actionStates[messageId] in FINAL_ACTION_STATES) return
+        _state.update { it.copy(actionStates = it.actionStates + (messageId to ChatActionState.DISMISSED)) }
     }
 
     fun send() {

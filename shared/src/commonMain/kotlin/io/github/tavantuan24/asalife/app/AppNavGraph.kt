@@ -36,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
+import io.github.tavantuan24.asalife.feature.home.ChatActionCallbacks
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
@@ -320,6 +321,16 @@ fun AppNavGraph(
                     onChatStopSpeech = chatViewModel::stopSpeech,
                     onChatRequestOnline = { chatViewModel.requestOnline(sendAfterConsent = true) },
                     onChatUseOffline = chatViewModel::useOffline,
+                    chatActions = ChatActionCallbacks(
+                        onConfirm = chatViewModel::confirmAction,
+                        onDismiss = chatViewModel::dismissAction,
+                        onEdit = { id ->
+                            chatState.lines.firstOrNull { it.id == id }?.action?.let { action ->
+                                container.chatAlarmEdits.value = action
+                                navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
+                            }
+                        },
+                    ),
                     chatLaunchToken = chatLaunch?.token ?: 0L,
                     onChatLaunch = {
                         chatViewModel.applyNudgeDraft(container.chatOpens.value?.draft)

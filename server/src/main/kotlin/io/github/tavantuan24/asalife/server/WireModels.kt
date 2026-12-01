@@ -26,6 +26,29 @@ data class ChatRequest(
     val installId: String,
     val message: String,
     val context: ChatContextWire = ChatContextWire(),
+    /** Sent only by an app that can show an action card; null keeps the plain chat. */
+    val alarms: List<ChatAlarmWire>? = null,
+)
+
+/** An alarm as Asa sees it: a short ref instead of its id. */
+@Serializable
+data class ChatAlarmWire(
+    val ref: String,
+    val label: String = "",
+    val time: String,
+    val days: List<String> = emptyList(),
+    val enabled: Boolean = true,
+)
+
+/** A change Asa offers; the app saves it only after the user taps Lưu. */
+@Serializable
+data class ChatActionWire(
+    val type: String,
+    val ref: String? = null,
+    val time: String? = null,
+    val days: List<String>? = null,
+    val label: String? = null,
+    val enabled: Boolean? = null,
 )
 
 @Serializable
@@ -34,6 +57,7 @@ data class ChatReply(
     val role: String,
     val content: String,
     val createdAtEpochMillis: Long,
+    val action: ChatActionWire? = null,
 )
 
 @Serializable
