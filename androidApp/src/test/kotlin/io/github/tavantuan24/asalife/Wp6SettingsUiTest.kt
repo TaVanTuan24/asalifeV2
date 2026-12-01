@@ -218,7 +218,7 @@ class Wp6SettingsUiTest {
         }
         composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
         composeRule.onNodeWithText("Xóa lịch sử trò chuyện?").assertIsDisplayed()
-        composeRule.onNodeWithText("Bạn sẽ không xem lại được các tin đã xóa trên máy này.").assertIsDisplayed()
+        composeRule.onNodeWithText("Bạn sẽ không xem lại được các tin đã xóa trên máy này. Những điều Asa nhớ vẫn được giữ; xóa trong Cài đặt › Asa nhớ gì về bạn.").assertIsDisplayed()
         composeRule.onNodeWithText("Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
         assertEquals(0, deletes)
