@@ -4,8 +4,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 internal object Wp5Layout {
-    val rowArtwork: Dp = 80.dp
-    val stackedArtwork: Dp = 96.dp
     val detailArtwork: Dp = 144.dp
     val compactDetailArtwork: Dp = 80.dp
     val previewHeight: Dp = 200.dp
