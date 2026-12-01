@@ -183,8 +183,8 @@ class ChatViewModel(
             if (desired.online && _state.value.preferencesStatus == ChatPreferencesStatus.SAVED) return
             updatePreferences { it.copy(online = true) }
         } else {
-            val sendDraft = sendAfterConsent && _state.value.draft.isNotBlank()
-            _state.update { it.copy(privacyPrompt = true, pendingSend = sendDraft) }
+            // The owner dropped the consent dialog: choosing online is the consent; Cài đặt still lists what is sent.
+            finishConsent(send = sendAfterConsent && _state.value.draft.isNotBlank())
         }
     }
 

@@ -2,6 +2,8 @@ package io.github.tavantuan24.asalife.data.remote
 
 import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
 import io.github.tavantuan24.asalife.domain.chat.chatAlarmRefs
+import io.github.tavantuan24.asalife.domain.chat.chatScheduleRefs
+import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
@@ -21,6 +23,8 @@ class RepositoryChatContextLoader(
     private val time: TimeEnvironment,
     /** Lets online chat offer alarm changes; null keeps chat to talk only. */
     private val alarms: AlarmRepository? = null,
+    /** Lets online chat offer schedule changes; null keeps chat to talk only. */
+    private val schedule: ScheduleRepository? = null,
     private val settings: SettingsRepository? = null,
 ) : ChatContextLoader {
     override suspend fun load(): CompanionContext {
@@ -55,6 +59,7 @@ class RepositoryChatContextLoader(
             workSchedule = profile.workSchedule?.trim()?.ifEmpty { null },
             localTimeIso = snapshot.toOffsetDateTime(),
             alarms = alarms?.let { repository -> chatAlarmRefs(repository.list()) },
+            schedule = schedule?.let { repository -> chatScheduleRefs(repository.list(profile.id)) },
             personality = personalityKey,
             personalityCustom = custom,
         )

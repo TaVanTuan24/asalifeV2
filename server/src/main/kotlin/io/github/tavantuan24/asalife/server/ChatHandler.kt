@@ -39,16 +39,17 @@ class ChatHandler(
             return ChatOutcome.Rejected(503, ErrorResponse(error = "provider_unconfigured"))
         }
         val history = database.recent(parsed.installId, config.maxContextMessages)
+        val offersActions = parsed.alarms != null || parsed.schedule != null
         val turns = buildList {
             add(LlmTurn("system", AsaPersona.system))
             AsaPersona.toneSystem(parsed.personality, parsed.personalityCustom)?.let { add(LlmTurn("system", it)) }
             add(LlmTurn("system", AsaPersona.contextSystem(parsed.context)))
-            parsed.alarms?.let { add(LlmTurn("system", alarmActionPrompt(it))) }
+            if (offersActions) add(LlmTurn("system", actionPrompt(parsed.alarms, parsed.schedule)))
             history.forEach { add(LlmTurn(it.role, it.content)) }
             add(LlmTurn("user", message))
         }
         val raw = try {
-            if (parsed.alarms == null) provider.complete(turns) else provider.complete(turns, ACTION_MAX_TOKENS)
+            if (!offersActions) provider.complete(turns) else provider.complete(turns, ACTION_MAX_TOKENS)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: ProviderUnconfigured) {
@@ -57,7 +58,7 @@ class ChatHandler(
             return ChatOutcome.Rejected(502, ErrorResponse(error = "provider_failed", detail = error.message))
         }
         // History keeps only the spoken text; the action goes back to the app once.
-        val split = splitAction(raw.trim(), parsed.alarms)
+        val split = splitAction(raw.trim(), parsed.alarms, parsed.schedule)
         val content = moderateAssistantReply(split.text)
         if (content.isEmpty()) {
             return ChatOutcome.Rejected(502, ErrorResponse(error = "provider_failed", detail = "empty_completion"))

@@ -8,7 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -96,6 +99,16 @@ class SettingsCharacterToggleUiTest {
         composeRule.onNodeWithText(body).assertIsDisplayed()
         composeRule.onNodeWithTag("settings_character_render").assertIsOff()
         assertEquals(0, changes)
+    }
+
+    @Test
+    fun toggleRowHint_isItsOwnTalkBackNode() {
+        // TalkBack reads the row as "label, switch" and the (!) as a separate button, so the hint text is not read twice.
+        val body = "Tắt để dùng hình 2D nhẹ hơn. Một số trang phục luôn hiển thị bằng hình 2D."
+        show(CharacterRenderMode.SPRITE, onMode = {})
+        composeRule.onNodeWithTag("settings_character_render").performScrollTo()
+            .assert(!hasContentDescription(body, substring = true))
+        composeRule.onNodeWithContentDescription(body).assertHasClickAction()
     }
 
     private fun show(mode: CharacterRenderMode, onMode: (CharacterRenderMode) -> Unit) {

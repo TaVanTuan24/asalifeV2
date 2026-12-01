@@ -845,9 +845,10 @@ private fun ChatDataSection(
                         modifier = Modifier.testTag("settings_chat_prefs_saving"),
                     )
                 }
-                ToggleRow(Res.string.wp6_chat_mode_label, chat.onlineSelected, "settings_chat_online", onOnline, stringResource(Res.string.wp6_chat_mode_body))
+                ToggleRow(Res.string.wp6_chat_mode_label, chat.onlineSelected, "settings_chat_online", onOnline)
+                // Whether and what gets sent is a privacy disclosure, so these stay visible rather than behind a (!).
+                Note(Res.string.wp6_chat_mode_body)
                 ToggleRow(Res.string.wp6_share_profile, chat.shareProfile, "settings_chat_share_profile", onShareProfile)
-                // What gets sent is a privacy disclosure, so it stays visible rather than behind a (!).
                 Note(Res.string.wp6_share_profile_body)
                 if (chat.preferencesStatus == ChatPreferencesStatus.UNSAVED) {
                     PreferenceProblem(Res.string.wp6_chat_prefs_unsaved, "settings_chat_prefs_unsaved", onRetryPreferences)
