@@ -589,6 +589,13 @@
     <string name="chat_action_limit">Đã đủ 10 báo thức rồi. Xoá bớt một cái rồi thử lại nha.</string>
     <string name="chat_action_gone">Báo thức này không còn nữa.</string>
     <string name="chat_action_gone_schedule">Mục này không còn trong lịch nữa.</string>
+    <string name="chat_memory_saved">Asa đã ghi nhớ: %1$s</string>
+    <string name="chat_memory_call_user">gọi bạn là %1$s</string>
+    <string name="chat_memory_asa_self">Asa xưng %1$s</string>
+    <string name="chat_memory_forgot">Asa đã quên: %1$s</string>
+    <string name="chat_memory_full">Asa đã nhớ đủ 30 điều. Xóa bớt trong Cài đặt để Asa nhớ thêm.</string>
+    <string name="chat_memory_undo">Bỏ</string>
+    <string name="chat_memory_undone">Đã bỏ</string>
     <string name="chat_action_failed">Chưa lưu được, bạn thử lại nha.</string>
     <string name="wp6_greeting">Chào bạn, mình là Asa. Bạn muốn nói gì nào?</string>
     <string name="wp6_starter_hello">Chào Asa.</string>
@@ -607,7 +614,7 @@
     <string name="wp6_consent_accept_send">Đồng ý và gửi</string>
     <string name="wp6_consent_accept">Đồng ý</string>
     <string name="wp6_delete_title">Xóa lịch sử trò chuyện?</string>
-    <string name="wp6_delete_body">Bạn sẽ không xem lại được các tin đã xóa trên máy này.</string>
+    <string name="wp6_delete_body">Bạn sẽ không xem lại được các tin đã xóa trên máy này. Những điều Asa nhớ vẫn được giữ; xóa trong Cài đặt › Asa nhớ gì về bạn.</string>
     <string name="wp6_delete_body_remote">Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.</string>
     <string name="wp6_delete_confirm">Xóa</string>
     <string name="wp6_delete_cancel">Hủy</string>

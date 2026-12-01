@@ -78,7 +78,10 @@ import io.github.tavantuan24.asalife.art.AsaSpritePreview
 import io.github.tavantuan24.asalife.domain.chat.ChatAction
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
 import io.github.tavantuan24.asalife.domain.chat.chatActionCard
+import io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind
+import io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote
 import io.github.tavantuan24.asalife.feature.chat.ChatActionState
+import io.github.tavantuan24.asalife.feature.chat.ChatMemoryNoteUi
 import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
@@ -86,6 +89,13 @@ import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.chat_action_dismiss
+import io.github.tavantuan24.asalife.resources.chat_memory_asa_self
+import io.github.tavantuan24.asalife.resources.chat_memory_call_user
+import io.github.tavantuan24.asalife.resources.chat_memory_forgot
+import io.github.tavantuan24.asalife.resources.chat_memory_full
+import io.github.tavantuan24.asalife.resources.chat_memory_saved
+import io.github.tavantuan24.asalife.resources.chat_memory_undo
+import io.github.tavantuan24.asalife.resources.chat_memory_undone
 import io.github.tavantuan24.asalife.resources.chat_action_edit
 import io.github.tavantuan24.asalife.resources.chat_action_failed
 import io.github.tavantuan24.asalife.resources.chat_action_gone
@@ -542,6 +552,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.chatTranscriptItems(
                 onStopSpeech = onStopSpeech,
             )
             line.action?.let { ActionCard(line.id, it, state.actionStates[line.id], actions) }
+            MemoryNotes(line.id, state.memoryNotes[line.id], actions)
         }
     }
     if (state.sending) {
@@ -565,6 +576,7 @@ private fun ChatTranscriptBody(
             onStopSpeech = onStopSpeech,
         )
         line.action?.let { ActionCard(line.id, it, state.actionStates[line.id], actions) }
+        MemoryNotes(line.id, state.memoryNotes[line.id], actions)
     }
     if (state.sending) ChatTyping()
 }
@@ -574,7 +586,57 @@ data class ChatActionCallbacks(
     val onConfirm: (String) -> Unit = {},
     val onDismiss: (String) -> Unit = {},
     val onEdit: (String) -> Unit = {},
+    /** Bỏ under "Asa đã ghi nhớ": (message id, memory id). */
+    val onUndoMemory: (String, String) -> Unit = { _, _ -> },
 )
+
+/** What a reply did to Asa's memory, under the reply; a saved one can be taken back with Bỏ. */
+@Composable
+private fun MemoryNotes(messageId: String, notes: List<ChatMemoryNoteUi>?, actions: ChatActionCallbacks) {
+    notes?.forEach { ui ->
+        val note = ui.note
+        val text = when (note) {
+            is ChatMemoryNote.Saved -> stringResource(
+                Res.string.chat_memory_saved,
+                when (note.kind) {
+                    ChatMemoryKind.CALL_USER -> stringResource(Res.string.chat_memory_call_user, note.text)
+                    ChatMemoryKind.ASA_SELF -> stringResource(Res.string.chat_memory_asa_self, note.text)
+                    else -> note.text
+                },
+            )
+            is ChatMemoryNote.Forgot -> stringResource(Res.string.chat_memory_forgot, note.text)
+            ChatMemoryNote.Full -> stringResource(Res.string.chat_memory_full)
+        }
+        Row(
+            modifier = Modifier.padding(start = 48.dp).widthIn(max = 300.dp).testTag("chat_memory_note"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (note is ChatMemoryNote.Saved) {
+                if (ui.undone) {
+                    Text(
+                        stringResource(Res.string.chat_memory_undone),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp).testTag("chat_memory_undone"),
+                    )
+                } else {
+                    TextButton(
+                        onClick = { actions.onUndoMemory(messageId, note.memoryId) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("chat_memory_undo"),
+                    ) {
+                        Text(stringResource(Res.string.chat_memory_undo))
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** What Asa offers to change, written by the app from what will be saved; nothing changes until Lưu. */
 @Composable

@@ -300,6 +300,7 @@ class AndroidAppContainer(
                     schedule = scheduleRepository,
                     userId = { profileRepository.initialize().id },
                 ),
+                memory = chatMemoryStore,
             )
         },
         chatOnlineAvailable = chatOnlineAvailable,

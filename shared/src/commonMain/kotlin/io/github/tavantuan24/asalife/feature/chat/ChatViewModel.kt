@@ -6,7 +6,9 @@ import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.domain.chat.ChatActionOutcome
 import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
+import io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
+import io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
 import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.ChatMessage
@@ -52,6 +54,8 @@ class ChatViewModel(
     private val onlineAvailable: Boolean = false,
     /** Saves a card the user confirmed; null where chat cannot change alarms. */
     private val actions: ChatActionApplier? = null,
+    /** What Asa remembers; null where chat keeps no memory. */
+    private val memory: ChatMemoryStore? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         ChatPanelState(
@@ -64,6 +68,7 @@ class ChatViewModel(
     private val _historyCleared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val historyCleared: SharedFlow<Unit> = _historyCleared.asSharedFlow()
     private var turn: Job? = null
+    private val rememberedReplies = HashSet<String>()
     private val preferenceGate = Mutex()
     private val pendingPreferenceChanges = ArrayList<(ChatPreferences) -> ChatPreferences>()
     private var desired = ChatPreferences()
@@ -98,7 +103,11 @@ class ChatViewModel(
         viewModelScope.launch {
             val lines = runCatching { history.lines() }.getOrDefault(emptyList())
             val auto = runCatching { history.autoRead() }.getOrDefault(false)
-            _state.update { it.copy(lines = lines, autoRead = auto) }
+            val ids = lines.map { it.id }.toSet()
+            val notes = runCatching { memory?.list().orEmpty() }.getOrDefault(emptyList())
+                .filter { it.sourceMessageId in ids }
+                .groupBy({ it.sourceMessageId!! }, { ChatMemoryNoteUi(ChatMemoryNote.Saved(it.id, it.kind, it.text)) })
+            _state.update { it.copy(lines = lines, autoRead = auto, memoryNotes = notes) }
             readPreferences()
         }
     }
@@ -148,6 +157,23 @@ class ChatViewModel(
                 ChatActionOutcome.FAILED -> ChatActionState.FAILED
             }
             _state.update { it.copy(actionStates = it.actionStates + (messageId to done)) }
+        }
+    }
+
+    /** Bỏ under a memory note: undoes what that reply did, unless the user changed the memory since. */
+    fun undoMemory(messageId: String, memoryId: String) {
+        val store = memory ?: return
+        viewModelScope.launch {
+            val undone = runCatching { store.undo(memoryId, messageId) }.getOrDefault(false)
+            if (!undone) return@launch
+            _state.update { state ->
+                val notes = state.memoryNotes[messageId] ?: return@update state
+                val marked = notes.map { ui ->
+                    val note = ui.note
+                    if (note is ChatMemoryNote.Saved && note.memoryId == memoryId) ui.copy(undone = true) else ui
+                }
+                state.copy(memoryNotes = state.memoryNotes + (messageId to marked))
+            }
         }
     }
 
@@ -382,8 +408,10 @@ class ChatViewModel(
             pendingAssistant = null
             retryFallbackId = null
             _state.update {
-                it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false, notice = null)
+                it.copy(lines = emptyList(), speakingId = null, canRetry = false, sending = false, notice = null, memoryNotes = emptyMap())
             }
+            // The summary is made of the deleted lines; memories stay until deleted in Cài đặt.
+            runCatching { memory?.clearSummary() }
             val outcome = if (!includeRemote) {
                 ChatDeleteOutcome.LOCAL_ONLY
             } else {
@@ -639,6 +667,19 @@ class ChatViewModel(
             )
         }
         if (auto && autoSpeakArmed) readAloud(shown)
+        if (!offline) rememberFrom(shown)
+    }
+
+    /** Applies the memory changes of a saved online reply, once per reply. */
+    private fun rememberFrom(shown: ChatMessage) {
+        val store = memory ?: return
+        if (shown.memory.isEmpty() || !rememberedReplies.add(shown.id)) return
+        viewModelScope.launch {
+            val notes = runCatching { store.apply(shown.memory, shown.id, clock()) }.getOrDefault(emptyList())
+            if (notes.isNotEmpty()) {
+                _state.update { it.copy(memoryNotes = it.memoryNotes + (shown.id to notes.map { note -> ChatMemoryNoteUi(note) })) }
+            }
+        }
     }
 
     private fun readAloud(message: ChatMessage) {

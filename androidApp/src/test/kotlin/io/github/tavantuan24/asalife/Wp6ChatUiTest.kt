@@ -155,6 +155,48 @@ class Wp6ChatUiTest {
     }
 
     @Test
+    fun memoryNote_showsSavedThenUndone() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        val taps = mutableListOf<String>()
+        val note = io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote.Saved(
+            "mem-1", io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind.CALL_USER, "anh Tuấn",
+        )
+        var state by mutableStateOf(
+            ChatPanelState(
+                lines = listOf(ChatMessage("a7", "assistant", "Dạ, Asa nhớ rồi nha", 2L)),
+                memoryNotes = mapOf("a7" to listOf(io.github.tavantuan24.asalife.feature.chat.ChatMemoryNoteUi(note))),
+            ),
+        )
+        composeRule.activity.setContent {
+            AsaTheme {
+                ChatSheet(
+                    state = state,
+                    onDismiss = {},
+                    onDraftChange = {},
+                    onSend = {},
+                    onRetry = {},
+                    onAcceptPrivacy = {},
+                    onDismissPrivacy = {},
+                    onSpeak = {},
+                    onStopSpeech = {},
+                    actions = io.github.tavantuan24.asalife.feature.home.ChatActionCallbacks(
+                        onUndoMemory = { message, memory -> taps += "$message:$memory" },
+                    ),
+                )
+            }
+        }
+        composeRule.onNodeWithText("Asa đã ghi nhớ: gọi bạn là anh Tuấn").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_memory_undo").performClick()
+        assertEquals(listOf("a7:mem-1"), taps)
+        state = state.copy(
+            memoryNotes = mapOf("a7" to listOf(io.github.tavantuan24.asalife.feature.chat.ChatMemoryNoteUi(note, undone = true))),
+        )
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Đã bỏ").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodes(hasTestTag("chat_memory_undo")).fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun scheduleCard_showsTheBlock_andItsOwnGoneNote() {
         Locale.setDefault(Locale.forLanguageTag("vi-VN"))
         val block = io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval(

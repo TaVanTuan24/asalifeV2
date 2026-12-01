@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.chat
 
+import io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote
 import io.github.tavantuan24.asalife.platform.ChatMessage
 
 data class ChatPanelState(
@@ -35,7 +36,12 @@ data class ChatPanelState(
     val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,
     /** Cards Asa offered, by message id. A card with no entry is waiting for the user. */
     val actionStates: Map<String, ChatActionState> = emptyMap(),
+    /** What each Asa reply did to her memory, by message id; shown as a note under the reply. */
+    val memoryNotes: Map<String, List<ChatMemoryNoteUi>> = emptyMap(),
 )
+
+/** [undone] after Bỏ in this session; after reopening only notes whose memory still carries the reply show. */
+data class ChatMemoryNoteUi(val note: ChatMemoryNote, val undone: Boolean = false)
 
 enum class ChatActionState { SAVING, SAVED, DISMISSED, NEEDS_EXACT_ALARM, LIMIT, GONE, FAILED }
 
