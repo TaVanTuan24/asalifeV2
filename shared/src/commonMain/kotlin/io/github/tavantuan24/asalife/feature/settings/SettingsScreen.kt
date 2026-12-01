@@ -51,6 +51,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
 import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
+import io.github.tavantuan24.asalife.resources.asa_memory_title
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
@@ -397,6 +398,7 @@ fun SettingsScreen(
     showProfile: Boolean = false,
     displayName: String? = null,
     onOpenProfile: () -> Unit = {},
+    onOpenMemory: () -> Unit = {},
     nudgesEnabled: Boolean? = null,
     onNudgesChange: (Boolean) -> Unit = {},
     nudgePermissionDenied: Boolean = false,
@@ -617,6 +619,7 @@ fun SettingsScreen(
                         onChatAcceptConsent,
                         onChatDeclineConsent,
                         onChatRetryPreferences,
+                        onOpenMemory,
                     )
                 }
             }
@@ -792,6 +795,7 @@ private fun ChatDataSection(
     onAcceptConsent: () -> Unit,
     onDeclineConsent: () -> Unit,
     onRetryPreferences: () -> Unit,
+    onOpenMemory: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
     var awaitingScope by remember { mutableStateOf(false) }
@@ -872,6 +876,11 @@ private fun ChatDataSection(
             onResolveScope()
         }
     }
+    AsaSecondaryButton(
+        label = stringResource(Res.string.asa_memory_title),
+        onClick = onOpenMemory,
+        modifier = Modifier.fillMaxWidth().testTag("settings_asa_memory"),
+    )
     AsaSecondaryButton(
         label = stringResource(Res.string.wp6_delete_history),
         onClick = askDelete,

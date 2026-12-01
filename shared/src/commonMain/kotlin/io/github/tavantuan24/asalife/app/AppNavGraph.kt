@@ -213,6 +213,23 @@ fun AppNavGraph(
                     onBack = { navController.popBackStack() },
                 )
             }
+            composable<AsaMemory> {
+                val memoryViewModel = viewModel {
+                    io.github.tavantuan24.asalife.feature.settings.AsaMemoryViewModel(
+                        container.chatMemoryStore,
+                        clock = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+                    )
+                }
+                val memoryState by memoryViewModel.state.collectAsStateWithLifecycle()
+                io.github.tavantuan24.asalife.feature.settings.AsaMemoryScreen(
+                    state = memoryState,
+                    onBack = { navController.popBackStack() },
+                    onEdit = memoryViewModel::edit,
+                    onDelete = memoryViewModel::delete,
+                    onClearAll = memoryViewModel::clearAll,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             composable<ProfileEditor> { entry ->
                 ProfileEditorDestination(
                     container = container,
@@ -571,6 +588,11 @@ fun AppNavGraph(
                         displayName = displayName,
                         onOpenProfile = {
                             navController.navigate(ProfileEditor) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenMemory = {
+                            navController.navigate(AsaMemory) {
                                 launchSingleTop = true
                             }
                         },

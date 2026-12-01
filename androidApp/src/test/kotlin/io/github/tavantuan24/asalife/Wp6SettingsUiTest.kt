@@ -77,7 +77,7 @@ class Wp6SettingsUiTest {
         serverHistoryMayExist = online && consent,
     )
 
-    private fun showSettings(chat: SettingsChatState?, onDelete: () -> Unit = {}) {
+    private fun showSettings(chat: SettingsChatState?, onDelete: () -> Unit = {}, onOpenMemory: () -> Unit = {}) {
         Locale.setDefault(Locale.forLanguageTag("vi-VN"))
         composeRule.activity.setContent {
             AsaV2Theme(darkTheme = false) {
@@ -91,6 +91,7 @@ class Wp6SettingsUiTest {
                     onChatDeleteHistory = onDelete,
                     showProfile = true,
                     displayName = "Lan",
+                    onOpenMemory = onOpenMemory,
                     nudgesEnabled = false,
                     themeChoice = AsaThemeChoice.SYSTEM,
                     floating = null,
@@ -333,6 +334,14 @@ class Wp6SettingsUiTest {
     }
 
     @Test
+    fun memoryRowOpensThePage() {
+        var opened = 0
+        showSettings(chat(online = true), onOpenMemory = { opened += 1 })
+        composeRule.onNodeWithTag("settings_asa_memory").performScrollTo().assertTextEquals("Asa nhớ gì về bạn").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun dataSection_listsWhatIsSent_onlyWhenOnlineExists() {
         showSettings(chat(online = false))
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
@@ -347,6 +356,7 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithText("Gửi giới tính, tuổi, nghề nghiệp và ghi chú lịch khi trò chuyện trực tuyến.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
         composeRule.onNodeWithText("tên Asa gọi bạn", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("máy chủ không lưu lại", substring = true).assertIsDisplayed()
         // Turning online on from here shows the consent in place.
         var accepted = 0
         var declined = 0

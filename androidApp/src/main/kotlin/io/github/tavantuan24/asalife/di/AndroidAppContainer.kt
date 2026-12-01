@@ -311,6 +311,7 @@ class AndroidAppContainer(
             )
         },
         chatOnlineAvailable = chatOnlineAvailable,
+        chatMemoryStore = chatMemoryStore,
         appVersion = BuildConfig.VERSION_NAME,
     )
 
