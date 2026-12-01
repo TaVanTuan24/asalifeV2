@@ -17,7 +17,7 @@ internal const val CORNER_CATEGORY_REQUEST_KEY = "wp3.corner.categoryRequest"
 
 // WP5 presentation choices; enums are stored by name, "unset" as a null value.
 internal const val CORNER_CATEGORY_KEY = "wp5.corner.category"
-internal const val CORNER_PREVIEW_KEY = "wp5.corner.previewExpanded"
+internal const val CORNER_SELECTED_KEY = "wp5.corner.selectedItem"
 internal const val CORNER_SCROLL_KEY_PREFIX = "wp8.corner.scroll."
 internal const val CORNER_DETAIL_KEY = "wp5.corner.detailItem"
 

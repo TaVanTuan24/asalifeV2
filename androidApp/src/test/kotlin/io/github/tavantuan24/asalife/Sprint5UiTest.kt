@@ -140,7 +140,7 @@ class Sprint5UiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
-        composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").assertIsDisplayed()
+        composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").performScrollTo().assertIsDisplayed()
     }
 
     @Test

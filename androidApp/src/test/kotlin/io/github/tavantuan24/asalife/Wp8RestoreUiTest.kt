@@ -19,6 +19,7 @@ import io.github.tavantuan24.asalife.app.AsaCorner
 import io.github.tavantuan24.asalife.fixtures.HostSqliteDriver
 import io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo
 import io.github.tavantuan24.asalife.di.AndroidAppContainer
 import io.github.tavantuan24.asalife.platform.NoOpNudgeScheduler
 import java.util.concurrent.TimeUnit
@@ -71,7 +72,7 @@ class Wp8RestoreUiTest {
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
         waitForTag("shop_list")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_decor_teddy"))
+        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_outfit_yukata"))
         composeRule.waitForIdle()
         val offset = scrollOffset()
         assertTrue(offset > 0f, "the list really scrolled")
@@ -84,7 +85,7 @@ class Wp8RestoreUiTest {
         waitForTag("shop_list")
         assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size, "Mua đồ stays selected")
         // The new view model reloads the catalogue; once rows exist the list returns to where the user was.
-        waitForTag("item_decor_teddy")
+        waitForTag("item_outfit_yukata")
         assertEquals(offset, scrollOffset(), 1f)
         val nav = controller!!.get().navController!!
         assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<AsaCorner>() })
@@ -114,7 +115,7 @@ class Wp8RestoreUiTest {
             clock.autoAdvance = true
         }
         CatalogHold.release()
-        waitForTag("item_decor_teddy")
+        waitForTag("item_outfit_yukata")
         assertEquals(offset, scrollOffset(), 1f)
     }
 
@@ -123,9 +124,8 @@ class Wp8RestoreUiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        // The first catalog row: an empty or loading list has nothing to scroll to.
-        waitForTag("item_accessory_beret")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("view_food_bento"))
+        waitForTag("shop_list")
+        composeRule.wp5ScrollTo("view_food_bento")
         composeRule.onNodeWithTag("view_food_bento").performClick()
         waitForTag("wp5_detail_close")
         val saved = Bundle()
@@ -206,8 +206,9 @@ class Wp8RestoreUiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("tab_corner").performClick()
         composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForTag("item_accessory_beret")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_decor_teddy"))
+        waitForTag("shop_list")
+        // Retries until the catalog has loaded the row.
+        composeRule.wp5ScrollTo("item_outfit_yukata")
         composeRule.waitForIdle()
         val offset = scrollOffset()
         assertTrue(offset > 0f, "the list really scrolled")

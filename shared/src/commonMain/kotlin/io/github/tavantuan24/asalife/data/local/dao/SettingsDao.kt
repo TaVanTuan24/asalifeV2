@@ -100,6 +100,24 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET nudgeFrequency = :frequency WHERE userId = :userId")
     suspend fun setNudgeFrequency(userId: String, frequency: String)
 
+    @Query("SELECT chatPersonality FROM app_settings WHERE userId = :userId")
+    fun observeChatPersonality(userId: String): Flow<String?>
+
+    @Query("SELECT chatPersonality FROM app_settings WHERE userId = :userId")
+    suspend fun chatPersonality(userId: String): String?
+
+    @Query("UPDATE app_settings SET chatPersonality = :personality WHERE userId = :userId")
+    suspend fun setChatPersonality(userId: String, personality: String)
+
+    @Query("SELECT chatPersonalityCustom FROM app_settings WHERE userId = :userId")
+    fun observeChatPersonalityCustom(userId: String): Flow<String?>
+
+    @Query("SELECT chatPersonalityCustom FROM app_settings WHERE userId = :userId")
+    suspend fun chatPersonalityCustom(userId: String): String?
+
+    @Query("UPDATE app_settings SET chatPersonalityCustom = :custom WHERE userId = :userId")
+    suspend fun setChatPersonalityCustom(userId: String, custom: String)
+
     @Query("SELECT scheduleReminderMinutes FROM app_settings WHERE userId = :userId")
     suspend fun scheduleReminderMinutes(userId: String): Int?
 

@@ -201,7 +201,7 @@ fun CornerSample(
 @Composable
 fun OwnedDecorCorner() {
     CornerSample(
-        initial = CornerSelection(CornerSection.Owned, ShopCategory.DECORATION, previewExpanded = true),
+        initial = CornerSelection(CornerSection.Owned, ShopCategory.DECORATION),
         inventory = Wp5States.owned(
             category = ShopCategory.DECORATION,
             inventory = listOf(wp5Owned("decor_vase", equipped = true)),

@@ -30,6 +30,8 @@ data class ChatRequest(
     val alarms: List<ChatAlarmWire>? = null,
     /** Weekly schedule blocks, same rule as [alarms]. */
     val schedule: List<ChatScheduleWire>? = null,
+    val personality: String? = null,
+    val personalityCustom: String? = null,
 )
 
 /** A weekly schedule block as Asa sees it: a short ref instead of its id. */

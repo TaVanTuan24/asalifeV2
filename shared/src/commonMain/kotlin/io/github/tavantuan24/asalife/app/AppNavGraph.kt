@@ -494,6 +494,7 @@ fun AppNavGraph(
                         live2dModelName = live2dModelName,
                         live2dAvailable = live2dAvailable,
                         chat = chatSettings,
+                        onPersonalityChange = null,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,
@@ -536,6 +537,8 @@ fun AppNavGraph(
                     val nudgesEnabled by viewModel.nudgesEnabled.collectAsStateWithLifecycle()
                     val nudgeDenied by viewModel.nudgeDenied.collectAsStateWithLifecycle()
                     val nudgeFrequency by viewModel.nudgeFrequency.collectAsStateWithLifecycle()
+                    val personality by viewModel.personality.collectAsStateWithLifecycle()
+                    val personalityCustom by viewModel.personalityCustom.collectAsStateWithLifecycle()
                     val scheduleReminder by viewModel.scheduleReminder.collectAsStateWithLifecycle()
                     val scheduleNow by viewModel.scheduleNow.collectAsStateWithLifecycle()
                     val themeChoice by viewModel.themeChoice.collectAsStateWithLifecycle()
@@ -553,6 +556,10 @@ fun AppNavGraph(
                         live2dAvailable = live2dAvailable,
                         onCharacterRenderMode = viewModel::setCharacterRenderMode,
                         chat = chatSettings,
+                        personality = personality,
+                        personalityCustom = personalityCustom,
+                        onPersonalityChange = viewModel::setPersonality,
+                        onPersonalityCustomSave = viewModel::setPersonalityCustom,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,
@@ -1064,7 +1071,7 @@ private fun CornerDestination(
     val request by handle.getStateFlow(CORNER_CATEGORY_REQUEST_KEY, "")
         .collectAsStateWithLifecycle()
     val savedCategory by handle.getStateFlow<String?>(CORNER_CATEGORY_KEY, null).collectAsStateWithLifecycle()
-    val savedPreview by handle.getStateFlow<Boolean?>(CORNER_PREVIEW_KEY, null).collectAsStateWithLifecycle()
+    val savedSelected by handle.getStateFlow<String?>(CORNER_SELECTED_KEY, null).collectAsStateWithLifecycle()
     val savedDetail by handle.getStateFlow<String?>(CORNER_DETAIL_KEY, null).collectAsStateWithLifecycle()
     val section = cornerSectionOrDefault(sectionName)
     val inventoryViewModel = viewModel<InventoryViewModel>(viewModelStoreOwner = entry, key = "wp3.inventory") {
@@ -1188,7 +1195,7 @@ private fun CornerDestination(
     val selection = CornerSelection(
         section = section,
         category = restoreCornerCategory(null, savedCategory, legacyCategory()),
-        previewExpanded = savedPreview,
+        selectedItemId = savedSelected,
         detailItemId = savedDetail,
     )
     Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
@@ -1203,7 +1210,7 @@ private fun CornerDestination(
                 onSelectionChange = { next ->
                     if (next.section != selection.section) handle[CORNER_SECTION_KEY] = next.section.name
                     if (next.category != selection.category) applyCategory(next.category)
-                    if (next.previewExpanded != selection.previewExpanded) handle[CORNER_PREVIEW_KEY] = next.previewExpanded
+                    if (next.selectedItemId != selection.selectedItemId) handle[CORNER_SELECTED_KEY] = next.selectedItemId
                     if (next.detailItemId != selection.detailItemId) handle[CORNER_DETAIL_KEY] = next.detailItemId
                 },
                 // Each command re-reads the other section's lock at the moment of the tap.

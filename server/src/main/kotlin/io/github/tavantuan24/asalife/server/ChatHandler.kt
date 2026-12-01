@@ -42,6 +42,7 @@ class ChatHandler(
         val offersActions = parsed.alarms != null || parsed.schedule != null
         val turns = buildList {
             add(LlmTurn("system", AsaPersona.system))
+            AsaPersona.toneSystem(parsed.personality, parsed.personalityCustom)?.let { add(LlmTurn("system", it)) }
             add(LlmTurn("system", AsaPersona.contextSystem(parsed.context)))
             if (offersActions) add(LlmTurn("system", actionPrompt(parsed.alarms, parsed.schedule)))
             history.forEach { add(LlmTurn(it.role, it.content)) }

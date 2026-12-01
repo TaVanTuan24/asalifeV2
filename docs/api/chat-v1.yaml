@@ -185,6 +185,16 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/ChatAlarm"
+        personality:
+          type: string
+          nullable: true
+          enum: [CHEERFUL, GENTLE, PLAYFUL, CALM, COACH, CUSTOM]
+          description: Optional reply tone. Omit this field for the default CHEERFUL tone.
+        personalityCustom:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: Optional user-written tone. Used only with CUSTOM when non-blank.
         schedule:
           description: Weekly schedule blocks, same rule as alarms. Each block has a short ref, never its id.
           type: array

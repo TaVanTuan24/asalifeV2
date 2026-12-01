@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.width
 import io.github.tavantuan24.asalife.app.AsaCornerHost
 import io.github.tavantuan24.asalife.app.CornerScroll
 import io.github.tavantuan24.asalife.app.CornerSection
+import io.github.tavantuan24.asalife.fixtures.wp5Select
+import androidx.compose.ui.test.assertTextEquals
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
 import io.github.tavantuan24.asalife.domain.model.ShopSnapshot
@@ -151,7 +153,7 @@ class Wp5CornerUiTest {
             )
         }
         composeRule.wp5ScrollTo("item_accessory_beret")
-        composeRule.onNode(hasTestTag("price_accessory_beret") and hasContentDescription("Giá: 80 xu")).assertIsDisplayed()
+        composeRule.onNode(hasTestTag("price_accessory_beret") and hasContentDescription("Giá: 80 xu"), useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNode(hasTestTag("shortfall_accessory_beret") and hasAnyDescendant(hasText("Còn thiếu 30 xu"))).assertIsDisplayed()
         composeRule.runOnIdle { balance = 80L }
         composeRule.waitForIdle()
@@ -260,9 +262,10 @@ class Wp5CornerUiTest {
     @Test
     fun ownedActions_showTypeSpecificVerbsAndSavedStates() {
         show { CornerSample() }
+        // Each status and verb is shown in the action bar once its tile is picked.
         fun row(id: String, text: String) {
-            composeRule.wp5ScrollTo("owned_$id")
-            composeRule.onNode(hasTestTag("owned_$id") and hasAnyDescendant(hasText(text)), useUnmergedTree = true).assertExists()
+            composeRule.wp5Select(id)
+            composeRule.onNode(hasTestTag("corner_action_bar") and hasAnyDescendant(hasText(text)), useUnmergedTree = true).assertExists()
         }
         row("outfit_pajama", "Đang mặc")
         assertTrue(composeRule.onAllNodes(hasTestTag("equip_outfit_pajama")).fetchSemanticsNodes().isEmpty())
@@ -355,7 +358,7 @@ class Wp5CornerUiTest {
                         )
                     }
                     val owned = listOf(
-                        "corner_preview_toggle", "corner_owned", "corner_shop",
+                        "corner_owned", "corner_shop",
                         "category_ALL", "category_WEARABLES", "category_FOOD", "category_DECORATION",
                         "equip_accessory_glasses", "view_accessory_glasses", "consume_food_bento", "equip_decor_teddy",
                     )
@@ -414,7 +417,9 @@ class Wp5CornerUiTest {
         composeRule.wp5ScrollTo(tag)
         val full = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
         val b = composeRule.onNodeWithTag(tag).getBoundsInRoot()
-        val viewport = composeRule.onNodeWithTag(list).getBoundsInRoot()
+        // Bar actions sit in the pinned action bar, below the list.
+        val container = if (io.github.tavantuan24.asalife.fixtures.barItemId(tag) != null) "corner_action_bar" else list
+        val viewport = composeRule.onNodeWithTag(container).getBoundsInRoot()
         assertTrue(full.height >= 48.dp && full.width >= 48.dp, "$tag smaller than 48dp $label")
         assertTrue(
             b.height + 1.dp >= full.height && b.width + 1.dp >= full.width,
@@ -443,30 +448,31 @@ class Wp5CornerUiTest {
     }
 
     @Test
-    fun previewCollapses_withoutHidingResultOrBlockingTheList() {
+    fun pickedItem_isTriedOnAndActedOnFromTheBar() {
         show {
             CornerSample(
-                initial = CornerSelection(previewExpanded = true),
+                initial = CornerSelection(CornerSection.Shop),
                 inventory = Wp5States.owned(message = Wp5States.consumed),
             )
         }
         composeRule.onNodeWithTag("corner_preview").assertIsDisplayed()
-        composeRule.onNodeWithTag("corner_preview_toggle")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang mở xem trước"))
-            .performClick()
-        composeRule.waitForIdle()
-        assertTrue(composeRule.onAllNodes(hasTestTag("corner_preview")).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("corner_preview_toggle")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đã thu gọn xem trước"))
-        composeRule.onNodeWithText("Đã mời Asa ăn Cơm hộp.").assertIsDisplayed()
-        composeRule.onNodeWithTag("wp5_result")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite))
+        // Nothing picked yet: the worn item, else the first, so the bar always has an action.
+        composeRule.onNodeWithTag("corner_action_bar").assertExists()
+        assertTrue(composeRule.onAllNodes(hasTestTag("corner_trying_on")).fetchSemanticsNodes().isEmpty())
+        composeRule.wp5Select("accessory_glasses")
+        composeRule.onNodeWithTag("item_accessory_glasses")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang chọn"))
+        composeRule.onNodeWithTag("corner_action_name").assertTextEquals("Kính tròn")
+        composeRule.wp5ScrollTo("corner_trying_on")
+        composeRule.onNodeWithTag("corner_trying_on").assertIsDisplayed()
+        composeRule.onNodeWithTag("view_accessory_glasses").assertIsDisplayed()
+        // Food is not worn, so picking it in Đồ của mình leaves the stage alone.
+        composeRule.onNodeWithTag("corner_owned").performClick()
         composeRule.wp5ScrollTo("consume_food_bento")
         composeRule.onNodeWithTag("consume_food_bento").assertIsEnabled()
-        composeRule.wp5ScrollTo("corner_preview_toggle")
-        composeRule.onNodeWithTag("corner_preview_toggle").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("corner_preview").assertExists()
+        assertTrue(composeRule.onAllNodes(hasTestTag("corner_trying_on")).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("wp5_result")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite))
     }
 
     @Test
@@ -501,7 +507,7 @@ class Wp5CornerUiTest {
         var retries = 0
         show {
             CornerSample(
-                initial = CornerSelection(previewExpanded = true),
+                initial = CornerSelection(),
                 shop = ShopUiState.Error,
                 inventory = InventoryUiState.Error(reconciliationPending = false),
                 onRetryInventory = { retries += 1 },

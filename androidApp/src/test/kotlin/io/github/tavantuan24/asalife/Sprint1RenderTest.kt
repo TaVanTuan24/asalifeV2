@@ -77,7 +77,8 @@ class Sprint1RenderTest {
         showShop(false)
         composeRule.onAllNodesWithText("Mũ beret")[0].assertIsDisplayed()
         composeRule.onAllNodesWithText("Đang đeo")[0].assertIsDisplayed()
-        val bounds = composeRule.onNodeWithTag("view_outfit_pajama").getUnclippedBoundsInRoot()
+        // The worn beret is picked first, so the action bar offers its details.
+        val bounds = composeRule.onNodeWithTag("view_accessory_beret").getUnclippedBoundsInRoot()
         assertTrue((bounds.bottom - bounds.top) >= 48.dp)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/shop_light.png")
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1200dp-night-xxhdpi")

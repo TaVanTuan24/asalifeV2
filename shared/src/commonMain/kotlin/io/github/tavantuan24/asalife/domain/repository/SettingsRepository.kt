@@ -33,6 +33,18 @@ interface SettingsRepository {
 
     suspend fun setNudgeFrequency(userId: String, frequency: String) = Unit
 
+    fun observeChatPersonality(userId: String): Flow<String?> = flowOf(null)
+
+    suspend fun chatPersonality(userId: String): String? = null
+
+    suspend fun setChatPersonality(userId: String, personality: String) = Unit
+
+    fun observeChatPersonalityCustom(userId: String): Flow<String?> = flowOf(null)
+
+    suspend fun chatPersonalityCustom(userId: String): String? = null
+
+    suspend fun setChatPersonalityCustom(userId: String, custom: String) = Unit
+
     fun observeScheduleReminderMinutes(userId: String): Flow<Int?> = flowOf(0)
 
     suspend fun scheduleReminderMinutes(userId: String): Int = 0

@@ -190,7 +190,7 @@ class Wp5CornerGoldenTest {
         }
         shot(v, d, s, "read_error_retained", listOf("top" to null, "action" to "inventory_retry")) {
             CornerSample(
-                initial = CornerSelection(previewExpanded = true),
+                initial = CornerSelection(),
                 shop = ShopUiState.Error,
                 inventory = InventoryUiState.Error(false),
                 retainedInventory = Wp5States.snapshot(),
@@ -236,7 +236,7 @@ class Wp5CornerGoldenTest {
     fun roomAndHouseAlias_360And411_lightDark_100And200() = full { v, d, s ->
         shot(v, d, s, "room_five_slots", listOf("top" to null, "action" to "owned_decor_teddy")) {
             CornerSample(
-                initial = CornerSelection(category = ShopCategory.DECORATION, previewExpanded = true),
+                initial = CornerSelection(category = ShopCategory.DECORATION),
                 inventory = Wp5States.owned(
                     category = ShopCategory.DECORATION,
                     inventory = Wp5States.allDecor.map { wp5Owned(it, equipped = true) },
@@ -276,7 +276,7 @@ class Wp5CornerGoldenTest {
             CornerSample(initial = CornerSelection(category = ShopCategory.WEARABLES), inventory = Wp5States.owned(category = ShopCategory.WEARABLES))
         }
         shot(v, d, s, "reduced_motion", listOf("action" to "corner_preview")) {
-            CornerSample(initial = CornerSelection(previewExpanded = true))
+            CornerSample(initial = CornerSelection())
         }
         var live2dCalls = 0
         composeRule.showWp5(v, d, s, selected = io.github.tavantuan24.asalife.app.AppTab.Today) {
