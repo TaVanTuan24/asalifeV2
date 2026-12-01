@@ -55,7 +55,7 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         NudgeStateEntity::class,
         ScheduleRuleEntity::class,
     ],
-    version = 22,
+    version = 23,
     autoMigrations = [AutoMigration(from = 21, to = 22)],
     exportSchema = true,
 )

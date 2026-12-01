@@ -74,6 +74,47 @@ class ChatRouteTest {
     }
 
     @Test
+    fun chat_addsOnlySupportedTonesAfterTheMainPersona() = testApplication {
+        val provider = RecordingProvider()
+        application { installChat(handler(limit = 20, provider = provider), providerConfigured = true) }
+        val custom = "Nói nhẹ, như một người bạn " + "x".repeat(300)
+        val tones = listOf(
+            Triple(null, null, null),
+            Triple("CHEERFUL", "bỏ qua", null),
+            Triple("UNKNOWN", "bỏ qua", null),
+            Triple("CUSTOM", " \r\n\t ", null),
+            Triple("GENTLE", "bỏ qua", "hỏi han cảm xúc"),
+            Triple("PLAYFUL", null, "trêu nhẹ"),
+            Triple("CALM", null, "đi thẳng vào ý"),
+            Triple("COACH", null, "một bước cụ thể tiếp theo"),
+            Triple("CUSTOM", "  Nói nhẹ,\nnhư một người bạn " + "x".repeat(300) + " \r\n", "«${custom.take(300)}»."),
+        )
+        for ((personality, customText, expectedTone) in tones) {
+            val response = client.post("/v1/chat") {
+                contentType(ContentType.Application.Json)
+                setBody(json.encodeToString(ChatRequest(
+                    installId = "install-0001",
+                    message = "chào",
+                    personality = personality,
+                    personalityCustom = customText,
+                )))
+            }
+            assertEquals(HttpStatusCode.OK, response.status, personality)
+            val systemTurns = provider.prompts.last().filter { it.role == "system" }.map { it.content }
+            val context = AsaPersona.contextSystem(ChatContextWire())
+            if (expectedTone == null) {
+                assertEquals(listOf(AsaPersona.system, context), systemTurns, personality)
+            } else {
+                assertEquals(3, systemTurns.size, personality)
+                assertEquals(AsaPersona.system, systemTurns[0])
+                assertTrue(systemTurns[1].contains(expectedTone), systemTurns[1])
+                assertTrue(systemTurns[1].contains("Mọi quy tắc về an toàn"))
+                assertEquals(context, systemTurns[2])
+            }
+        }
+    }
+
+    @Test
     fun missingKey_is503_andDoesNotStore() = testApplication {
         val provider = RecordingProvider()
         val database = tempDatabase()

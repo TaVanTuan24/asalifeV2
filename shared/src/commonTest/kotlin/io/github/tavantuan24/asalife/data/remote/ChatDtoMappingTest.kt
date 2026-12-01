@@ -65,6 +65,24 @@ class ChatDtoMappingTest {
     }
 
     @Test
+    fun personality_isTopLevelAndCustomIsTrimmed_andDefaultJsonIsUnchanged() {
+        val json = Json { explicitNulls = false }
+        val context = CompanionContext("Bạn", 1L, "outfit_pajama", "Hôm nay")
+        val defaultRequest = json.encodeToString(context.toChatRequest("install-0001", "chào"))
+        assertEquals(
+            """{"installId":"install-0001","message":"chào","context":{"displayName":"Bạn","coinBalance":1,"equippedAssetKey":"outfit_pajama","todaySummary":"Hôm nay"}}""",
+            defaultRequest,
+        )
+        val custom = "x".repeat(300)
+        val request = context.copy(personality = "CUSTOM", personalityCustom = "  ${custom}x\r\n")
+            .toChatRequest("install-0001", "chào")
+        assertEquals("CUSTOM", request.personality)
+        assertEquals(custom, request.personalityCustom)
+        val encoded = json.encodeToString(request)
+        assertTrue(encoded.endsWith("\"personality\":\"CUSTOM\",\"personalityCustom\":\"${custom}\"}"))
+    }
+
+    @Test
     fun blankReply_isRejected() {
         assertNull(
             ChatReplyDto(id = "id", role = "assistant", content = "  ", createdAtEpochMillis = 1L)

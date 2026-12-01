@@ -76,6 +76,8 @@ data class CompanionContext(
     val localTimeIso: String? = null,
     /** The user's alarms, for online chat only; null where the gateway cannot offer changes. */
     val alarms: List<io.github.tavantuan24.asalife.domain.chat.ChatAlarmRef>? = null,
+    val personality: String? = null,
+    val personalityCustom: String? = null,
 )
 
 sealed interface ChatResult {

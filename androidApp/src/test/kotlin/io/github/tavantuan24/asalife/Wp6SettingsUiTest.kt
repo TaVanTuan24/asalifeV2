@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -106,6 +108,7 @@ class Wp6SettingsUiTest {
             "settings_profile_heading" to "Về bạn",
             "settings_look_heading" to "Giao diện",
             "settings_asa_heading" to "Asa",
+            "settings_personality_heading" to "Tính cách của Asa",
             "settings_sound_heading" to "Âm thanh",
             "settings_nudges_heading" to "Lời nhắn",
             "settings_chat_heading" to "Dữ liệu và trò chuyện",
@@ -122,10 +125,41 @@ class Wp6SettingsUiTest {
         assertTrue(composeRule.onAllNodes(hasText("API", substring = true, ignoreCase = true)).fetchSemanticsNodes().isEmpty())
         assertTrue(
             composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).fetchSemanticsNodes().isEmpty(),
-            "Settings has no free text field (no API key or server input)",
+            "The default personality has no free text field",
         )
         composeRule.onNodeWithText("Lan").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_version").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun personality_selectsChipsAndSavesCustomTextToRoom() {
+        composeRule.wp5WaitForTag("open_settings")
+        composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.wp5WaitForTag("settings_personality_CHEERFUL")
+        composeRule.onNodeWithTag("settings_personality_CHEERFUL").assertIsSelected()
+        composeRule.onNodeWithTag("settings_personality_offline").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_personality_GENTLE").performScrollTo().performClick().assertIsSelected()
+        composeRule.onNodeWithTag("settings_personality_desc").assertTextContains("hỏi han cảm xúc", substring = true)
+        composeRule.onNodeWithTag("settings_personality_CUSTOM").performScrollTo().performClick().assertIsSelected()
+
+        val field = composeRule.onNodeWithTag("settings_personality_custom")
+        val save = composeRule.onNodeWithTag("settings_personality_save")
+        save.assertIsNotEnabled()
+        val tone = "Gọi mình là cậu".padEnd(300, 'x')
+        field.performScrollTo().performTextInput(tone + "over the limit")
+        composeRule.onNodeWithText("300/300", useUnmergedTree = true).assertExists()
+        save.performScrollTo().assertIsEnabled().performClick().assertIsNotEnabled()
+
+        val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
+        val container = app.appContainer
+        val settings = requireNotNull(container.settingsRepository)
+        val userId = runBlocking { container.profileRepository.initialize().id }
+        composeRule.waitUntil(10_000) {
+            runBlocking {
+                settings.chatPersonality(userId) == "CUSTOM" &&
+                    settings.chatPersonalityCustom(userId) == tone
+            }
+        }
     }
 
     @Test

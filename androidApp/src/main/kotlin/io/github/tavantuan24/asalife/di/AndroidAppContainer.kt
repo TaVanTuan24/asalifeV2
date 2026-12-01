@@ -282,6 +282,7 @@ class AndroidAppContainer(
                     quests = questRepository,
                     time = timeEnvironment,
                     alarms = alarmRepository,
+                    settings = settingsRepository,
                 ),
                 gateway = companionChatGateway,
                 speech = speechEngine,

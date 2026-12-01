@@ -67,4 +67,8 @@ data class AppSettingsEntity(
     val scheduleReminderMinutes: Int = 0,
     @ColumnInfo(defaultValue = "0")
     val scheduleNowOnLock: Boolean = false,
+    @ColumnInfo(defaultValue = "'CHEERFUL'")
+    val chatPersonality: String = "CHEERFUL",
+    @ColumnInfo(defaultValue = "''")
+    val chatPersonalityCustom: String = "",
 )

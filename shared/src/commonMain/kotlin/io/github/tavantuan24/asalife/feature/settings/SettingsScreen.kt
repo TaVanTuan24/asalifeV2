@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,7 @@ import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
+import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
@@ -63,6 +66,25 @@ import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.SoundGate
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.back
+import io.github.tavantuan24.asalife.resources.settings_personality_calm
+import io.github.tavantuan24.asalife.resources.settings_personality_calm_desc
+import io.github.tavantuan24.asalife.resources.settings_personality_cheerful
+import io.github.tavantuan24.asalife.resources.settings_personality_cheerful_desc
+import io.github.tavantuan24.asalife.resources.settings_personality_coach
+import io.github.tavantuan24.asalife.resources.settings_personality_coach_desc
+import io.github.tavantuan24.asalife.resources.settings_personality_counter
+import io.github.tavantuan24.asalife.resources.settings_personality_custom
+import io.github.tavantuan24.asalife.resources.settings_personality_custom_desc
+import io.github.tavantuan24.asalife.resources.settings_personality_custom_label
+import io.github.tavantuan24.asalife.resources.settings_personality_custom_placeholder
+import io.github.tavantuan24.asalife.resources.settings_personality_gentle
+import io.github.tavantuan24.asalife.resources.settings_personality_gentle_desc
+import io.github.tavantuan24.asalife.resources.settings_personality_heading
+import io.github.tavantuan24.asalife.resources.settings_personality_help
+import io.github.tavantuan24.asalife.resources.settings_personality_offline
+import io.github.tavantuan24.asalife.resources.settings_personality_playful
+import io.github.tavantuan24.asalife.resources.settings_personality_playful_desc
+import io.github.tavantuan24.asalife.resources.settings_personality_save
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.settings_character_model
 import io.github.tavantuan24.asalife.resources.settings_live2d_license_body
@@ -159,6 +181,10 @@ class SettingsViewModel(
     val nudgesEnabled: StateFlow<Boolean?> = _nudgesEnabled.asStateFlow()
     private val _nudgeFrequency = MutableStateFlow(if (nudges == null) null else NudgeFrequency.RARE)
     val nudgeFrequency: StateFlow<NudgeFrequency?> = _nudgeFrequency.asStateFlow()
+    private val _personality = MutableStateFlow(AsaPersonality.CHEERFUL)
+    val personality: StateFlow<AsaPersonality> = _personality.asStateFlow()
+    private val _personalityCustom = MutableStateFlow("")
+    val personalityCustom: StateFlow<String> = _personalityCustom.asStateFlow()
     private val _scheduleReminder = MutableStateFlow(if (reminders == null) null else 0)
     val scheduleReminder: StateFlow<Int?> = _scheduleReminder.asStateFlow()
     private val _scheduleNow = MutableStateFlow(if (scheduleNowController == null) null else false)
@@ -206,6 +232,16 @@ class SettingsViewModel(
                 profiles.observeHome().collect { home ->
                     val p = home?.profile ?: return@collect
                     _displayName.value = p.displayName.takeIf { p.nameProvided && it.isNotBlank() }
+                }
+            }
+            launch {
+                settings.observeChatPersonality(profile.id).collect { stored ->
+                    _personality.value = AsaPersonality.fromStored(stored)
+                }
+            }
+            launch {
+                settings.observeChatPersonalityCustom(profile.id).collect { stored ->
+                    _personalityCustom.value = stored.orEmpty()
                 }
             }
             if (reminders != null) {
@@ -259,6 +295,23 @@ class SettingsViewModel(
         val previous = _nudgeFrequency.value
         _nudgeFrequency.value = frequency
         save({ controller.setFrequency(frequency) }) { _nudgeFrequency.value = previous }
+    }
+
+    fun setPersonality(personality: AsaPersonality) {
+        val id = userId ?: return
+        val previous = _personality.value
+        if (personality == previous) return
+        _personality.value = personality
+        save({ settings.setChatPersonality(id, personality.name) }) { _personality.value = previous }
+    }
+
+    fun setPersonalityCustom(text: String) {
+        val id = userId ?: return
+        val custom = text.trim().take(AsaPersonality.CUSTOM_MAX)
+        val previous = _personalityCustom.value
+        if (custom.isBlank() || custom == previous) return
+        _personalityCustom.value = custom
+        save({ settings.setChatPersonalityCustom(id, custom) }) { _personalityCustom.value = previous }
     }
 
     fun setSound(enabled: Boolean) {
@@ -337,6 +390,10 @@ fun SettingsScreen(
     onChatAcceptConsent: () -> Unit = {},
     onChatDeclineConsent: () -> Unit = {},
     onChatRetryPreferences: () -> Unit = {},
+    personality: AsaPersonality = AsaPersonality.CHEERFUL,
+    personalityCustom: String = "",
+    onPersonalityChange: ((AsaPersonality) -> Unit)? = {},
+    onPersonalityCustomSave: (String) -> Unit = {},
     showProfile: Boolean = false,
     displayName: String? = null,
     onOpenProfile: () -> Unit = {},
@@ -456,6 +513,15 @@ fun SettingsScreen(
                     if (live2d && !live2dAvailable) Note(Res.string.wp6_live2d_unavailable)
                 }
             }
+            if (chat != null) {
+                PersonalitySection(
+                    personality = personality,
+                    savedCustom = personalityCustom,
+                    online = chat.mode == ChatMode.ONLINE,
+                    onPersonalityChange = onPersonalityChange,
+                    onCustomSave = onPersonalityCustomSave,
+                )
+            }
             wallpaperSettings?.invoke()
             Group(Res.string.wp6_group_sound, "settings_sound_heading") {
                 ToggleRow(Res.string.wp6_sound_effects, soundEnabled, "settings_sound", onSoundChange)
@@ -573,6 +639,80 @@ fun SettingsScreen(
                 Note(Res.string.wp6_font_license)
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PersonalitySection(
+    personality: AsaPersonality,
+    savedCustom: String,
+    online: Boolean,
+    onPersonalityChange: ((AsaPersonality) -> Unit)?,
+    onCustomSave: (String) -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf<String?>(null) }
+    val custom = draft ?: savedCustom
+    Group(
+        Res.string.settings_personality_heading,
+        "settings_personality_heading",
+        info = stringResource(Res.string.settings_personality_help),
+    ) {
+        FlowRow(
+            Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs),
+        ) {
+            AsaPersonality.entries.forEach { choice ->
+                val label = when (choice) {
+                    AsaPersonality.CHEERFUL -> Res.string.settings_personality_cheerful
+                    AsaPersonality.GENTLE -> Res.string.settings_personality_gentle
+                    AsaPersonality.PLAYFUL -> Res.string.settings_personality_playful
+                    AsaPersonality.CALM -> Res.string.settings_personality_calm
+                    AsaPersonality.COACH -> Res.string.settings_personality_coach
+                    AsaPersonality.CUSTOM -> Res.string.settings_personality_custom
+                }
+                AsaChoiceChip(
+                    label = stringResource(label),
+                    selected = personality == choice,
+                    onClick = { onPersonalityChange?.invoke(choice) },
+                    enabled = onPersonalityChange != null,
+                    modifier = Modifier.testTag("settings_personality_${choice.name}"),
+                )
+            }
+        }
+        val description = when (personality) {
+            AsaPersonality.CHEERFUL -> Res.string.settings_personality_cheerful_desc
+            AsaPersonality.GENTLE -> Res.string.settings_personality_gentle_desc
+            AsaPersonality.PLAYFUL -> Res.string.settings_personality_playful_desc
+            AsaPersonality.CALM -> Res.string.settings_personality_calm_desc
+            AsaPersonality.COACH -> Res.string.settings_personality_coach_desc
+            AsaPersonality.CUSTOM -> Res.string.settings_personality_custom_desc
+        }
+        Note(description, Modifier.testTag("settings_personality_desc"))
+        if (personality == AsaPersonality.CUSTOM) {
+            val maxLength = AsaPersonality.CUSTOM_MAX
+            val trimmed = custom.trim()
+            OutlinedTextField(
+                value = custom,
+                onValueChange = { draft = it.take(maxLength) },
+                label = { Text(stringResource(Res.string.settings_personality_custom_label)) },
+                placeholder = { Text(stringResource(Res.string.settings_personality_custom_placeholder)) },
+                supportingText = { Text(stringResource(Res.string.settings_personality_counter, custom.length, maxLength)) },
+                modifier = Modifier.fillMaxWidth().testTag("settings_personality_custom"),
+                maxLines = 4,
+            )
+            AsaSecondaryButton(
+                label = stringResource(Res.string.settings_personality_save),
+                onClick = {
+                    draft = trimmed
+                    onCustomSave(trimmed)
+                },
+                enabled = trimmed.isNotEmpty() && trimmed != savedCustom,
+                modifier = Modifier.testTag("settings_personality_save").heightIn(min = 48.dp),
+            )
+        }
+        if (!online) Note(Res.string.settings_personality_offline, Modifier.testTag("settings_personality_offline"))
     }
 }
 

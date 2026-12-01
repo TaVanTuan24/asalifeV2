@@ -28,6 +28,8 @@ data class ChatRequest(
     val context: ChatContextWire = ChatContextWire(),
     /** Sent only by an app that can show an action card; null keeps the plain chat. */
     val alarms: List<ChatAlarmWire>? = null,
+    val personality: String? = null,
+    val personalityCustom: String? = null,
 )
 
 /** An alarm as Asa sees it: a short ref instead of its id. */

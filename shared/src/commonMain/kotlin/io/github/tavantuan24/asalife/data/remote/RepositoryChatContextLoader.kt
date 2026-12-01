@@ -1,9 +1,11 @@
 package io.github.tavantuan24.asalife.data.remote
 
+import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
 import io.github.tavantuan24.asalife.domain.chat.chatAlarmRefs
 import io.github.tavantuan24.asalife.domain.repository.AlarmRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.QuestRepository
+import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.toOffsetDateTime
 import io.github.tavantuan24.asalife.platform.CompanionContext
@@ -19,6 +21,7 @@ class RepositoryChatContextLoader(
     private val time: TimeEnvironment,
     /** Lets online chat offer alarm changes; null keeps chat to talk only. */
     private val alarms: AlarmRepository? = null,
+    private val settings: SettingsRepository? = null,
 ) : ChatContextLoader {
     override suspend fun load(): CompanionContext {
         val profile = profiles.initialize()
@@ -32,6 +35,15 @@ class RepositoryChatContextLoader(
         } else {
             "Đã hoàn thành: " + done.joinToString(", ")
         }
+        val personality = AsaPersonality.fromStored(settings?.chatPersonality(profile.id))
+        val custom = if (personality == AsaPersonality.CUSTOM) {
+            settings?.chatPersonalityCustom(profile.id)?.takeIf { it.isNotBlank() }
+        } else null
+        val personalityKey = when (personality) {
+            AsaPersonality.CHEERFUL -> null
+            AsaPersonality.CUSTOM -> custom?.let { personality.name }
+            else -> personality.name
+        }
         return CompanionContext(
             displayName = profile.displayName,
             coinBalance = home?.coinBalance ?: 0L,
@@ -43,6 +55,8 @@ class RepositoryChatContextLoader(
             workSchedule = profile.workSchedule?.trim()?.ifEmpty { null },
             localTimeIso = snapshot.toOffsetDateTime(),
             alarms = alarms?.let { repository -> chatAlarmRefs(repository.list()) },
+            personality = personalityKey,
+            personalityCustom = custom,
         )
     }
 }

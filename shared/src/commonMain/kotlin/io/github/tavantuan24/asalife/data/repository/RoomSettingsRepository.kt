@@ -57,6 +57,26 @@ class RoomSettingsRepository(
         database.settingsDao().setNudgeFrequency(userId, frequency)
     }
 
+    override fun observeChatPersonality(userId: String): Flow<String?> =
+        database.settingsDao().observeChatPersonality(userId)
+
+    override suspend fun chatPersonality(userId: String): String? =
+        database.settingsDao().chatPersonality(userId)
+
+    override suspend fun setChatPersonality(userId: String, personality: String) {
+        database.settingsDao().setChatPersonality(userId, personality)
+    }
+
+    override fun observeChatPersonalityCustom(userId: String): Flow<String?> =
+        database.settingsDao().observeChatPersonalityCustom(userId)
+
+    override suspend fun chatPersonalityCustom(userId: String): String? =
+        database.settingsDao().chatPersonalityCustom(userId)
+
+    override suspend fun setChatPersonalityCustom(userId: String, custom: String) {
+        database.settingsDao().setChatPersonalityCustom(userId, custom)
+    }
+
     override fun observeScheduleReminderMinutes(userId: String): Flow<Int?> =
         database.settingsDao().observeScheduleReminderMinutes(userId)
 

@@ -41,6 +41,7 @@ class ChatHandler(
         val history = database.recent(parsed.installId, config.maxContextMessages)
         val turns = buildList {
             add(LlmTurn("system", AsaPersona.system))
+            AsaPersona.toneSystem(parsed.personality, parsed.personalityCustom)?.let { add(LlmTurn("system", it)) }
             add(LlmTurn("system", AsaPersona.contextSystem(parsed.context)))
             parsed.alarms?.let { add(LlmTurn("system", alarmActionPrompt(it))) }
             history.forEach { add(LlmTurn(it.role, it.content)) }
