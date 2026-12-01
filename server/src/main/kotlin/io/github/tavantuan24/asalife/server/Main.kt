@@ -21,9 +21,10 @@ fun main() {
         config = config,
     )
     val schedule = ScheduleHandler(limiter, provider, config)
+    val summarize = SummarizeHandler(limiter, provider, config)
     warnIfExposed(config)
     embeddedServer(Netty, port = config.port, host = config.bindHost) {
-        installChat(handler, config.providerConfigured, schedule)
+        installChat(handler, config.providerConfigured, schedule, summarize)
     }.start(wait = true)
 }
 

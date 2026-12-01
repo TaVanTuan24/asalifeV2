@@ -27,6 +27,7 @@ fun Application.installChat(
     handler: ChatHandler,
     providerConfigured: Boolean,
     schedule: ScheduleHandler? = null,
+    summarize: SummarizeHandler? = null,
 ) {
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true; explicitNulls = false })
@@ -60,6 +61,23 @@ fun Application.installChat(
                     when (val outcome = scheduleHandler.interpret(request, call.clientIp())) {
                         is ScheduleOutcome.Ok -> call.respond(outcome.body)
                         is ScheduleOutcome.Rejected -> call.respond(HttpStatusCode.fromValue(outcome.status), outcome.error)
+                    }
+                }
+            }
+        }
+        post("/v1/chat/summarize") {
+            val summarizeHandler = summarize
+            if (summarizeHandler == null) {
+                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse(error = "provider_unconfigured"))
+                return@post
+            }
+            when (val body = call.readLimitedBody()) {
+                LimitedBody.TooLarge -> call.respondTooLarge()
+                is LimitedBody.Bytes -> {
+                    val request = decodeBody<SummarizeRequest>(body.bytes)
+                    when (val outcome = summarizeHandler.summarize(request, call.clientIp())) {
+                        is SummarizeOutcome.Ok -> call.respond(outcome.body)
+                        is SummarizeOutcome.Rejected -> call.respond(HttpStatusCode.fromValue(outcome.status), outcome.error)
                     }
                 }
             }
