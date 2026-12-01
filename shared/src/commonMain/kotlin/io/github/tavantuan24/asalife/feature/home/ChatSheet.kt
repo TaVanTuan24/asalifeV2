@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -110,6 +111,8 @@ import io.github.tavantuan24.asalife.resources.chat_history_close
 import io.github.tavantuan24.asalife.resources.chat_history_title
 import io.github.tavantuan24.asalife.resources.chat_input_label
 import io.github.tavantuan24.asalife.resources.chat_not_sent
+import io.github.tavantuan24.asalife.resources.chat_line_collapse
+import io.github.tavantuan24.asalife.resources.chat_line_expand
 import io.github.tavantuan24.asalife.resources.chat_resend
 import io.github.tavantuan24.asalife.resources.chat_send
 import io.github.tavantuan24.asalife.resources.chat_send_failed_story
@@ -182,6 +185,9 @@ data class ChatFigureMove(val scale: Float, val dx: Float, val dy: Float) {
         val None = ChatFigureMove(1f, 0f, 0f)
     }
 }
+
+/** An earlier line longer than this shows "…" until tapped. */
+private const val FOLDED_LINES = 2
 
 /** Newest first: older lines fade out, and anything past the list is gone (Lịch sử keeps them). */
 private val STREAM_ALPHAS = floatArrayOf(1f, 0.72f, 0.5f, 0.34f, 0.22f, 0.14f, 0.08f)
@@ -320,6 +326,8 @@ private fun failedSend(state: ChatPanelState): Boolean =
 @Composable
 private fun FadingStream(lines: List<ChatMessage>, failedId: String?, modifier: Modifier) {
     val fadePx = with(LocalDensity.current) { 64.dp.toPx() }
+    // Lines the reader opened in full. An opened line can outgrow the stage, so the list scrolls then.
+    var opened by remember { mutableStateOf(emptySet<String>()) }
     LazyColumn(
         modifier = modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -333,33 +341,59 @@ private fun FadingStream(lines: List<ChatMessage>, failedId: String?, modifier: 
             }
             .testTag("chat_transcript"),
         reverseLayout = true,
-        userScrollEnabled = false,
+        userScrollEnabled = opened.isNotEmpty(),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
     ) {
         // No keys: a key would keep the old newest line in place and push the new one off the bottom.
         itemsIndexed(lines.asReversed()) { age, line ->
-            StreamBubble(line, STREAM_ALPHAS[age], failed = line.id == failedId)
+            val open = line.id in opened
+            StreamBubble(
+                line = line,
+                alpha = STREAM_ALPHAS[age],
+                failed = line.id == failedId,
+                open = open,
+                onToggle = { opened = if (open) opened - line.id else opened + line.id },
+            )
         }
     }
 }
 
 @Composable
-private fun StreamBubble(line: ChatMessage, alpha: Float, failed: Boolean) {
+private fun StreamBubble(line: ChatMessage, alpha: Float, failed: Boolean, open: Boolean, onToggle: () -> Unit) {
     val mine = line.role == "user"
+    // A long earlier line shows two lines and "…"; a tap shows it all, unfaded, and a second tap folds it.
+    var cut by remember(line.id) { mutableStateOf(false) }
+    val expandLabel = stringResource(Res.string.chat_line_expand)
+    val collapseLabel = stringResource(Res.string.chat_line_collapse)
     Row(
         Modifier.fillMaxWidth().testTag("chat_line_" + line.id),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
     ) {
+        val shape = RoundedCornerShape(
+            topStart = 18.dp,
+            topEnd = 18.dp,
+            bottomStart = if (mine) 18.dp else 6.dp,
+            bottomEnd = if (mine) 6.dp else 18.dp,
+        )
         Surface(
-            modifier = Modifier.widthIn(max = 280.dp).alpha(alpha),
-            shape = RoundedCornerShape(
-                topStart = 18.dp,
-                topEnd = 18.dp,
-                bottomStart = if (mine) 18.dp else 6.dp,
-                bottomEnd = if (mine) 6.dp else 18.dp,
-            ),
+            modifier = Modifier
+                .widthIn(max = 280.dp)
+                .alpha(if (open) 1f else alpha)
+                .then(
+                    if (cut || open) {
+                        // Clipped only when tappable, so the ripple keeps the bubble's shape and short lines keep their shadow.
+                        Modifier.clip(shape).clickable(
+                            onClickLabel = if (open) collapseLabel else expandLabel,
+                            role = Role.Button,
+                            onClick = onToggle,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
+            shape = shape,
             color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            shadowElevation = if (alpha >= 1f) 3.dp else 0.dp,
+            shadowElevation = if (alpha >= 1f || open) 3.dp else 0.dp,
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text(
@@ -367,6 +401,9 @@ private fun StreamBubble(line: ChatMessage, alpha: Float, failed: Boolean) {
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = if (open) Int.MAX_VALUE else FOLDED_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!open) cut = it.hasVisualOverflow },
                 )
                 if (failed) {
                     Text(

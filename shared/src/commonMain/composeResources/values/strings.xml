@@ -215,6 +215,8 @@
     <string name="chat_history_title">Lịch sử trò chuyện</string>
     <string name="chat_history_close">Đóng lịch sử</string>
     <string name="chat_not_sent">Chưa gửi được</string>
+    <string name="chat_line_expand">Xem đầy đủ</string>
+    <string name="chat_line_collapse">Thu gọn</string>
     <string name="chat_send_failed_story">Mình chưa kết nối được. Bạn kiểm tra mạng rồi gửi lại nhé.</string>
     <string name="chat_resend">Gửi lại</string>
     <string name="chat_starters_label">Gợi ý</string>
