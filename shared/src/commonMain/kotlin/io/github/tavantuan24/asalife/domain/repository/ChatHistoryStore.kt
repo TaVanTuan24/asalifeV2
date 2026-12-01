@@ -42,9 +42,11 @@ data class ChatPreferences(
     val consented: Boolean get() = consentVersion >= CHAT_CONSENT_VERSION
 }
 
-/** Bump when the data sent online changes; older consent then no longer counts. */
-/** 2: online chat also sends the alarm list, so earlier consent is asked again. */
-const val CHAT_CONSENT_VERSION = 2
+/**
+ * Recorded when the user chooses online. There is no consent dialog any more (owner's choice), so it
+ * stays at 1: anyone who chose online before keeps it, and nobody is asked again.
+ */
+const val CHAT_CONSENT_VERSION = 1
 
 class MemoryChatHistoryStore(
     private val newId: () -> String = { ChatIds.new() },

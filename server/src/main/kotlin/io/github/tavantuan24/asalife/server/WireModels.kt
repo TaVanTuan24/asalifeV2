@@ -28,6 +28,19 @@ data class ChatRequest(
     val context: ChatContextWire = ChatContextWire(),
     /** Sent only by an app that can show an action card; null keeps the plain chat. */
     val alarms: List<ChatAlarmWire>? = null,
+    /** Weekly schedule blocks, same rule as [alarms]. */
+    val schedule: List<ChatScheduleWire>? = null,
+)
+
+/** A weekly schedule block as Asa sees it: a short ref instead of its id. */
+@Serializable
+data class ChatScheduleWire(
+    val ref: String,
+    val title: String = "",
+    val category: String = "WORK",
+    val days: List<String> = emptyList(),
+    val start: String,
+    val end: String,
 )
 
 /** An alarm as Asa sees it: a short ref instead of its id. */
@@ -49,6 +62,11 @@ data class ChatActionWire(
     val days: List<String>? = null,
     val label: String? = null,
     val enabled: Boolean? = null,
+    val title: String? = null,
+    val category: String? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val date: String? = null,
 )
 
 @Serializable
