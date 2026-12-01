@@ -96,7 +96,9 @@ class Migration2To3Test {
             fixture.databaseFile,
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table' AND name NOT LIKE 'android_%' ORDER BY name",
         )
-        assertEquals(17, tables.size)
+        assertEquals(19, tables.size)
+        assertTrue(tables.contains("chat_memories"))
+        assertTrue(tables.contains("chat_summary"))
         assertTrue(tables.contains("chat_messages"))
         assertTrue(tables.contains("nudge_state"))
         assertTrue(tables.contains("schedule_rules"))
