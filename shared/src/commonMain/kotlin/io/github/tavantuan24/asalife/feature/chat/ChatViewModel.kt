@@ -7,6 +7,7 @@ import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.domain.chat.ChatActionOutcome
 import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote
+import io.github.tavantuan24.asalife.domain.chat.ChatSummarizer
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
@@ -56,6 +57,8 @@ class ChatViewModel(
     private val actions: ChatActionApplier? = null,
     /** What Asa remembers; null where chat keeps no memory. */
     private val memory: ChatMemoryStore? = null,
+    /** Folds old lines into the kept summary after online replies; null where chat keeps no summary. */
+    private val summarizer: ChatSummarizer? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         ChatPanelState(
@@ -672,13 +675,17 @@ class ChatViewModel(
 
     /** Applies the memory changes of a saved online reply, once per reply. */
     private fun rememberFrom(shown: ChatMessage) {
-        val store = memory ?: return
-        if (shown.memory.isEmpty() || !rememberedReplies.add(shown.id)) return
+        if (!rememberedReplies.add(shown.id)) return
+        val store = memory
         viewModelScope.launch {
-            val notes = runCatching { store.apply(shown.memory, shown.id, clock()) }.getOrDefault(emptyList())
-            if (notes.isNotEmpty()) {
-                _state.update { it.copy(memoryNotes = it.memoryNotes + (shown.id to notes.map { note -> ChatMemoryNoteUi(note) })) }
+            if (store != null && shown.memory.isNotEmpty()) {
+                val notes = runCatching { store.apply(shown.memory, shown.id, clock()) }.getOrDefault(emptyList())
+                if (notes.isNotEmpty()) {
+                    _state.update { it.copy(memoryNotes = it.memoryNotes + (shown.id to notes.map { note -> ChatMemoryNoteUi(note) })) }
+                }
             }
+            // After the memory write, so the fold sees the same memory list the next message will.
+            runCatching { summarizer?.maybeSummarize() }
         }
     }
 

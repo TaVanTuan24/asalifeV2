@@ -40,6 +40,22 @@ class BackendChatGateway(
         }
     }
 
+    /** Folds old turns into the kept summary; null on any failure, so the cursor stays put. */
+    suspend fun summarize(request: SummarizeRequestDto): SummarizeReplyDto? {
+        if (root.isEmpty()) return null
+        return try {
+            val response = clientProvider().post("$root/v1/chat/summarize") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+            if (response.status.value !in 200..299) null else response.body<SummarizeReplyDto>()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun deleteHistory(id: String): Boolean {
         if (root.isEmpty() || id.isBlank()) return false
         return try {

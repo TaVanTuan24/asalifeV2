@@ -56,6 +56,20 @@ data class ChatTurnDto(
 )
 
 @Serializable
+data class SummarizeRequestDto(
+    val installId: String,
+    val summary: String? = null,
+    val turns: List<ChatTurnDto>,
+    val memory: List<ChatMemoryDto> = emptyList(),
+)
+
+@Serializable
+data class SummarizeReplyDto(
+    val summary: String,
+    val memory: List<ChatMemoryOpDto>? = null,
+)
+
+@Serializable
 data class ChatMemoryOpDto(
     val op: String,
     val ref: String? = null,

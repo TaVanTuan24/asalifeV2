@@ -55,6 +55,7 @@ import io.github.tavantuan24.asalife.data.remote.RepositoryChatContextLoader
 import io.github.tavantuan24.asalife.data.remote.AndroidChatClients
 import io.github.tavantuan24.asalife.data.repository.RoomChatHistoryStore
 import io.github.tavantuan24.asalife.data.repository.RoomChatMemoryStore
+import io.github.tavantuan24.asalife.domain.chat.ChatSummarizer
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.platform.ChatIds
@@ -301,6 +302,12 @@ class AndroidAppContainer(
                     userId = { profileRepository.initialize().id },
                 ),
                 memory = chatMemoryStore,
+                summarizer = ChatSummarizer(
+                    history = chatHistoryStore,
+                    memory = chatMemoryStore,
+                    remote = backendChat::summarize,
+                    clock = { System.currentTimeMillis() },
+                ),
             )
         },
         chatOnlineAvailable = chatOnlineAvailable,
