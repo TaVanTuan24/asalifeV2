@@ -32,4 +32,19 @@ class ScriptedCompanionChatGatewayTest {
         assertFalse(lower.contains("đã cộng xu"))
         assertFalse(lower.contains("mình đã xác minh"))
     }
+
+    @Test
+    fun usesRememberedName() = runTest {
+        val remembered = io.github.tavantuan24.asalife.domain.chat.ChatMemory(
+            "mem-1", io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind.CALL_USER, "anh Tuấn", 1L, 1L,
+        )
+        val gateway = ScriptedCompanionChatGateway(ids = { "script-2" }, clock = { 42L })
+        val result = gateway.reply(
+            messages = listOf(ChatMessage("u1", "user", "chào Asa", 1L)),
+            context = context.copy(memory = listOf(io.github.tavantuan24.asalife.domain.chat.ChatMemoryRef("m1", remembered))),
+        )
+        val content = (result as ChatResult.Success).message.content
+        assertTrue(content.contains("Chào anh Tuấn"), content)
+        assertFalse(content.contains("Lan"))
+    }
 }

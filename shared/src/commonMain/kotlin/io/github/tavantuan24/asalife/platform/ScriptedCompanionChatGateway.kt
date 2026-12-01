@@ -20,7 +20,9 @@ class ScriptedCompanionChatGateway(
 }
 
 fun scriptedReply(userText: String, context: CompanionContext): String {
-    val name = context.displayName.trim().ifEmpty { "bạn" }
+    // The name Asa was asked to use wins over the profile name, offline too.
+    val remembered = context.memory?.firstOrNull { it.memory.kind == io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind.CALL_USER }
+    val name = remembered?.memory?.text ?: context.displayName.trim().ifEmpty { "bạn" }
     val coins = "Bạn đang có ${context.coinBalance} xu."
     val outfit = context.equippedAssetKey?.trim()?.takeIf { it.isNotEmpty() }?.let { " Trang phục hiện tại: $it." }.orEmpty()
     val today = context.todaySummary.trim().ifEmpty { "Hôm nay chưa có tóm tắt nhiệm vụ." }

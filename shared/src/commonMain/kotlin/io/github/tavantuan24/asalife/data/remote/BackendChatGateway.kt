@@ -28,15 +28,31 @@ class BackendChatGateway(
             val id = installId()
             val response = clientProvider().post("$root/v1/chat") {
                 contentType(ContentType.Application.Json)
-                setBody(context.toChatRequest(id, user))
+                setBody(context.toChatRequest(id, user, messages))
             }
             if (response.status.value !in 200..299) return offline(messages, context)
-            val message = response.body<ChatReplyDto>().toChatMessageOrNull(context.alarms.orEmpty(), context.schedule.orEmpty()) ?: return offline(messages, context)
+            val message = response.body<ChatReplyDto>().toChatMessageOrNull(context.alarms.orEmpty(), context.schedule.orEmpty(), context.memory.orEmpty()) ?: return offline(messages, context)
             ChatResult.Success(message)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             offline(messages, context)
+        }
+    }
+
+    /** Folds old turns into the kept summary; null on any failure, so the cursor stays put. */
+    suspend fun summarize(request: SummarizeRequestDto): SummarizeReplyDto? {
+        if (root.isEmpty()) return null
+        return try {
+            val response = clientProvider().post("$root/v1/chat/summarize") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+            if (response.status.value !in 200..299) null else response.body<SummarizeReplyDto>()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
     }
 

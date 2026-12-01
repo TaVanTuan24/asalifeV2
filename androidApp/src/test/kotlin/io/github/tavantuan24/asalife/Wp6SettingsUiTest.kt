@@ -72,7 +72,7 @@ class Wp6SettingsUiTest {
         deleteOutcome = outcome,
     )
 
-    private fun showSettings(chat: SettingsChatState?, onDelete: () -> Unit = {}) {
+    private fun showSettings(chat: SettingsChatState?, onDelete: () -> Unit = {}, onOpenMemory: () -> Unit = {}) {
         Locale.setDefault(Locale.forLanguageTag("vi-VN"))
         composeRule.activity.setContent {
             AsaV2Theme(darkTheme = false) {
@@ -86,6 +86,7 @@ class Wp6SettingsUiTest {
                     onChatDeleteHistory = onDelete,
                     showProfile = true,
                     displayName = "Lan",
+                    onOpenMemory = onOpenMemory,
                     nudgesEnabled = false,
                     themeChoice = AsaThemeChoice.SYSTEM,
                     floating = null,
@@ -214,7 +215,7 @@ class Wp6SettingsUiTest {
         }
         composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
         composeRule.onNodeWithText("Xóa lịch sử trò chuyện?").assertIsDisplayed()
-        composeRule.onNodeWithText("Bạn sẽ không xem lại được các tin đã xóa trên máy này.").assertIsDisplayed()
+        composeRule.onNodeWithText("Bạn sẽ không xem lại được các tin đã xóa trên máy này. Những điều Asa nhớ vẫn được giữ; xóa trong Cài đặt › Asa nhớ gì về bạn.").assertIsDisplayed()
         composeRule.onNodeWithText("Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
         assertEquals(0, deletes)
@@ -329,6 +330,14 @@ class Wp6SettingsUiTest {
     }
 
     @Test
+    fun memoryRowOpensThePage() {
+        var opened = 0
+        showSettings(chat(online = true), onOpenMemory = { opened += 1 })
+        composeRule.onNodeWithTag("settings_asa_memory").performScrollTo().assertTextEquals("Asa nhớ gì về bạn").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun dataSection_listsWhatIsSent_onlyWhenOnlineExists() {
         showSettings(chat(online = false))
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
@@ -344,6 +353,7 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithText("Gửi giới tính, tuổi, nghề nghiệp và ghi chú lịch khi trò chuyện trực tuyến.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
         composeRule.onNodeWithText("tên Asa gọi bạn", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("máy chủ không lưu lại", substring = true).assertIsDisplayed()
     }
 
     @Test

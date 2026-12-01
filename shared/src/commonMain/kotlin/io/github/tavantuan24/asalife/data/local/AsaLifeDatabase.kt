@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import io.github.tavantuan24.asalife.data.local.dao.AlarmDao
 import io.github.tavantuan24.asalife.data.local.dao.ChatDao
+import io.github.tavantuan24.asalife.data.local.dao.ChatMemoryDao
 import io.github.tavantuan24.asalife.data.local.dao.CompanionDao
 import io.github.tavantuan24.asalife.data.local.dao.DecorationSlotDao
 import io.github.tavantuan24.asalife.data.local.dao.InventoryDao
@@ -18,7 +19,9 @@ import io.github.tavantuan24.asalife.data.local.dao.SettingsDao
 import io.github.tavantuan24.asalife.data.local.dao.ShopDao
 import io.github.tavantuan24.asalife.data.local.dao.WalletDao
 import io.github.tavantuan24.asalife.data.local.entity.AlarmEntity
+import io.github.tavantuan24.asalife.data.local.entity.ChatMemoryEntity
 import io.github.tavantuan24.asalife.data.local.entity.ChatMessageEntity
+import io.github.tavantuan24.asalife.data.local.entity.ChatSummaryEntity
 import io.github.tavantuan24.asalife.data.local.entity.AlarmMissEntity
 import io.github.tavantuan24.asalife.data.local.entity.AlarmRewardClaimEntity
 import io.github.tavantuan24.asalife.data.local.entity.AlarmSessionEntity
@@ -54,8 +57,10 @@ import io.github.tavantuan24.asalife.data.local.entity.WalletTransactionEntity
         ChatMessageEntity::class,
         NudgeStateEntity::class,
         ScheduleRuleEntity::class,
+        ChatMemoryEntity::class,
+        ChatSummaryEntity::class,
     ],
-    version = 23,
+    version = 24,
     autoMigrations = [AutoMigration(from = 21, to = 22)],
     exportSchema = true,
 )
@@ -82,6 +87,8 @@ abstract class AsaLifeDatabase : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
 
     abstract fun chatDao(): ChatDao
+
+    abstract fun chatMemoryDao(): ChatMemoryDao
 
     abstract fun scheduleDao(): ScheduleDao
 

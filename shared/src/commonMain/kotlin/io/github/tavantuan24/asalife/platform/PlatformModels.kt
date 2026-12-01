@@ -62,6 +62,8 @@ data class ChatMessage(
     val createdAtEpochMillis: Long,
     /** A change Asa offers with this reply. Kept in memory only: history stores the text. */
     val action: io.github.tavantuan24.asalife.domain.chat.ChatAction? = null,
+    /** Memory changes Asa made with this reply; in memory only, applied once after the line is saved. */
+    val memory: List<io.github.tavantuan24.asalife.domain.chat.ChatMemoryOp> = emptyList(),
 )
 
 data class CompanionContext(
@@ -80,6 +82,9 @@ data class CompanionContext(
     val schedule: List<io.github.tavantuan24.asalife.domain.chat.ChatScheduleRef>? = null,
     val personality: String? = null,
     val personalityCustom: String? = null,
+    /** What Asa remembers; null where chat cannot save memories. Sent only with online chat. */
+    val memory: List<io.github.tavantuan24.asalife.domain.chat.ChatMemoryRef>? = null,
+    val summary: io.github.tavantuan24.asalife.domain.chat.ChatSummary? = null,
 )
 
 sealed interface ChatResult {

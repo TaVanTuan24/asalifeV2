@@ -25,6 +25,7 @@ import io.github.tavantuan24.asalife.data.local.migration.Migration18To19
 import io.github.tavantuan24.asalife.data.local.migration.Migration19To20
 import io.github.tavantuan24.asalife.data.local.migration.Migration20To21
 import io.github.tavantuan24.asalife.data.local.migration.Migration22To23
+import io.github.tavantuan24.asalife.data.local.migration.Migration23To24
 import io.github.tavantuan24.asalife.data.local.migration.Migration9To10
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.createAndroidTimeEnvironment
@@ -74,4 +75,5 @@ fun asaLifeMigrations(time: TimeEnvironment): Array<Migration> = arrayOf(
     Migration19To20,
     Migration20To21,
     Migration22To23,
+    Migration23To24,
 )

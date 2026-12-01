@@ -45,6 +45,35 @@ class BackendChatGatewayTest {
     }
 
     @Test
+    fun postsHistoryFromTheTranscript() = runTest {
+        var body = ""
+        val client = HttpClient(
+            MockEngine { request ->
+                body = (request.body as io.ktor.http.content.TextContent).text
+                respond(
+                    content = """{"id":"srv-1","role":"assistant","content":"Dạ","createdAtEpochMillis":99}""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf("Content-Type", "application/json"),
+                )
+            },
+        ) { installChatDefaults() }
+        val gateway = BackendChatGateway(
+            clientProvider = { client },
+            baseUrl = "http://example.test",
+            fallback = ScriptedCompanionChatGateway(ids = { "local" }, clock = { 2L }),
+            installId = { "install-0001" },
+        )
+        val transcript = listOf(
+            ChatMessage("u0", "user", "hôm qua mình chạy bộ", 1L),
+            ChatMessage("a0", "assistant", "Giỏi quá", 2L),
+            ChatMessage("u1", "user", "chào Asa", 3L),
+        )
+        gateway.reply(transcript, context.copy(memory = emptyList()))
+        assertTrue(body.contains("\"history\":[{\"role\":\"user\",\"content\":\"hôm qua mình chạy bộ\"},{\"role\":\"assistant\",\"content\":\"Giỏi quá\"}]"), body)
+        assertTrue(body.contains("\"memory\":[]"), body)
+    }
+
+    @Test
     fun providerFailure_usesScriptedFallback() = runTest {
         var calls = 0
         val client = HttpClient(

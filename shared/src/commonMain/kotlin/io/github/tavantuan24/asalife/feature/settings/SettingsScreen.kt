@@ -51,6 +51,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
 import io.github.tavantuan24.asalife.domain.chat.AsaPersonality
+import io.github.tavantuan24.asalife.resources.asa_memory_title
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
@@ -377,6 +378,7 @@ fun SettingsScreen(
     showProfile: Boolean = false,
     displayName: String? = null,
     onOpenProfile: () -> Unit = {},
+    onOpenMemory: () -> Unit = {},
     nudgesEnabled: Boolean? = null,
     onNudgesChange: (Boolean) -> Unit = {},
     nudgePermissionDenied: Boolean = false,
@@ -588,7 +590,7 @@ fun SettingsScreen(
             }
             if (chat != null) {
                 Group(Res.string.wp6_group_data, "settings_chat_heading") {
-                    ChatDataSection(chat, onChatShareProfile, onChatDeleteHistory, onChatRetryPreferences)
+                    ChatDataSection(chat, onChatShareProfile, onChatDeleteHistory, onChatRetryPreferences, onOpenMemory)
                 }
             }
             Group(Res.string.wp6_group_about, "settings_about_heading") {
@@ -759,6 +761,7 @@ private fun ChatDataSection(
     onShareProfile: (Boolean) -> Unit,
     onDelete: () -> Unit,
     onRetryPreferences: () -> Unit,
+    onOpenMemory: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
     if (chat.onlineAvailable) {
@@ -797,6 +800,11 @@ private fun ChatDataSection(
         Note(Res.string.wp6_chat_offline_only, Modifier.testTag("settings_chat_privacy"))
     }
     val askDelete: () -> Unit = { confirm = true }
+    AsaSecondaryButton(
+        label = stringResource(Res.string.asa_memory_title),
+        onClick = onOpenMemory,
+        modifier = Modifier.fillMaxWidth().testTag("settings_asa_memory"),
+    )
     AsaSecondaryButton(
         label = stringResource(Res.string.wp6_delete_history),
         onClick = askDelete,

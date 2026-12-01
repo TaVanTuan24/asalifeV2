@@ -53,3 +53,6 @@ data object ProfileWizard
 
 @Serializable
 data object ProfileEditor
+
+@Serializable
+data object AsaMemory

@@ -109,6 +109,25 @@ class Wp6GoldenTest {
                 onlineAvailable = true,
             ),
         )
+        chat(
+            v, d, s, "chat_memory_note",
+            ChatPanelState(
+                lines = listOf(
+                    ChatMessage("u3", "user", "Từ giờ gọi mình là anh Tuấn nha", 1L),
+                    ChatMessage("a3", "assistant", "Dạ, em nhớ rồi nha anh Tuấn!", 2L),
+                ),
+                onlineAvailable = true,
+                memoryNotes = mapOf(
+                    "a3" to listOf(
+                        io.github.tavantuan24.asalife.feature.chat.ChatMemoryNoteUi(
+                            io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote.Saved(
+                                "mem-1", io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind.CALL_USER, "anh Tuấn",
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
     }
 
     @Test

@@ -89,6 +89,9 @@ class AppContainer(
     val chatAlarmEdits: MutableStateFlow<io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction?> = MutableStateFlow(null),
     /** Same for a schedule card; the Lịch editor opens on it. */
     val chatScheduleEdits: MutableStateFlow<io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction?> = MutableStateFlow(null),
+    /** What Asa remembers; the Android container passes the Room store. */
+    val chatMemoryStore: io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore =
+        io.github.tavantuan24.asalife.domain.repository.MemoryChatMemoryStore(),
     val notificationConsent: NotificationConsent = UnavailableNotificationConsent,
     val nudgeScheduler: NudgeScheduler = NoOpNudgeScheduler,
     val nudgeSettings: NudgeSettingsController? = null,
