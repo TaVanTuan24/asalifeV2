@@ -62,7 +62,7 @@ class Migration13To14Test {
         assertEquals("Schedule", opened.settingsDao().find("lan")?.plannerSection)
         assertEquals("Day", opened.settingsDao().find("lan")?.scheduleView)
         assertEquals(50L, opened.walletDao().balance("lan"))
-        assertEquals(23L, opened.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(24L, opened.useWriterConnection { it.longOf("PRAGMA user_version") })
         opened.close()
 
         val from13 = File(fixture.directory, "from13.db")
@@ -89,7 +89,7 @@ class Migration13To14Test {
         val migrated = createAndroidDatabase(androidx.test.core.app.ApplicationProvider.getApplicationContext(), migratedFile, Dispatchers.IO, fixture.time)
         val migratedColumns = migrated.useWriterConnection { it.lines("SELECT name FROM pragma_table_info('app_settings') ORDER BY cid") }
         assertEquals(freshColumns, migratedColumns)
-        assertEquals(23L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(24L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
@@ -127,7 +127,7 @@ class Migration13To14Test {
         assertEquals("Schedule", recovered.settingsDao().find("lan")?.plannerSection)
         assertEquals("Day", recovered.settingsDao().find("lan")?.scheduleView)
         assertEquals(50L, recovered.walletDao().balance("lan"))
-        assertEquals(23L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(24L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 

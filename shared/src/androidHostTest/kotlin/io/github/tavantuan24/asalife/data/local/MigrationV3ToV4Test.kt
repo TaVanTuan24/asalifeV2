@@ -160,7 +160,7 @@ class MigrationV3ToV4Test {
         val recovered = createAndroidDatabase(context, file, Dispatchers.IO, fixture.time)
         assertEquals(50L, recovered.walletDao().balance(SchemaDatabaseFixture.V3_LEGACY))
         assertEquals(null, recovered.companionDao().find(SchemaDatabaseFixture.V3_LEGACY)?.equippedOutfitId)
-        assertEquals(23L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(24L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 

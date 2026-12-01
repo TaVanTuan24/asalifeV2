@@ -92,7 +92,7 @@ class Migration12To13Test {
         assertEquals(true, migrated.settingsDao().find("skip")?.profileIncomplete)
         assertEquals(false, migrated.settingsDao().find("done")?.profileIncomplete)
         assertEquals("DARK", migrated.settingsDao().find("skip")?.themeChoice)
-        assertEquals(23L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(24L, migrated.useWriterConnection { it.longOf("PRAGMA user_version") })
         migrated.close()
     }
 
@@ -192,7 +192,7 @@ class Migration12To13Test {
         assertEquals(false, profile.nameProvided)
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM user_profiles") })
         assertEquals(1L, legacy.useWriterConnection { it.longOf("SELECT COUNT(*) FROM wallet_transactions WHERE type = 'GIFT'") })
-        assertEquals(23L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(24L, legacy.useWriterConnection { it.longOf("PRAGMA user_version") })
         legacy.close()
     }
 
@@ -237,7 +237,7 @@ class Migration12To13Test {
         assertEquals(before, snapshot(file))
         raw(file) { it.execSQL("DROP TRIGGER wp2_abort_welcome") }
         val recovered = createAndroidDatabase(androidx.test.core.app.ApplicationProvider.getApplicationContext(), file, Dispatchers.IO, fixture.time)
-        assertEquals(23L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(24L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         assertEquals(true, recovered.settingsDao().onboardingComplete("lan"))
         assertEquals("Lan", recovered.profileDao().findProfile()?.displayName)
         assertEquals(21, recovered.profileDao().findProfile()?.ageYears)
