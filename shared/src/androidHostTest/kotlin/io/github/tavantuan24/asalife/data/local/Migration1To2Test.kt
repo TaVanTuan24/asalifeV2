@@ -61,7 +61,7 @@ class Migration1To2Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, gift.createdAt)
         assertEquals(50L, database.walletDao().balance(profile.id))
         val version = database.useWriterConnection { it.longOf("PRAGMA user_version") }
-        assertEquals(22L, version)
+        assertEquals(23L, version)
         fixture.repository(database).initialize()
         assertEquals(4, database.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().itemCount())
@@ -130,7 +130,7 @@ class Migration1To2Test {
         kotlin.test.assertNotNull(profile)
         assertEquals(SchemaDatabaseFixture.PROFILE_ID, profile.id)
         assertEquals(50L, recovered.walletDao().balance(profile.id))
-        assertEquals(22L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(23L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }

@@ -57,7 +57,7 @@ class Migration2To3Test {
         assertEquals(80L, database.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
         assertEquals(4, database.walletDao().history(SchemaDatabaseFixture.V2_PROFILE).size)
         assertEquals(0, database.itemConsumptionDao().count())
-        assertEquals(22L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(23L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
         database.close()
         val reopened = fixture.open()
         assertEquals(80L, reopened.walletDao().balance(SchemaDatabaseFixture.V2_PROFILE))
@@ -74,7 +74,7 @@ class Migration2To3Test {
         assertEquals(SchemaDatabaseFixture.CREATED_AT, profile.createdAt)
         assertEquals(1, database.walletDao().count())
         assertEquals(50L, database.walletDao().balance(profile.id))
-        assertEquals(22L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(23L, database.useWriterConnection { it.longOf("PRAGMA user_version") })
     }
 
     @Test
@@ -137,7 +137,7 @@ class Migration2To3Test {
         assertEquals(80L, recovered.walletDao().balance("profile-v2"))
         assertEquals(null, recovered.inventoryDao().quantity("profile-v2", "food_cookie"))
         assertEquals(80L, recovered.walletDao().balance("profile-v2"))
-        assertEquals(22L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
+        assertEquals(23L, recovered.useWriterConnection { it.longOf("PRAGMA user_version") })
         recovered.close()
     }
 }
