@@ -14,7 +14,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
-import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatNotice
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.home.ChatSheet
@@ -78,7 +77,7 @@ class Wp6GoldenTest {
             key(v, dark, scale, specimen) {
                 AsaTheme(darkTheme = dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        ChatSheet(state, {}, {}, {}, {}, {}, {}, {}, {})
+                        ChatSheet(state, {}, {}, {}, {}, {}, {})
                     }
                 }
             }
@@ -95,17 +94,7 @@ class Wp6GoldenTest {
     fun chatStates_360And411_lightDark_100And200() = matrix { v, d, s ->
         chat(v, d, s, "chat_empty", ChatPanelState())
         chat(v, d, s, "chat_waiting", ChatPanelState(lines = lines.take(1), sending = true, draft = "câu tiếp"))
-        chat(
-            v, d, s, "chat_online_fallback",
-            ChatPanelState(
-                lines = lines,
-                onlineAvailable = true,
-                mode = ChatMode.ONLINE,
-                consentGiven = true,
-                notice = ChatNotice.OFFLINE,
-                canRetry = true,
-            ),
-        )
+        chat(v, d, s, "chat_reply", ChatPanelState(lines = lines, onlineAvailable = true))
         chat(v, d, s, "chat_error", ChatPanelState(lines = lines.take(1), notice = ChatNotice.SEND_FAILED, canRetry = true))
         chat(
             v, d, s, "chat_action_card",
@@ -118,8 +107,6 @@ class Wp6GoldenTest {
                     ),
                 ),
                 onlineAvailable = true,
-                mode = ChatMode.ONLINE,
-                consentGiven = true,
             ),
         )
         chat(
@@ -130,8 +117,6 @@ class Wp6GoldenTest {
                     ChatMessage("a3", "assistant", "Dạ, em nhớ rồi nha anh Tuấn!", 2L),
                 ),
                 onlineAvailable = true,
-                mode = ChatMode.ONLINE,
-                consentGiven = true,
                 memoryNotes = mapOf(
                     "a3" to listOf(
                         io.github.tavantuan24.asalife.feature.chat.ChatMemoryNoteUi(
@@ -142,11 +127,6 @@ class Wp6GoldenTest {
                     ),
                 ),
             ),
-        )
-        chat(
-            v, d, s, "chat_consent",
-            ChatPanelState(onlineAvailable = true, draft = "chào", privacyPrompt = true, pendingSend = true),
-            tag = "chat_privacy_sheet",
         )
     }
 
@@ -165,9 +145,7 @@ class Wp6GoldenTest {
                         chat = SettingsChatState(
                             autoRead = false,
                             onlineAvailable = false,
-                            mode = ChatMode.OFFLINE,
                             shareProfile = false,
-                            consentGiven = false,
                             deleteOutcome = io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome.LOCAL_ONLY,
                         ),
                         showProfile = true,

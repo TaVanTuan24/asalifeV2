@@ -334,12 +334,8 @@ fun AppNavGraph(
                     onChatDraftChange = chatViewModel::onDraftChange,
                     onChatSend = chatViewModel::send,
                     onChatRetry = chatViewModel::retry,
-                    onChatAcceptPrivacy = chatViewModel::acceptPrivacy,
-                    onChatDismissPrivacy = chatViewModel::dismissPrivacy,
                     onChatSpeak = chatViewModel::speak,
                     onChatStopSpeech = chatViewModel::stopSpeech,
-                    onChatRequestOnline = { chatViewModel.requestOnline(sendAfterConsent = true) },
-                    onChatUseOffline = chatViewModel::useOffline,
                     chatActions = ChatActionCallbacks(
                         onConfirm = chatViewModel::confirmAction,
                         onDismiss = chatViewModel::dismissAction,
@@ -478,24 +474,14 @@ fun AppNavGraph(
                     SettingsChatState(
                         autoRead = state.autoRead,
                         onlineAvailable = state.onlineAvailable,
-                        mode = state.mode,
                         shareProfile = state.shareProfile,
-                        consentGiven = state.consentGiven,
                         deleteOutcome = state.deleteOutcome,
-                        consentPrompt = state.privacyPrompt,
                         preferencesStatus = state.preferencesStatus,
-                        onlineSelected = state.onlineSelected,
-                        serverHistoryMayExist = state.serverHistoryMayExist,
-                        serverHistoryScopeKnown = state.serverHistoryScopeKnown,
                     )
                 }
                 val chatSettingsCallbacks = SettingsChatCallbacks(
                     onAutoRead = { enabled -> chatViewModel?.setAutoRead(enabled) },
                     onDelete = { chatViewModel?.deleteHistory() },
-                    onResolveServerHistory = { chatViewModel?.resolveServerHistoryScope() },
-                    onOnline = { on ->
-                        if (on) chatViewModel?.requestOnline(sendAfterConsent = false) else chatViewModel?.useOffline()
-                    },
                     onShareProfile = { on -> chatViewModel?.setShareProfile(on) },
                     onRetryPreferences = { chatViewModel?.retryChatPreferences() },
                 )
@@ -515,11 +501,7 @@ fun AppNavGraph(
                         onPersonalityChange = null,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
-                        onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,
-                        onChatOnline = chatSettingsCallbacks.onOnline,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
-                        onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
-                        onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         onChatRetryPreferences = chatSettingsCallbacks.onRetryPreferences,
                         appVersion = container.appVersion,
                         wallpaperSettings = container.wallpaperSettings,
@@ -580,11 +562,7 @@ fun AppNavGraph(
                         onPersonalityCustomSave = viewModel::setPersonalityCustom,
                         onChatAutoRead = chatSettingsCallbacks.onAutoRead,
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
-                        onResolveServerHistory = chatSettingsCallbacks.onResolveServerHistory,
-                        onChatOnline = chatSettingsCallbacks.onOnline,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
-                        onChatAcceptConsent = { chatViewModel?.acceptOnlineFromSettings() },
-                        onChatDeclineConsent = { chatViewModel?.dismissPrivacy() },
                         onChatRetryPreferences = chatSettingsCallbacks.onRetryPreferences,
                         showProfile = true,
                         displayName = displayName,
@@ -1264,8 +1242,6 @@ private fun CornerDestination(
 private class SettingsChatCallbacks(
     val onAutoRead: (Boolean) -> Unit,
     val onDelete: () -> Unit,
-    val onResolveServerHistory: () -> Unit,
-    val onOnline: (Boolean) -> Unit,
     val onShareProfile: (Boolean) -> Unit,
     val onRetryPreferences: () -> Unit,
 )

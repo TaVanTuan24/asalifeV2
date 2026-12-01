@@ -186,8 +186,10 @@ class Wp3TodayUiTest {
             composeRule.onNodeWithText("Mình ở đây", substring = true).assertIsDisplayed()
             composeRule.onNodeWithTag("home_chat").performClick()
             composeRule.onNodeWithTag("chat_sheet").assertIsDisplayed()
-            assertEquals("paused", motionGate())
-            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            // Asa stays on screen behind the chat; the sprite stands still there (no motion clock).
+            assertTrue(composeRule.onAllNodesWithTag("asa_motion").fetchSemanticsNodes().isEmpty())
+            // The chat dialog takes Back itself; the activity's dispatcher never closed it, so close it here.
+            composeRule.onNodeWithTag("chat_sheet_close").performClick()
             composeRule.waitForIdle()
             RuntimeEnvironment.setQualifiers("w411dp-h891dp-xxhdpi")
             setDurationScale(0f)

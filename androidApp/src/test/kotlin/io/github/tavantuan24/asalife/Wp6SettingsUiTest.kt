@@ -33,7 +33,6 @@ import io.github.tavantuan24.asalife.app.theme.AsaThemeChoice
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome
-import io.github.tavantuan24.asalife.feature.chat.ChatMode
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
@@ -65,16 +64,12 @@ class Wp6SettingsUiTest {
 
     private fun chat(
         online: Boolean = false,
-        consent: Boolean = false,
         outcome: ChatDeleteOutcome? = null,
     ) = SettingsChatState(
         autoRead = false,
         onlineAvailable = online,
-        mode = ChatMode.OFFLINE,
         shareProfile = false,
-        consentGiven = consent,
         deleteOutcome = outcome,
-        serverHistoryMayExist = online && consent,
     )
 
     private fun showSettings(chat: SettingsChatState?, onDelete: () -> Unit = {}, onOpenMemory: () -> Unit = {}) {
@@ -138,7 +133,8 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithTag("open_settings").performClick()
         composeRule.wp5WaitForTag("settings_personality_CHEERFUL")
         composeRule.onNodeWithTag("settings_personality_CHEERFUL").assertIsSelected()
-        composeRule.onNodeWithTag("settings_personality_offline").performScrollTo().assertIsDisplayed()
+        // Chat is always online with a server, so there is no "turn online on" note.
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_personality_offline")).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("settings_personality_GENTLE").performScrollTo().performClick().assertIsSelected()
         composeRule.onNodeWithTag("settings_personality_desc").assertTextContains("hỏi han cảm xúc", substring = true)
         composeRule.onNodeWithTag("settings_personality_CUSTOM").performScrollTo().performClick().assertIsSelected()
@@ -212,7 +208,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
-                    chat = chat(online = true, consent = true, outcome = outcome),
+                    chat = chat(online = true, outcome = outcome),
                     onChatDeleteHistory = { deletes += 1 },
                 )
             }
@@ -345,104 +341,19 @@ class Wp6SettingsUiTest {
     fun dataSection_listsWhatIsSent_onlyWhenOnlineExists() {
         showSettings(chat(online = false))
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
-        composeRule.onNodeWithText("Bản này chỉ trò chuyện ngoại tuyến. Không có tin nhắn nào rời khỏi máy.").assertIsDisplayed()
-        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_online")).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText("Bản này chưa có máy chủ trò chuyện nên Asa chưa trả lời được. Không có tin nhắn nào rời khỏi máy.").assertIsDisplayed()
         assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_share_profile")).fetchSemanticsNodes().isEmpty())
         showSettings(chat(online = true))
-        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
+        // Chat is always online: no switch, only the disclosure of what is sent.
+        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_online")).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
         // Whether and what gets sent is a privacy disclosure: it stays on screen, not behind a (!).
-        composeRule.onNodeWithText("Khi tắt, Asa chỉ dùng câu trả lời có sẵn trên máy và không gửi gì ra ngoài.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_chat_online_note").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Asa luôn trò chuyện trực tuyến", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Gửi giới tính, tuổi, nghề nghiệp và ghi chú lịch khi trò chuyện trực tuyến.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
         composeRule.onNodeWithText("tên Asa gọi bạn", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("máy chủ không lưu lại", substring = true).assertIsDisplayed()
-        // Turning online on from here shows the consent in place.
-        var accepted = 0
-        var declined = 0
-        composeRule.activity.setContent {
-            AsaV2Theme(darkTheme = false) {
-                SettingsScreen(
-                    soundEnabled = true,
-                    onSoundChange = {},
-                    onBack = {},
-                    chat = chat(online = true).copy(consentPrompt = true),
-                    onChatAcceptConsent = { accepted += 1 },
-                    onChatDeclineConsent = { declined += 1 },
-                )
-            }
-        }
-        composeRule.onNodeWithText("Gửi tin nhắn trực tuyến?").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_chat_consent_decline").performClick()
-        composeRule.onNodeWithTag("settings_chat_consent_accept").performClick()
-        assertEquals(1, declined)
-        assertEquals(1, accepted)
-    }
-
-    @Test
-    @Config(sdk = [36], application = RecordingHomeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
-    fun onlineConsent_withRetainedChatDraft_doesNotSend() = consentEnablesOnly("nháp giữ")
-
-    @Test
-    @Config(sdk = [36], application = RecordingHomeApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
-    fun onlineConsent_withEmptyChatDraft_doesNotSend() = consentEnablesOnly("")
-
-    /** Accepting online chat in Settings only stores the choice: no gateway call, no new transcript line. */
-    private fun consentEnablesOnly(draft: String) {
-        val app = ApplicationProvider.getApplicationContext<RecordingHomeApplication>()
-        try {
-            Locale.setDefault(Locale.forLanguageTag("vi-VN"))
-            composeRule.wp5WaitForTag("open_settings")
-            if (draft.isNotEmpty()) {
-                composeRule.onNodeWithTag("home_chat").performClick()
-                composeRule.wp5WaitForTag("chat_input")
-                composeRule.onNodeWithTag("chat_input").performTextInput(draft)
-                composeRule.onNodeWithTag("chat_sheet_close").performClick()
-                composeRule.waitUntil(10_000) {
-                    composeRule.onAllNodes(hasTestTag("chat_sheet")).fetchSemanticsNodes().isEmpty()
-                }
-            }
-            composeRule.onNodeWithTag("open_settings").performClick()
-            composeRule.wp5WaitForTag("settings_chat_online")
-            composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff().performClick()
-            // No consent dialog any more: the switch turns online on directly.
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodes(hasTestTag("settings_chat_online") and androidx.compose.ui.test.isOn()).fetchSemanticsNodes().isNotEmpty()
-            }
-            assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty())
-            composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOn()
-            val deadline = System.nanoTime() + 10_000_000_000L
-            var storedOnline = false
-            var storedVersion = 0
-            while (System.nanoTime() < deadline) {
-                org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
-                composeRule.waitForIdle()
-                val stored = runBlocking {
-                    val database = app.ownedContainer.database
-                    val id = database.profileDao().findProfile()!!.id
-                    database.settingsDao().chatOnline(id) to database.settingsDao().chatConsentVersion(id)
-                }
-                storedOnline = stored.first == true
-                storedVersion = stored.second ?: 0
-                if (storedOnline && storedVersion == CHAT_CONSENT_VERSION) break
-            }
-            assertTrue(storedOnline)
-            assertEquals(CHAT_CONSENT_VERSION, storedVersion)
-            assertTrue(app.calls.none { it.startsWith("chat.") }, "gateway calls: " + app.calls)
-            composeRule.onNodeWithTag("settings_back").performClick()
-            composeRule.wp5WaitForTag("open_settings")
-            composeRule.onNodeWithTag("home_chat").performClick()
-            composeRule.wp5WaitForTag("chat_input")
-            assertEquals(draft, composeRule.onNodeWithTag("chat_input").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
-            composeRule.onNodeWithTag("chat_greeting").assertIsDisplayed()
-            composeRule.onNodeWithTag("chat_mode").assertTextContains("Trực tuyến")
-            assertTrue(composeRule.onAllNodes(hasTestTag("chat_typing")).fetchSemanticsNodes().isEmpty())
-            val lines = runBlocking { app.ownedContainer.database.chatDao().all() }
-            assertEquals(emptyList(), lines.map { it.content })
-            assertTrue(app.calls.none { it.startsWith("chat.") }, "gateway calls: " + app.calls)
-        } finally {
-            app.restoreNetwork()
-        }
     }
 
     @Test
@@ -455,9 +366,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
-                    chat = chat(online = true, consent = true).copy(
-                        mode = ChatMode.OFFLINE,
-                        onlineSelected = false,
+                    chat = chat(online = true).copy(
                         shareProfile = false,
                         preferencesStatus = ChatPreferencesStatus.UNSAVED,
                     ),
@@ -467,7 +376,6 @@ class Wp6SettingsUiTest {
         }
         composeRule.onNodeWithTag("settings_chat_prefs_unsaved").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Chưa lưu được lựa chọn trò chuyện.").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("settings_chat_prefs_retry").performScrollTo().assertTextEquals("Thử lại").performClick()
         assertEquals(1, retries)
@@ -482,9 +390,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
-                    chat = chat(online = true, consent = true).copy(
-                        mode = ChatMode.OFFLINE,
-                        onlineSelected = false,
+                    chat = chat(online = true).copy(
                         shareProfile = false,
                         preferencesStatus = ChatPreferencesStatus.SAVING,
                     ),
@@ -496,78 +402,8 @@ class Wp6SettingsUiTest {
         composeRule.onNodeWithTag("settings_chat_prefs_saving").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
         )
-        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
         assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_prefs_unsaved")).fetchSemanticsNodes().isEmpty())
-    }
-
-    @Test
-    fun legacyServerHistory_isMentionedAndDeletedWithoutNewConsent() {
-        var deletes = 0
-        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
-        composeRule.activity.setContent {
-            AsaV2Theme(darkTheme = false) {
-                SettingsScreen(
-                    soundEnabled = true,
-                    onSoundChange = {},
-                    onBack = {},
-                    chat = chat(online = true, consent = false).copy(serverHistoryMayExist = true),
-                    onChatDeleteHistory = { deletes += 1 },
-                )
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
-        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
-        composeRule.onNodeWithText("Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
-        assertEquals(1, deletes)
-        composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
-        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_consent")).fetchSemanticsNodes().isEmpty())
-        assertTrue(composeRule.onAllNodes(hasText("Đồng ý và gửi")).fetchSemanticsNodes().isEmpty())
-    }
-
-    @Test
-    fun unknownServerHistory_confirmsOnlyAfterScopeIsKnown() {
-        var known by mutableStateOf(false)
-        var remote by mutableStateOf(false)
-        var resolves = 0
-        var deletes = 0
-        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
-        composeRule.activity.setContent {
-            AsaV2Theme(darkTheme = false) {
-                SettingsScreen(
-                    soundEnabled = true,
-                    onSoundChange = {},
-                    onBack = {},
-                    chat = chat(online = true, consent = false).copy(
-                        serverHistoryMayExist = remote,
-                        serverHistoryScopeKnown = known,
-                    ),
-                    onChatDeleteHistory = { deletes += 1 },
-                    onResolveServerHistory = {
-                        resolves += 1
-                        known = true
-                        remote = true
-                    },
-                )
-            }
-        }
-        composeRule.onNodeWithTag("settings_chat_delete_scope_unknown").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Chưa kiểm tra được lịch sử trên máy chủ. Thử lại.").assertIsDisplayed()
-        assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_delete_dialog")).fetchSemanticsNodes().isEmpty())
-        assertTrue(
-            composeRule.onAllNodes(hasText("yêu cầu máy chủ", substring = true)).fetchSemanticsNodes().isEmpty(),
-        )
-        composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        assertEquals(1, resolves)
-        assertEquals(0, deletes)
-        composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
-        composeRule.onNodeWithText("Ứng dụng cũng sẽ yêu cầu máy chủ xóa lịch sử trò chuyện trực tuyến.").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
-        assertEquals(1, deletes)
     }
 
     @Test
@@ -580,7 +416,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
-                    chat = chat(online = true, consent = true, outcome = ChatDeleteOutcome.LOCAL_FAILED),
+                    chat = chat(online = true, outcome = ChatDeleteOutcome.LOCAL_FAILED),
                     onChatDeleteHistory = { retries += 1 },
                 )
             }

@@ -51,8 +51,6 @@ class ChatSheetImeTest {
                         onDraftChange = {},
                         onSend = {},
                         onRetry = {},
-                        onAcceptPrivacy = {},
-                        onDismissPrivacy = {},
                         onSpeak = {},
                         onStopSpeech = {},
                     )
@@ -88,8 +86,6 @@ class ChatSheetImeTest {
                         onDraftChange = {},
                         onSend = {},
                         onRetry = {},
-                        onAcceptPrivacy = {},
-                        onDismissPrivacy = {},
                         onSpeak = {},
                         onStopSpeech = {},
                     )

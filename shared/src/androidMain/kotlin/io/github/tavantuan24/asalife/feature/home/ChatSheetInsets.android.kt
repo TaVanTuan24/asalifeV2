@@ -93,7 +93,11 @@ internal actual fun rememberChatSheetInsets(): ChatSheetInsetPadding {
     // Runs after Dialog's own SideEffect, which would otherwise put
     // ADJUST_NOTHING back on every recomposition.
     SideEffect {
-        dialogWindow(view)?.let { ensureChatSheetAdjustResize(it) }
+        dialogWindow(view)?.let {
+            ensureChatSheetAdjustResize(it)
+            // Asa stays on screen behind the chat, so the platform dim must not grey her out.
+            it.setDimAmount(0f)
+        }
     }
     val reported = chatSheetReportedBottomPx(
         dialogImePx = maxOf(composeIme, geometry.dialogIme),
