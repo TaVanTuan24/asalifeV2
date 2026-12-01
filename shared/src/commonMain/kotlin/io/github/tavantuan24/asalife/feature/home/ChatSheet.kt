@@ -442,7 +442,7 @@ private fun StoryBox(
                         last.action?.let { action ->
                             ActionCard(last.id, action, state.actionStates[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
                         }
-                        MemoryNotes(last.id, state.memoryNotes[last.id], actions)
+                        MemoryNotes(last.id, state.memoryNotes[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
                     }
                     else -> ChatGreeting()
                 }
@@ -584,7 +584,12 @@ data class ChatActionCallbacks(
 
 /** What a reply did to Asa's memory, under the reply; a saved one can be taken back with Bỏ. */
 @Composable
-private fun MemoryNotes(messageId: String, notes: List<ChatMemoryNoteUi>?, actions: ChatActionCallbacks) {
+private fun MemoryNotes(
+    messageId: String,
+    notes: List<ChatMemoryNoteUi>?,
+    actions: ChatActionCallbacks,
+    modifier: Modifier = Modifier.padding(start = 48.dp).widthIn(max = 300.dp),
+) {
     notes?.forEach { ui ->
         val note = ui.note
         val text = when (note) {
@@ -600,7 +605,7 @@ private fun MemoryNotes(messageId: String, notes: List<ChatMemoryNoteUi>?, actio
             ChatMemoryNote.Full -> stringResource(Res.string.chat_memory_full)
         }
         Row(
-            modifier = Modifier.padding(start = 48.dp).widthIn(max = 300.dp).testTag("chat_memory_note"),
+            modifier = modifier.testTag("chat_memory_note"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
