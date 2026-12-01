@@ -308,7 +308,8 @@ class Wp6SettingsUiTest {
         showSettings(chat(online = true))
         composeRule.onNodeWithTag("settings_chat_online").performScrollTo().assertIsOff()
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
-        // What the share switch sends is a privacy disclosure: it stays on screen, not behind a (!).
+        // Whether and what gets sent is a privacy disclosure: it stays on screen, not behind a (!).
+        composeRule.onNodeWithText("Khi tắt, Asa chỉ dùng câu trả lời có sẵn trên máy và không gửi gì ra ngoài.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Gửi giới tính, tuổi, nghề nghiệp và ghi chú lịch khi trò chuyện trực tuyến.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
         composeRule.onNodeWithText("tên Asa gọi bạn", substring = true).assertIsDisplayed()
