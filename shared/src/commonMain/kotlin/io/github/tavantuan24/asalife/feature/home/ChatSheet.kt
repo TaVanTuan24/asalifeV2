@@ -71,6 +71,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
+import io.github.tavantuan24.asalife.art.AsaSpriteRegistry
+import io.github.tavantuan24.asalife.art.spriteScale
 import io.github.tavantuan24.asalife.domain.chat.ChatAction
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
 import io.github.tavantuan24.asalife.domain.chat.chatActionCard
@@ -121,9 +123,19 @@ import org.jetbrains.compose.resources.stringResource
  * Where Asa's chin sits in her drawing, which is fitted (aspect kept, centred) into the chat stage.
  * Faded lines start below it, so they may cross her body but never her face.
  */
-data class ChatAsaFigure(val heightPerWidth: Float, val chinFraction: Float) {
-    /** The chin's distance from the top of a [width] x [height] stage. */
+data class ChatAsaFigure(
+    val heightPerWidth: Float,
+    val chinFraction: Float,
+    /** Drawn by AsaCharacter: pixel-art scale (spriteScale) and feet on the stage's bottom edge. */
+    val pixelSprite: Boolean = false,
+) {
+    /** The chin's distance from the top of a [width] x [height] stage, in the same units. */
     fun chinY(width: Float, height: Float): Float {
+        if (pixelSprite) {
+            val bodyFrame = AsaSpriteRegistry.BODY_HEIGHT.toFloat()
+            val body = bodyFrame * spriteScale(width, height, AsaSpriteRegistry.FRAME_WIDTH.toFloat(), bodyFrame)
+            return height - (1f - chinFraction) * body
+        }
         val drawn = minOf(height, width * heightPerWidth)
         return (height - drawn) / 2f + chinFraction * drawn
     }
@@ -149,8 +161,8 @@ data class ChatAsaFigure(val heightPerWidth: Float, val chinFraction: Float) {
         /** asa.moc3 canvas is 864x1152 for every outfit; her chin is at 16% of it (measured on Pixel 7a). */
         val Live2D = ChatAsaFigure(1152f / 864f, 0.16f)
 
-        /** Square chibi sprite frame; the big head puts the chin near 40%. */
-        val Sprite = ChatAsaFigure(1f, 0.40f)
+        /** 384px chibi body frame; the big head puts the chin near 40% of it. */
+        val Sprite = ChatAsaFigure(1f, 0.40f, pixelSprite = true)
     }
 }
 

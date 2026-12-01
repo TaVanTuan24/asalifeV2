@@ -228,8 +228,11 @@ class ChatSheetInsetsTest {
         assertEquals(0.16f * 300f, live2d.chinY(width = 1080f, height = 300f), 0.01f)
         // Tall stage: the canvas fills the width (1440px tall) and is centred, 60px down.
         assertEquals(60f + 0.16f * 1440f, live2d.chinY(width = 1080f, height = 1560f), 0.01f)
-        // The square sprite in a wide stage: fills the height.
-        assertEquals(0.40f * 500f, ChatAsaFigure.Sprite.chinY(width = 1080f, height = 500f), 0.01f)
+        // The sprite stands on the stage's bottom edge at spriteScale: 500/448 here, a 428.6px body.
+        val body = 384f * (500f / 448f)
+        assertEquals(500f - 0.60f * body, ChatAsaFigure.Sprite.chinY(width = 1080f, height = 500f), 0.05f)
+        // A roomy stage snaps to a whole pixel scale (2x), so the chibi is smaller and sits lower.
+        assertEquals(1000f - 0.60f * 768f, ChatAsaFigure.Sprite.chinY(width = 1080f, height = 1000f), 0.05f)
     }
 
     @Test
