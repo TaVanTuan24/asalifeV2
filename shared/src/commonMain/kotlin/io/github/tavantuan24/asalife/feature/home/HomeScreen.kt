@@ -34,6 +34,15 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.TransformOrigin
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -241,19 +250,33 @@ private fun HomeContent(
                     .padding(start = AsaSpacing.md, top = AsaSpacing.md, end = AsaSpacing.md * 2 + 48.dp)
                     .onSizeChanged { hudHeight = with(density) { it.height.toDp() } },
             )
-            character?.bubbleLine?.let { line ->
-                // At large font the HUD pushes Asa down and a tall bubble below it would cover her face,
-                // so the bubble moves to the floor, above the chat button.
-                DialogueBubble(
-                    line,
-                    if (largeHud) {
-                        Modifier.align(Alignment.BottomCenter)
-                            .padding(start = AsaSpacing.md, end = AsaSpacing.md, bottom = AsaSpacing.md + 64.dp + AsaSpacing.sm)
+            // At large font the HUD pushes Asa down and a tall bubble below it would cover her face,
+            // so the bubble moves to the floor, above the chat button.
+            val bubblePlace = if (largeHud) {
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(start = AsaSpacing.md, end = AsaSpacing.md, bottom = AsaSpacing.md + 64.dp + AsaSpacing.sm)
+            } else {
+                Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                    .padding(top = 72.dp, start = AsaSpacing.md, end = AsaSpacing.md)
+            }
+            // The bubble pops out toward Asa, swaps lines with a crossfade and fades away.
+            val bubbleMotion = io.github.tavantuan24.asalife.app.components.rememberMotionOn()
+            AnimatedContent(
+                targetState = character?.bubbleLine,
+                modifier = bubblePlace,
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
+                    if (!bubbleMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
                     } else {
-                        Modifier.align(Alignment.TopCenter).statusBarsPadding()
-                            .padding(top = 72.dp, start = AsaSpacing.md, end = AsaSpacing.md)
-                    },
-                )
+                        val origin = TransformOrigin(0.5f, if (largeHud) 0f else 1f)
+                        (fadeIn(tween(AsaMotionSpec.STANDARD)) + scaleIn(tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing), 0.85f, origin)) togetherWith
+                            fadeOut(tween(AsaMotionSpec.QUICK))
+                    }
+                },
+                label = "asa_bubble",
+            ) { line ->
+                if (line != null) DialogueBubble(line, Modifier)
             }
             Box(
                 Modifier

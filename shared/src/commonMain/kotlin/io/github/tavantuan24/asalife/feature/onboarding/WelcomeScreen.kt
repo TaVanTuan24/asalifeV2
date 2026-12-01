@@ -1,5 +1,11 @@
 package io.github.tavantuan24.asalife.feature.onboarding
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
+import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -329,19 +335,19 @@ private fun WelcomeChat(expanded: Boolean, showArt: Boolean) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = if (showArt) Alignment.End else Alignment.Start,
         ) {
-            ChatBubble(intro, AsaBubbleFirst, strong = true, heading = !expanded)
+            ChatBubble(intro, AsaBubbleFirst, strong = true, heading = !expanded, order = 0)
             if (expanded) {
-                ChatBubble(ask, AsaBubbleLast, heading = true)
+                ChatBubble(ask, AsaBubbleLast, heading = true, order = 1)
             } else {
-                ChatBubble(values, AsaBubbleMiddle)
-                ChatBubble(ask, AsaBubbleLast)
+                ChatBubble(values, AsaBubbleMiddle, order = 1)
+                ChatBubble(ask, AsaBubbleLast, order = 2)
             }
         }
     }
     if (expanded) {
         // The user's half of the conversation sits on the right, under Asa's question.
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            ChatBubble(nameReply, UserBubble, fromUser = true)
+            ChatBubble(nameReply, UserBubble, fromUser = true, order = 2)
         }
     }
 }
@@ -353,8 +359,18 @@ private fun ChatBubble(
     strong: Boolean = false,
     heading: Boolean = false,
     fromUser: Boolean = false,
+    order: Int = 0,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val motionOn = rememberMotionOn()
+    // Asa's lines arrive one after another, like messages, each rising a little as it fades in.
+    val shown = remember { MutableTransitionState(!motionOn).apply { targetState = true } }
+    val delay = order * BUBBLE_STAGGER_MS
+    AnimatedVisibility(
+        visibleState = shown,
+        enter = fadeIn(AsaMotionSpec.spec(motionOn, AsaMotionSpec.GENTLE, delay)) +
+            slideInVertically(AsaMotionSpec.spec(motionOn, AsaMotionSpec.GENTLE, delay)) { it / 3 },
+    ) {
     val container: Color = if (fromUser) scheme.primary else scheme.surface
     val content: Color = if (fromUser) scheme.onPrimary else scheme.onSurface
     Text(
@@ -369,7 +385,10 @@ private fun ChatBubble(
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .then(if (heading) Modifier.semantics { heading() } else Modifier),
     )
+    }
 }
+
+private const val BUBBLE_STAGGER_MS = 450
 
 @Composable
 private fun WelcomeNameField(

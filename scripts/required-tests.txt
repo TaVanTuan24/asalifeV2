@@ -1096,3 +1096,4 @@ app io.github.tavantuan24.asalife.Wp6ChatUiTest|history_listsEveryLineUnfaded_an
 app io.github.tavantuan24.asalife.Wp6ChatUiTest|failedReply_thenResend_staysOneTurn
 shared io.github.tavantuan24.asalife.feature.home.ChatSheetInsetsTest|asaChin_isFoundForTallAndShortStages
 shared io.github.tavantuan24.asalife.feature.home.ChatSheetInsetsTest|asaMove_fitsTheHomeStageIntoTheChatArea
+app io.github.tavantuan24.asalife.MotionPassUiTest|coins_countUpToTheNewTotal_andStartAtTheFirstValue
