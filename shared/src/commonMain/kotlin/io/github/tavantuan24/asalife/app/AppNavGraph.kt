@@ -28,6 +28,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
+import androidx.navigation.NavBackStackEntry
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -149,10 +159,15 @@ fun AppNavGraph(
             }
         },
     ) { innerPadding ->
+        val motionOn = io.github.tavantuan24.asalife.app.components.rememberMotionOn()
         NavHost(
             navController = navController,
             startDestination = Startup,
             modifier = Modifier.fillMaxSize().testTag("app_nav_host"),
+            enterTransition = { asaEnter(motionOn, pop = false) },
+            exitTransition = { asaExit(motionOn, pop = false) },
+            popEnterTransition = { asaEnter(motionOn, pop = true) },
+            popExitTransition = { asaExit(motionOn, pop = true) },
         ) {
             composable<Startup> {
                 val viewModel = viewModel { StartupViewModel(container.profileRepository, container.settingsRepository) }
@@ -796,6 +811,42 @@ private fun returnFromOverlaySettings(
     if (!container.overlayPermissions.current().canDrawOverlays) return
     navController.popBackStack()
     floatingViewModel?.onResume()
+}
+
+/**
+ * Tab to tab: a quick fade with a small nudge toward the tab's side of the bar. Into a screen
+ * (Cài đặt, an editor): it slides in from the right, and Back slides it out again.
+ */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.asaEnter(motionOn: Boolean, pop: Boolean): EnterTransition {
+    if (!motionOn) return EnterTransition.None
+    val from = initialState.destination.toAppTab()
+    val to = targetState.destination.toAppTab()
+    val fade = fadeIn(tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing))
+    return when {
+        initialState.destination.hasRoute<Startup>() -> fade
+        from != null && to != null -> {
+            val side = if (to.ordinal >= from.ordinal) 1 else -1
+            fade + slideInHorizontally(tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing)) { side * it / 12 }
+        }
+        pop -> fade + slideInHorizontally(tween(AsaMotionSpec.GENTLE, easing = AsaMotionSpec.Easing)) { -it / 6 }
+        else -> fade + slideInHorizontally(tween(AsaMotionSpec.GENTLE, easing = AsaMotionSpec.Easing)) { it }
+    }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.asaExit(motionOn: Boolean, pop: Boolean): ExitTransition {
+    if (!motionOn) return ExitTransition.None
+    val from = initialState.destination.toAppTab()
+    val to = targetState.destination.toAppTab()
+    val fade = fadeOut(tween(AsaMotionSpec.QUICK, easing = AsaMotionSpec.Easing))
+    return when {
+        initialState.destination.hasRoute<Startup>() -> fade
+        from != null && to != null -> {
+            val side = if (to.ordinal >= from.ordinal) 1 else -1
+            fade + slideOutHorizontally(tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing)) { -side * it / 12 }
+        }
+        pop -> fade + slideOutHorizontally(tween(AsaMotionSpec.GENTLE, easing = AsaMotionSpec.Easing)) { it }
+        else -> fade + slideOutHorizontally(tween(AsaMotionSpec.GENTLE, easing = AsaMotionSpec.Easing)) { -it / 6 }
+    }
 }
 
 private fun NavDestination?.toAppTab(): AppTab? = when {

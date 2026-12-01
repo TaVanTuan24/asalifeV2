@@ -57,7 +57,7 @@ internal fun HomeHud(
     ) {
         HudChip(
             icon = "icon_asa_coin_256",
-            text = stringResource(Res.string.home_coins, coins.toString()),
+            text = stringResource(Res.string.home_coins, io.github.tavantuan24.asalife.app.components.animatedCount(coins).toString()),
             container = AsaDesign.colors.warning.container,
             content = AsaDesign.colors.warning.onContainer,
             clickLabel = stringResource(Res.string.home_open_corner),

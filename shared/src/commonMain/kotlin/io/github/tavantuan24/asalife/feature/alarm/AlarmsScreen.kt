@@ -1,5 +1,10 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.items
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
+import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -125,6 +130,7 @@ fun AlarmsScreen(
             }
         },
     ) { padding ->
+        val motionOn = rememberMotionOn()
         LazyColumn(
             // The list ends above the pinned buttons, so a status row in the middle never scrolls under them.
             modifier = Modifier
@@ -174,8 +180,17 @@ fun AlarmsScreen(
                     )
                 }
             }
-            items(state.alarms.size) { index ->
-                AlarmRow(state.alarms[index], state.supported, onToggle, onEdit)
+            // Keyed: an added, removed or re-sorted alarm slides and fades instead of the list jumping.
+            items(state.alarms, key = { it.id }) { alarm ->
+                Box(
+                    Modifier.animateItem(
+                        fadeInSpec = if (motionOn) tween(AsaMotionSpec.STANDARD) else null,
+                        placementSpec = if (motionOn) tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing) else null,
+                        fadeOutSpec = if (motionOn) tween(AsaMotionSpec.QUICK) else null,
+                    ),
+                ) {
+                    AlarmRow(alarm, state.supported, onToggle, onEdit)
+                }
             }
             if (state.supported && onTrial != null) {
                 item {
@@ -288,7 +303,12 @@ private fun AlarmRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = AsaShapes.card,
-        color = if (alarm.enabled) scheme.surface else scheme.surfaceVariant,
+        // Switching an alarm on or off brightens or dims its card gradually.
+        color = animateColorAsState(
+            if (alarm.enabled) scheme.surface else scheme.surfaceVariant,
+            AsaMotionSpec.spec(rememberMotionOn()),
+            label = "alarm_card",
+        ).value,
         border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
         if (largeText) {

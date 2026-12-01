@@ -1,5 +1,8 @@
 package io.github.tavantuan24.asalife.feature.schedule
 
+import androidx.compose.animation.animateContentSize
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
+import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +33,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun WeeklyScheduleList(rules: List<ScheduleInterval>, onEdit: (String) -> Unit) {
     if (rules.isEmpty()) return
     Column(
-        Modifier.fillMaxWidth().testTag("schedule_weekly_list"),
+        // A rule added or removed grows or shrinks the list smoothly.
+        Modifier.fillMaxWidth().animateContentSize(AsaMotionSpec.spec(rememberMotionOn())).testTag("schedule_weekly_list"),
         verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
     ) {
         Text(

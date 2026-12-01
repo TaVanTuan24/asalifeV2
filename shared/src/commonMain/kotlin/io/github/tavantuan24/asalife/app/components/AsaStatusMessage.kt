@@ -1,5 +1,10 @@
 package io.github.tavantuan24.asalife.app.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +50,15 @@ fun AsaStatusMessage(
         AsaMessageTone.Error -> AsaDesign.colors.error
         AsaMessageTone.Info -> AsaDesign.colors.info
     }
+    val motionOn = rememberMotionOn()
+    // A message slides open and fades in where it appears, instead of popping into the layout.
+    val shown = remember { MutableTransitionState(!motionOn).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = shown,
+        modifier = Modifier.fillMaxWidth(),
+        enter = fadeIn(AsaMotionSpec.spec(motionOn)) + expandVertically(AsaMotionSpec.spec(motionOn), expandFrom = Alignment.Top),
+    ) {
+    // Callers' tags and padding stay on the message itself, as before.
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -63,6 +77,7 @@ fun AsaStatusMessage(
             color = colors.onContainer,
             modifier = Modifier.weight(1f),
         )
+    }
     }
 }
 

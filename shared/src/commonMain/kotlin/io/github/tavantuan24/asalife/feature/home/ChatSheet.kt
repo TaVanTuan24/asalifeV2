@@ -1,5 +1,22 @@
 package io.github.tavantuan24.asalife.feature.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
+import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -328,7 +345,13 @@ private fun FadingStream(lines: List<ChatMessage>, failedId: String?, modifier: 
     val fadePx = with(LocalDensity.current) { 64.dp.toPx() }
     // Lines the reader opened in full. An opened line can outgrow the stage, so the list scrolls then.
     var opened by remember { mutableStateOf(emptySet<String>()) }
+    val motionOn = rememberMotionOn()
+    val listState = rememberLazyListState()
+    // Keyed items keep their place by key, which would leave a new line below the edge; pin the newest.
+    val newest = lines.lastOrNull()?.id
+    LaunchedEffect(newest) { listState.requestScrollToItem(0) }
     LazyColumn(
+        state = listState,
         modifier = modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
@@ -344,10 +367,15 @@ private fun FadingStream(lines: List<ChatMessage>, failedId: String?, modifier: 
         userScrollEnabled = opened.isNotEmpty(),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
     ) {
-        // No keys: a key would keep the old newest line in place and push the new one off the bottom.
-        itemsIndexed(lines.asReversed()) { age, line ->
+        // Keys let a new line slide in and older ones glide up and fade as they age.
+        itemsIndexed(lines.asReversed(), key = { _, line -> line.id }) { age, line ->
             val open = line.id in opened
             StreamBubble(
+                modifier = Modifier.animateItem(
+                    fadeInSpec = if (motionOn) tween(AsaMotionSpec.STANDARD) else null,
+                    placementSpec = if (motionOn) tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing) else null,
+                    fadeOutSpec = if (motionOn) tween(AsaMotionSpec.QUICK) else null,
+                ),
                 line = line,
                 alpha = STREAM_ALPHAS[age],
                 failed = line.id == failedId,
@@ -359,14 +387,23 @@ private fun FadingStream(lines: List<ChatMessage>, failedId: String?, modifier: 
 }
 
 @Composable
-private fun StreamBubble(line: ChatMessage, alpha: Float, failed: Boolean, open: Boolean, onToggle: () -> Unit) {
+private fun StreamBubble(
+    line: ChatMessage,
+    alpha: Float,
+    failed: Boolean,
+    open: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val mine = line.role == "user"
+    val motionOn = rememberMotionOn()
+    val shownAlpha by animateFloatAsState(if (open) 1f else alpha, AsaMotionSpec.spec(motionOn), label = "line_fade")
     // A long earlier line shows two lines and "…"; a tap shows it all, unfaded, and a second tap folds it.
     var cut by remember(line.id) { mutableStateOf(false) }
     val expandLabel = stringResource(Res.string.chat_line_expand)
     val collapseLabel = stringResource(Res.string.chat_line_collapse)
     Row(
-        Modifier.fillMaxWidth().testTag("chat_line_" + line.id),
+        modifier.fillMaxWidth().testTag("chat_line_" + line.id),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
     ) {
         val shape = RoundedCornerShape(
@@ -378,7 +415,7 @@ private fun StreamBubble(line: ChatMessage, alpha: Float, failed: Boolean, open:
         Surface(
             modifier = Modifier
                 .widthIn(max = 280.dp)
-                .alpha(if (open) 1f else alpha)
+                .alpha(shownAlpha)
                 .then(
                     if (cut || open) {
                         // Clipped only when tappable, so the ripple keeps the bubble's shape and short lines keep their shadow.
@@ -395,7 +432,7 @@ private fun StreamBubble(line: ChatMessage, alpha: Float, failed: Boolean, open:
             color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             shadowElevation = if (alpha >= 1f || open) 3.dp else 0.dp,
         ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Column(Modifier.animateContentSize(AsaMotionSpec.spec(motionOn)).padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text(
                     line.content,
                     style = MaterialTheme.typography.bodyLarge,
@@ -448,9 +485,32 @@ private fun StoryBox(
                     .padding(start = 18.dp, end = 10.dp, top = 24.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val phase = when {
+                    state.sending -> "typing"
+                    failed -> "failed"
+                    last?.role == "assistant" -> "line:" + last.id
+                    else -> "greeting"
+                }
+                val motionOn = rememberMotionOn()
+                // A new reply rises in as the last one fades; the box grows to fit it.
+                AnimatedContent(
+                    targetState = phase,
+                    transitionSpec = {
+                        if (!motionOn) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            (fadeIn(tween(AsaMotionSpec.STANDARD, delayMillis = 60)) +
+                                slideInVertically(tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing)) { it / 6 }) togetherWith
+                                fadeOut(tween(AsaMotionSpec.QUICK))
+                        }
+                    },
+                    label = "story_box",
+                ) { shown ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val line = state.lines.firstOrNull { "line:" + it.id == shown }
                 when {
-                    state.sending -> ChatTyping()
-                    failed -> {
+                    shown == "typing" -> ChatTyping()
+                    shown == "failed" -> {
                         Text(
                             stringResource(Res.string.chat_send_failed_story),
                             style = MaterialTheme.typography.bodyLarge,
@@ -464,7 +524,8 @@ private fun StoryBox(
                             modifier = Modifier.testTag("chat_retry"),
                         )
                     }
-                    last?.role == "assistant" -> {
+                    line != null -> {
+                        val last = line
                         val speaking = state.speakingId == last.id
                         Row(verticalAlignment = Alignment.Top) {
                             Text(
@@ -482,6 +543,8 @@ private fun StoryBox(
                         MemoryNotes(last.id, state.memoryNotes[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
                     }
                     else -> ChatGreeting()
+                }
+                }
                 }
                 state.notice?.takeIf { !(it == ChatNotice.SEND_FAILED && failed) }?.let { ChatNoticeLine(it) }
             }
@@ -745,8 +808,22 @@ private fun ChatGreeting() {
 @Composable
 private fun ChatTyping() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The bright dot walks left to right while Asa thinks; at rest it reads 1, 0.6, 0.3 as before.
+        val step = if (rememberMotionOn()) {
+            val wave by rememberInfiniteTransition(label = "typing").animateFloat(
+                initialValue = 0f,
+                targetValue = 3f,
+                animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+                label = "typing_dots",
+            )
+            wave.toInt() % 3
+        } else {
+            0
+        }
+        val levels = listOf(1f, 0.6f, 0.3f)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(1f, 0.6f, 0.3f).forEach { dot ->
+            levels.indices.forEach { index ->
+                val dot = levels[(index - step + levels.size) % levels.size]
                 Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = dot)))
             }
         }

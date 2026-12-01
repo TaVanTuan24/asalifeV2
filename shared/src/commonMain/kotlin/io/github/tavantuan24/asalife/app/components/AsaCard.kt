@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.app.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ fun AsaCard(
         tonalElevation = 0.dp,
         shadowElevation = AsaElevation.card,
     ) {
-        Column(Modifier.padding(AsaSpacing.md), content = content)
+        // Content that appears or disappears inside a card grows and shrinks it smoothly.
+        Column(Modifier.animateContentSize(AsaMotionSpec.spec(rememberMotionOn())).padding(AsaSpacing.md), content = content)
     }
 }
