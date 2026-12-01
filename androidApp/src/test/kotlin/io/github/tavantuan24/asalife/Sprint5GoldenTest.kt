@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -108,7 +109,7 @@ class Sprint5GoldenTest {
         )
         composeRule.onNodeWithTag("home_chat").performClick()
         composeRule.onNodeWithText("Nhắn cho Asa").assertIsDisplayed()
-        composeRule.onNodeWithTag("chat_avatar_asa").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_story_line").assertTextContains("Hi hi! Asa đây.")
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s5_home_chat_sheet.png")
     }
 

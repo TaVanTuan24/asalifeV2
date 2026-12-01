@@ -143,7 +143,8 @@ class OnboardingNavigationTest {
         app.appContainer.chatOpens.value = ChatOpenRequest(token = 7L, draft = null)
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
-        waitForTag("open_settings")
+        // Home's own chips step aside while the chat is open, so wait for Home itself.
+        waitForTag("home_root")
         waitForTag("chat_sheet")
         assertEquals(null, app.appContainer.chatOpens.value)
         assertDestination<Home>()
@@ -174,7 +175,8 @@ class OnboardingNavigationTest {
         composeRule.onAllNodesWithTag("chat_sheet").assertCountEquals(0)
         assertEquals("kept until Home can show it", 11L, app.appContainer.chatOpens.value?.token)
         composeRule.clickWhenReady("welcome_continue")
-        waitForTag("open_settings")
+        // Home's own chips step aside while the chat is open, so wait for Home itself.
+        waitForTag("home_root")
         waitForTag("chat_sheet")
         composeRule.onNodeWithTag("chat_input").assertTextContains("Uống nước nhé")
         assertEquals(null, app.appContainer.chatOpens.value)
