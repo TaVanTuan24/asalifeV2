@@ -327,9 +327,16 @@ fun AppNavGraph(
                         onConfirm = chatViewModel::confirmAction,
                         onDismiss = chatViewModel::dismissAction,
                         onEdit = { id ->
-                            chatState.lines.firstOrNull { it.id == id }?.action?.let { action ->
-                                container.chatAlarmEdits.value = action
-                                navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
+                            when (val action = chatState.lines.firstOrNull { it.id == id }?.action) {
+                                is io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction -> {
+                                    container.chatAlarmEdits.value = action
+                                    navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Alarms)
+                                }
+                                is io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction -> {
+                                    container.chatScheduleEdits.value = action
+                                    navController.openTab(AppTab.Planner, plannerSection = PlannerSection.Schedule)
+                                }
+                                null -> Unit
                             }
                         },
                     ),
@@ -980,7 +987,7 @@ private fun PlannerDestination(
             },
             schedule = {
                 if (scheduleViewModel != null && scheduleState != null) {
-                    ScheduleBody(scheduleViewModel, scheduleState, navController)
+                    ScheduleBody(container, scheduleViewModel, scheduleState, navController)
                 }
             },
             alarms = { AlarmsRoute(container = container) },
@@ -997,6 +1004,7 @@ private fun PlannerDestination(
 
 @Composable
 private fun ScheduleBody(
+    container: AppContainer,
     viewModel: ScheduleViewModel,
     state: ScheduleUiState,
     navController: NavHostController,
@@ -1008,6 +1016,14 @@ private fun ScheduleBody(
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    val chatEdit by container.chatScheduleEdits.collectAsStateWithLifecycle()
+    // Waits for the schedule to load, so an edit from chat finds its block.
+    LaunchedEffect(chatEdit, state.ready) {
+        val edit = chatEdit ?: return@LaunchedEffect
+        if (!state.ready) return@LaunchedEffect
+        container.chatScheduleEdits.value = null
+        viewModel.editFromChat(edit)
     }
     io.github.tavantuan24.asalife.feature.schedule.ScheduleScreen(
         state = state,

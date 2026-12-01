@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.app.rememberedScheduleView
 import io.github.tavantuan24.asalife.data.remote.InterpretOutcome
 import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
+import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
 import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.ScheduleWriteResult
 import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
@@ -215,6 +216,34 @@ class ScheduleViewModel(
         )
         persistEditor(editor)
         _state.update { it.copy(editor = editor, message = null) }
+    }
+
+    /** Opens the editor, unsaved, on a change Asa offered in chat so the user can adjust it. */
+    fun editFromChat(action: ChatScheduleAction) {
+        val block = when (action) {
+            is ChatScheduleAction.Add -> {
+                beginAdd()
+                action.block
+            }
+            is ChatScheduleAction.Update -> {
+                beginEdit(action.target.interval.id)
+                action.block
+            }
+            is ChatScheduleAction.Delete -> return beginEdit(action.target.interval.id)
+            is ChatScheduleAction.Skip -> return beginEdit(action.target.interval.id)
+        }
+        val editor = _state.value.editor ?: return
+        val opened = if (action is ChatScheduleAction.Add) editor.creating else editor.id == block.id
+        if (!opened) return
+        edit(
+            editor.copy(
+                title = block.title,
+                category = block.category,
+                weekdaysMask = block.weekdaysMask,
+                start = formatMinute(block.startMinute),
+                end = formatMinute(block.endMinute),
+            ),
+        )
     }
 
     fun edit(editor: ScheduleEditor) {

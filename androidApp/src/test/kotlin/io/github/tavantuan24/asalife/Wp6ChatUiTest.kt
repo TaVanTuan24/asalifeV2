@@ -154,6 +154,45 @@ class Wp6ChatUiTest {
         assertEquals(0, composeRule.onAllNodes(hasTestTag("chat_action_card")).fetchSemanticsNodes().size)
     }
 
+    @Test
+    fun scheduleCard_showsTheBlock_andItsOwnGoneNote() {
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        val block = io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval(
+            id = "rule-1",
+            title = "Làm việc",
+            category = io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory.WORK,
+            weekdaysMask = 1,
+            startMinute = 510,
+            endMinute = 720,
+        )
+        val ref = io.github.tavantuan24.asalife.domain.chat.ChatScheduleRef("s1", block)
+        val offered = ChatMessage(
+            "a8", "assistant", "Ok nè", 2L,
+            action = io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction.Delete(ref),
+        )
+        composeRule.activity.setContent {
+            AsaTheme {
+                ChatSheet(
+                    state = ChatPanelState(
+                        lines = listOf(offered),
+                        actionStates = mapOf("a8" to io.github.tavantuan24.asalife.feature.chat.ChatActionState.GONE),
+                    ),
+                    onDismiss = {},
+                    onDraftChange = {},
+                    onSend = {},
+                    onRetry = {},
+                    onAcceptPrivacy = {},
+                    onDismissPrivacy = {},
+                    onSpeak = {},
+                    onStopSpeech = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Xoá khỏi lịch").assertIsDisplayed()
+        composeRule.onNodeWithText("08:30–12:00 · T2 · Làm việc (Công việc)").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_action_status").assertTextContains("không còn trong lịch", substring = true)
+    }
+
     @Composable
     private fun Sheet(state: ChatPanelState, calls: Calls, onDraft: (String) -> Unit) {
         ChatSheet(
