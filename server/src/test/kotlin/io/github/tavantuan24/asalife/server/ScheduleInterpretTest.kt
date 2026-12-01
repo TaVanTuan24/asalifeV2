@@ -114,8 +114,6 @@ class ScheduleInterpretTest {
         installLimitPerDay = 10,
         ipLimitPerDay = 10,
         maxMessageChars = 2000,
-        maxContextMessages = 24,
-        maxStoredMessages = 200,
     )
 
     private fun tempDatabase(): ChatDatabase {

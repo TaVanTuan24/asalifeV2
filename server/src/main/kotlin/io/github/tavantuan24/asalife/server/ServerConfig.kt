@@ -10,8 +10,6 @@ data class ServerConfig(
     val installLimitPerDay: Int,
     val ipLimitPerDay: Int,
     val maxMessageChars: Int,
-    val maxContextMessages: Int,
-    val maxStoredMessages: Int,
 ) {
     val providerConfigured: Boolean get() = providerApiKey.isNotBlank()
 
@@ -34,8 +32,6 @@ data class ServerConfig(
                 installLimitPerDay = env["RATE_LIMIT_INSTALL_PER_DAY"]?.toIntOrNull()?.coerceAtLeast(1) ?: 500,
                 ipLimitPerDay = env["RATE_LIMIT_IP_PER_DAY"]?.toIntOrNull()?.coerceAtLeast(1) ?: 2000,
                 maxMessageChars = 2_000,
-                maxContextMessages = 24,
-                maxStoredMessages = 200,
             )
         }
     }

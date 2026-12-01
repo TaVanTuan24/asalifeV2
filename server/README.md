@@ -23,11 +23,12 @@ Public routes, limited by client IP and `installId`:
 
 - `GET /v1/health`
 - `POST /v1/chat`
-- `DELETE /v1/chat/history`
+- `POST /v1/chat/summarize`
+- `DELETE /v1/chat/history` (kept for older app builds; always succeeds)
 
 There is no `GET` for history. The contract is `docs/api/chat-v1.yaml`.
 
-History is SQLite (Exposed + JDBC), keyed by `installId`. The model call is OpenAI-compatible and non-streaming (`stream: false`) at `{PROVIDER_BASE_URL}/chat/completions`.
+The server stores no chat history. The phone keeps the transcript, what Asa remembers and a summary, and sends the latest turns (`history`, at most 20 used), `memory` and `summary` with each chat. At start the server deletes any turns an older build stored. SQLite (Exposed + JDBC) now holds only rate buckets. The model call is OpenAI-compatible and non-streaming (`stream: false`) at `{PROVIDER_BASE_URL}/chat/completions`.
 
 ## Environment
 
@@ -72,9 +73,13 @@ nohup server/build/install/server/bin/server > logs/server.log 2>&1 &
 
 The process listens on `$BIND_HOST:$PORT`. With the default, that is `127.0.0.1:8080` only.
 
-`POST /v1/chat` and `DELETE /v1/chat/history` reject a body larger than 16 KiB with `413` before the JSON is parsed. A missing `Content-Length` is still capped at 16 KiB. The provider call sends `max_tokens` 256, or 400 when the request lists alarms or schedule blocks.
+`POST /v1/chat` and `DELETE /v1/chat/history` reject a body larger than 64 KiB with `413` before the JSON is parsed. A missing `Content-Length` is still capped at 64 KiB. The provider call sends `max_tokens` 256, or 400 when the request lists alarms, schedule blocks or memory.
 
-A chat request that lists `alarms` or `schedule` lets Asa offer one change to what it listed (an alarm, or a weekly block: add, edit, delete, or skip one date). The model appends an `<asa-action>` block; the server checks it (known ref, valid time and days, no extra fields), removes it from the text and returns it as `action`. History stores only the text. The app saves nothing until the user taps Lưu on the card.
+A chat request that lists `alarms` or `schedule` lets Asa offer one change to what it listed (an alarm, or a weekly block: add, edit, delete, or skip one date). The model appends an `<asa-action>` block; the server checks it (known ref, valid time and days, no extra fields), removes it from the text and returns it as `action`. The app saves nothing until the user taps Lưu on the card.
+
+A chat request with `memory` (even empty) lets Asa remember lasting facts. The model may append `<asa-memory>[...]</asa-memory>` with up to 3 changes (`add` kind+text, `update` ref+text, `remove` ref); the server checks each one alone, removes the block from the text and returns the valid ones as `memory`. The phone saves them at once and shows a note with Bỏ. Memories and the summary reach the model inside a system turn marked as data, not instructions.
+
+`POST /v1/chat/summarize` takes the old summary, up to 40 turns and the memory list, and returns a new summary (at most 1500 chars) plus up to 5 memory changes. It shares the chat rate limits and stores nothing.
 
 Check:
 

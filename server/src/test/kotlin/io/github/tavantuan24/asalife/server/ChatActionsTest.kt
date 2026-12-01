@@ -125,8 +125,6 @@ class ChatActionsTest {
             installLimitPerDay = 10,
             ipLimitPerDay = 10,
             maxMessageChars = 2000,
-            maxContextMessages = 24,
-            maxStoredMessages = 200,
         )
         application { installChat(ChatHandler(database, RateLimiter(database, 10, 10), provider, config), providerConfigured = true) }
         val response = client.post("/v1/chat") {
@@ -140,6 +138,6 @@ class ChatActionsTest {
         assertEquals("Asa dời giúp nha.", reply.content)
         assertEquals(ChatActionWire(type = "alarm.update", ref = "a1", time = "07:00"), reply.action)
         assertTrue(provider.prompts.single().any { it.role == "system" && it.content.contains("a1 06:30 MONDAY") })
-        assertEquals(listOf("dời báo thức sang 7h", "Asa dời giúp nha."), database.recent("install-0001", 10).map { it.content })
+        assertTrue(database.recent("install-0001", 10).isEmpty())
     }
 }

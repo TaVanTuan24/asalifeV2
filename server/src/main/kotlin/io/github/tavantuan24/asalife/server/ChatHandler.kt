@@ -38,18 +38,19 @@ class ChatHandler(
         if (!config.providerConfigured) {
             return ChatOutcome.Rejected(503, ErrorResponse(error = "provider_unconfigured"))
         }
-        val history = database.recent(parsed.installId, config.maxContextMessages)
         val offersActions = parsed.alarms != null || parsed.schedule != null
+        val memory = memoryPrompt(parsed.memory, parsed.summary)
         val turns = buildList {
             add(LlmTurn("system", AsaPersona.system))
             AsaPersona.toneSystem(parsed.personality, parsed.personalityCustom)?.let { add(LlmTurn("system", it)) }
             add(LlmTurn("system", AsaPersona.contextSystem(parsed.context)))
+            memory?.let { add(LlmTurn("system", it)) }
             if (offersActions) add(LlmTurn("system", actionPrompt(parsed.alarms, parsed.schedule)))
-            history.forEach { add(LlmTurn(it.role, it.content)) }
+            addAll(historyTurns(parsed.history))
             add(LlmTurn("user", message))
         }
         val raw = try {
-            if (!offersActions) provider.complete(turns) else provider.complete(turns, ACTION_MAX_TOKENS)
+            if (!offersActions && memory == null) provider.complete(turns) else provider.complete(turns, ACTION_MAX_TOKENS)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: ProviderUnconfigured) {
@@ -57,24 +58,21 @@ class ChatHandler(
         } catch (error: ProviderFailed) {
             return ChatOutcome.Rejected(502, ErrorResponse(error = "provider_failed", detail = error.message))
         }
-        // History keeps only the spoken text; the action goes back to the app once.
+        // Nothing is stored: the phone keeps the transcript, memories and summary.
         val split = splitAction(raw.trim(), parsed.alarms, parsed.schedule)
-        val content = moderateAssistantReply(split.text)
+        val remembered = splitMemory(split.text, parsed.memory)
+        val content = moderateAssistantReply(remembered.text)
         if (content.isEmpty()) {
             return ChatOutcome.Rejected(502, ErrorResponse(error = "provider_failed", detail = "empty_completion"))
         }
-        val now = clock()
-        val userTurn = StoredTurn(ids(), "user", message, now)
-        val assistantTurn = StoredTurn(ids(), "assistant", content, now + 1)
-        database.append(parsed.installId, userTurn, config.maxStoredMessages)
-        database.append(parsed.installId, assistantTurn, config.maxStoredMessages)
         return ChatOutcome.Ok(
             ChatReply(
-                id = assistantTurn.id,
+                id = ids(),
                 role = "assistant",
                 content = content,
-                createdAtEpochMillis = assistantTurn.createdAtEpochMillis,
+                createdAtEpochMillis = clock(),
                 action = split.action,
+                memory = remembered.ops.ifEmpty { null },
             ),
         )
     }

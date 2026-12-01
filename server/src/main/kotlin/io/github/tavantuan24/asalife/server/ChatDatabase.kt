@@ -6,9 +6,9 @@ import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.Table
+import org.jetbrains.exposed.sql.deleteAll
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.VarCharColumnType
-import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.statements.StatementType
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -62,26 +62,9 @@ class ChatDatabase(
             .takeLast(limit)
     }
 
-    fun append(installId: String, turn: StoredTurn, maxStored: Int) {
-        transaction(database) {
-            ChatMessages.insert {
-                it[id] = turn.id
-                it[ChatMessages.installId] = installId
-                it[role] = turn.role
-                it[content] = turn.content
-                it[createdAt] = turn.createdAtEpochMillis
-            }
-            val ids = ChatMessages.selectAll()
-                .where { ChatMessages.installId eq installId }
-                .orderBy(ChatMessages.createdAt to SortOrder.ASC)
-                .map { it[ChatMessages.id] }
-            val extra = ids.size - maxStored
-            if (extra > 0) {
-                ids.take(extra).forEach { stale ->
-                    ChatMessages.deleteWhere { ChatMessages.id eq stale }
-                }
-            }
-        }
+    /** Chat history now lives on the phone; drops whatever an older server stored. */
+    fun purgeMessages(): Int = transaction(database) {
+        ChatMessages.deleteAll()
     }
 
     fun deleteHistory(installId: String): Int = transaction(database) {
