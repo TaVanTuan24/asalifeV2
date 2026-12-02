@@ -35,6 +35,7 @@ import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.feature.chat.ChatDeleteOutcome
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.fixtures.RecordingHomeApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
@@ -72,7 +73,12 @@ class Wp6SettingsUiTest {
         deleteOutcome = outcome,
     )
 
-    private fun showSettings(chat: SettingsChatState?, onDelete: () -> Unit = {}, onOpenMemory: () -> Unit = {}) {
+    private fun showSettings(
+        chat: SettingsChatState?,
+        onDelete: () -> Unit = {},
+        onOpenMemory: () -> Unit = {},
+        page: SettingsPage = SettingsPage.HUB,
+    ) {
         Locale.setDefault(Locale.forLanguageTag("vi-VN"))
         composeRule.activity.setContent {
             AsaV2Theme(darkTheme = false) {
@@ -91,6 +97,7 @@ class Wp6SettingsUiTest {
                     themeChoice = AsaThemeChoice.SYSTEM,
                     floating = null,
                     appVersion = "0.1.0",
+                    startPage = page,
                 )
             }
         }
@@ -100,37 +107,44 @@ class Wp6SettingsUiTest {
     @Test
     fun groups_inOrder_withoutPlaceholderOrApiKeyField() {
         showSettings(chat())
+        // Cài đặt opens on a short list of categories; each row says what it is set to now.
         val order = listOf(
-            "settings_profile_heading" to "Về bạn",
-            "settings_look_heading" to "Giao diện",
-            "settings_asa_heading" to "Asa",
-            "settings_personality_heading" to "Tính cách của Asa",
-            "settings_sound_heading" to "Âm thanh",
-            "settings_nudges_heading" to "Lời nhắn",
-            "settings_chat_heading" to "Dữ liệu và trò chuyện",
-            "settings_about_heading" to "Giới thiệu",
+            "settings_profile",
+            "settings_open_personality",
+            "settings_open_voice",
+            "settings_open_character",
+            "settings_open_look",
+            "settings_open_schedule",
+            "settings_open_data",
+            "settings_open_about",
         )
-        val tops = order.map { (tag, title) ->
-            val node = composeRule.onNodeWithTag(tag)
-            node.assert(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(androidx.compose.ui.text.AnnotatedString(title))))
-            node.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-            node.getUnclippedBoundsInRoot().top.value
-        }
+        val tops = order.map { tag -> composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot().top.value }
         assertEquals(tops.sorted(), tops)
+        listOf("Asa", "Ứng dụng", "Riêng tư").forEach { title ->
+            composeRule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        }
+        composeRule.onNodeWithTag("settings_open_look").performScrollTo().assertTextContains("Theo máy", substring = true)
         assertTrue(composeRule.onAllNodes(hasText("sẽ có trong bản cập nhật sau", substring = true)).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodes(hasText("API", substring = true, ignoreCase = true)).fetchSemanticsNodes().isEmpty())
         assertTrue(
             composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).fetchSemanticsNodes().isEmpty(),
             "The default personality has no free text field",
         )
-        composeRule.onNodeWithText("Lan").assertIsDisplayed()
+        composeRule.onNodeWithText("Lan").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_open_about").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_version").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_title").assertTextEquals("Giới thiệu")
+        // The header's back returns to the list, not out of Cài đặt.
+        composeRule.onNodeWithTag("settings_back").performClick()
+        composeRule.onNodeWithTag("settings_open_about").assertExists()
     }
 
     @Test
     fun personality_selectsChipsAndSavesCustomTextToRoom() {
         composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.wp5WaitForTag("settings_open_personality")
+        composeRule.onNodeWithTag("settings_open_personality").performScrollTo().performClick()
         composeRule.wp5WaitForTag("settings_personality_CHEERFUL")
         composeRule.onNodeWithTag("settings_personality_CHEERFUL").assertIsSelected()
         // Chat is always online with a server, so there is no "turn online on" note.
@@ -163,6 +177,8 @@ class Wp6SettingsUiTest {
     fun themeChoice_appliesDarkAppWide() {
         composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.wp5WaitForTag("settings_open_look")
+        composeRule.onNodeWithTag("settings_open_look").performScrollTo().performClick()
         composeRule.wp5WaitForTag("settings_theme_DARK")
         composeRule.onNodeWithTag("settings_theme_SYSTEM").assertIsSelected()
         composeRule.onNodeWithTag("settings_theme_DARK").performScrollTo().performClick()
@@ -208,6 +224,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.DATA,
                     chat = chat(online = true, outcome = outcome),
                     onChatDeleteHistory = { deletes += 1 },
                 )
@@ -233,7 +250,7 @@ class Wp6SettingsUiTest {
             composeRule.onNodeWithText(text).assertIsDisplayed()
         }
         // Without server history there is no promise about the server.
-        showSettings(chat(online = false))
+        showSettings(chat(online = false), page = SettingsPage.DATA)
         composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
         assertTrue(composeRule.onAllNodes(hasText("máy chủ", substring = true)).fetchSemanticsNodes().none {
             it.config.getOrNull(SemanticsProperties.Text)?.joinToString()?.contains("yêu cầu máy chủ") == true
@@ -244,6 +261,8 @@ class Wp6SettingsUiTest {
     fun nudges_offByDefault_withVoluntaryCopy() {
         composeRule.wp5WaitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.wp5WaitForTag("settings_open_schedule")
+        composeRule.onNodeWithTag("settings_open_schedule").performScrollTo().performClick()
         composeRule.wp5WaitForTag("settings_nudges")
         // The label is part of the switch, so TalkBack reads "Lời nhắn từ Asa" with its state.
         composeRule.onNodeWithTag("settings_nudges").performScrollTo().assertIsOff().assertTextContains("Lời nhắn từ Asa")
@@ -266,6 +285,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.SCHEDULE,
                     nudgesEnabled = enabled,
                     nudgeFrequency = io.github.tavantuan24.asalife.domain.nudge.NudgeFrequency.RARE,
                     onNudgeFrequency = { picked += it },
@@ -293,6 +313,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.SCHEDULE,
                     scheduleReminder = 0,
                     onScheduleReminder = { picked += it },
                     floating = null,
@@ -315,6 +336,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.SCHEDULE,
                     scheduleReminder = 0,
                     scheduleNow = false,
                     onScheduleNow = { picked += it },
@@ -332,18 +354,18 @@ class Wp6SettingsUiTest {
     @Test
     fun memoryRowOpensThePage() {
         var opened = 0
-        showSettings(chat(online = true), onOpenMemory = { opened += 1 })
+        showSettings(chat(online = true), onOpenMemory = { opened += 1 }, page = SettingsPage.DATA)
         composeRule.onNodeWithTag("settings_asa_memory").performScrollTo().assertTextEquals("Asa nhớ gì về bạn").performClick()
         assertEquals(1, opened)
     }
 
     @Test
     fun dataSection_listsWhatIsSent_onlyWhenOnlineExists() {
-        showSettings(chat(online = false))
+        showSettings(chat(online = false), page = SettingsPage.DATA)
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo()
         composeRule.onNodeWithText("Bản này chưa có máy chủ trò chuyện nên Asa chưa trả lời được. Không có tin nhắn nào rời khỏi máy.").assertIsDisplayed()
         assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_share_profile")).fetchSemanticsNodes().isEmpty())
-        showSettings(chat(online = true))
+        showSettings(chat(online = true), page = SettingsPage.DATA)
         // Chat is always online: no switch, only the disclosure of what is sent.
         assertTrue(composeRule.onAllNodes(hasTestTag("settings_chat_online")).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("settings_chat_share_profile").performScrollTo().assertIsOff()
@@ -366,6 +388,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.DATA,
                     chat = chat(online = true).copy(
                         shareProfile = false,
                         preferencesStatus = ChatPreferencesStatus.UNSAVED,
@@ -390,6 +413,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.DATA,
                     chat = chat(online = true).copy(
                         shareProfile = false,
                         preferencesStatus = ChatPreferencesStatus.SAVING,
@@ -416,6 +440,7 @@ class Wp6SettingsUiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.DATA,
                     chat = chat(online = true, outcome = ChatDeleteOutcome.LOCAL_FAILED),
                     onChatDeleteHistory = { retries += 1 },
                 )

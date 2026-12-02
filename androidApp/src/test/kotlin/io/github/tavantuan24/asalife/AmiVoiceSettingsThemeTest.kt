@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.App
 import io.github.tavantuan24.asalife.app.AppNavGraph
 import io.github.tavantuan24.asalife.app.Settings
@@ -87,6 +88,7 @@ class AmiVoiceSettingsThemeTest {
                                 soundEnabled = true,
                                 onSoundChange = {},
                                 onBack = {},
+                                startPage = SettingsPage.VOICE,
                                 ami = state,
                             )
                         }
@@ -127,6 +129,7 @@ class AmiVoiceSettingsThemeTest {
                                 soundEnabled = true,
                                 onSoundChange = {},
                                 onBack = {},
+                                startPage = SettingsPage.VOICE,
                                 ami = state,
                                 onAmiQuality = { picked += it },
                             )
@@ -151,7 +154,7 @@ class AmiVoiceSettingsThemeTest {
         composeRule.activity.setContent {
             AsaTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = {}, ami = amiState(AmiDownloadPhase.IDLE).copy(showQuality = true))
+                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = {}, startPage = SettingsPage.VOICE, ami = amiState(AmiDownloadPhase.IDLE).copy(showQuality = true))
                 }
             }
         }
@@ -186,6 +189,8 @@ class AmiVoiceSettingsThemeTest {
                 ShadowLooper.idleMainLooper()
                 composeRule.waitForIdle()
                 openDownloadedSettings(navController)
+                awaitTag("settings_open_voice")
+                composeRule.onNodeWithTag("settings_open_voice").performScrollTo().performClick()
                 composeRule.onNodeWithText("Giọng Asa trên máy").performScrollTo().assertIsDisplayed()
                 composeRule.onNodeWithText(visible).performScrollTo().assertIsDisplayed()
             }
@@ -196,6 +201,8 @@ class AmiVoiceSettingsThemeTest {
         awaitTag("open_settings")
         // Home V2 opens Cài đặt straight from its header.
         composeRule.onNodeWithTag("open_settings").performClick()
+        awaitTag("settings_open_voice")
+        composeRule.onNodeWithTag("settings_open_voice").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(ready).performScrollTo().assertIsDisplayed()
     }
@@ -247,6 +254,7 @@ class AmiVoiceSettingsThemeTest {
                             soundEnabled = true,
                             onSoundChange = {},
                             onBack = {},
+                            startPage = SettingsPage.VOICE,
                             ami = state,
                         )
                     }
@@ -284,6 +292,7 @@ class AmiVoiceSettingsThemeTest {
                             soundEnabled = true,
                             onSoundChange = {},
                             onBack = {},
+                            startPage = SettingsPage.VOICE,
                             ami = base.copy(fast = fast),
                             onAmiFastDownload = { downloads += 1 },
                             onAmiFastCancel = { cancels += 1 },
@@ -339,6 +348,7 @@ class AmiVoiceSettingsThemeTest {
                             soundEnabled = true,
                             onSoundChange = {},
                             onBack = {},
+                            startPage = SettingsPage.VOICE,
                             ami = base.copy(fast = fast),
                             onAmiFastDownload = { downloads += 1 },
                         )
@@ -397,6 +407,7 @@ class AmiVoiceSettingsThemeTest {
                                         soundEnabled = true,
                                         onSoundChange = {},
                                         onBack = {},
+                                        startPage = SettingsPage.VOICE,
                                         ami = base,
                                         onAmiFastDownload = { downloads += 1 },
                                     )
@@ -451,6 +462,7 @@ class AmiVoiceSettingsThemeTest {
                                         soundEnabled = true,
                                         onSoundChange = {},
                                         onBack = {},
+                                        startPage = SettingsPage.VOICE,
                                         ami = paused,
                                         onAmiResume = { resumes += 1 },
                                         onAmiCancel = { cancels += 1 },

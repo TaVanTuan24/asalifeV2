@@ -35,9 +35,15 @@ class SettingsPrivacyUiTest {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
         // The click can idle before chat prefs publish this row, and a deactivated copy is invisible to the merged tree.
+        waitForTag("settings_open_data")
+        composeRule.onNodeWithTag("settings_profile").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_open_data").performScrollTo().performClick()
         waitForTag("settings_chat_privacy")
         composeRule.onNodeWithTag("settings_chat_privacy").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_profile").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back").performClick()
+        waitForTag("settings_open_schedule")
+        composeRule.onNodeWithTag("settings_open_schedule").performScrollTo().performClick()
+        waitForTag("settings_nudges")
         composeRule.onNodeWithTag("settings_nudges").performScrollTo().assertIsDisplayed()
     }
 
