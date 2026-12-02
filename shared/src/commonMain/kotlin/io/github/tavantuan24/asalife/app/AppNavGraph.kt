@@ -45,6 +45,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
+import io.github.tavantuan24.asalife.feature.alarm.AlarmStatusButton
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.home.ChatActionCallbacks
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
@@ -1051,6 +1052,7 @@ private fun PlannerDestination(
             },
             alarms = { AlarmsRoute(container = container) },
             showSections = scheduleState?.editor == null,
+            trailing = { if (section == PlannerSection.Alarms) AlarmStatusButton(container) },
         )
         if (preferenceWarning) {
             androidx.compose.material3.Text(

@@ -341,9 +341,8 @@ class Wp4AlarmUiTest {
             composeRule.wp4Operational("alarm_status_toggle")
             composeRule.onNodeWithTag("alarm_status_toggle").performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("alarm_status_toggle").assert(
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "expanded"),
-            )
+            // The bell opens the status sheet.
+            composeRule.wp4IdleUntil("alarm_status_close")
             composeRule.wp4Reveal("open_fullscreen_consent")
             composeRule.wp4Operational("open_fullscreen_consent")
             composeRule.onNodeWithTag("open_fullscreen_consent").performClick()

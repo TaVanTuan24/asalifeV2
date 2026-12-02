@@ -13,6 +13,7 @@ import io.github.tavantuan24.asalife.feature.alarm.AlarmEditScreen
 import io.github.tavantuan24.asalife.feature.alarm.AlarmRingingScreen
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsScreen
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsUiState
+import io.github.tavantuan24.asalife.feature.alarm.AlarmStatusSheet
 import io.github.tavantuan24.asalife.feature.alarm.ExactAlarmConsentScreen
 import io.github.tavantuan24.asalife.feature.alarm.FullScreenIntentConsentScreen
 import io.github.tavantuan24.asalife.feature.alarm.RingingUiState
@@ -48,8 +49,10 @@ class Wp4AlarmGoldenTest {
             list(viewport, dark, scale, "alarms_ready", wp4AlarmsReady(), "add_alarm")
             if (scale >= 2f) {
                 list(viewport, dark, scale, "alarms_empty", wp4AlarmsEmpty(), "add_alarm")
-                list(viewport, dark, scale, "alarms_limited", wp4AlarmsLimited(), "alarm_status_toggle")
-                list(viewport, dark, scale, "capabilities_expanded", wp4AlarmsLimited(), "open_fullscreen_consent", click = "alarm_status_toggle")
+                list(viewport, dark, scale, "alarms_limited", wp4AlarmsLimited(), "add_alarm")
+                composeRule.captureWp4(viewport, dark, scale, "alarm_status_sheet", "top", "alarm_battery_action") {
+                    AlarmStatusSheet(wp4AlarmsLimited().permissions, {}, {}, {}, {}, {}, Modifier.fillMaxSize())
+                }
             }
             list(viewport, dark, scale, "alarms_silent", wp9AlarmsSilent(), "alarm_silent_fix")
         }

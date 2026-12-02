@@ -74,7 +74,8 @@ class Wp9AlarmSilentUiTest {
     @Test
     fun onlyExactDenied_staysLimited_withoutTheFixButton() {
         list(wp4AlarmsLimited())
-        assertEquals(1, composeRule.onAllNodesWithText(LIMITED).fetchSemanticsNodes().size)
+        // A late alarm is shown by the bell in the planner header, not on the list.
+        assertEquals(0, composeRule.onAllNodesWithText(LIMITED).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("alarm_silent_fix").fetchSemanticsNodes().size)
     }
 

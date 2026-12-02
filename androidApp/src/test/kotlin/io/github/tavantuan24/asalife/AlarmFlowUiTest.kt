@@ -69,7 +69,7 @@ class AlarmFlowUiTest {
     @Test
     fun exactConsent_allowsDeclineAndBack_andNeverClaimsAnExactSchedule() {
         openAlarmsFromHome()
-        composeRule.onNodeWithTag("alarm_status_toggle").performScrollTo().performClick()
+        composeRule.onNodeWithTag("alarm_status_toggle").performClick()
         composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()
         composeRule.onNodeWithTag("consent_allow").assertIsDisplayed()
         composeRule.onNodeWithTag("consent_decline").assertIsDisplayed()
@@ -77,13 +77,12 @@ class AlarmFlowUiTest {
         composeRule.onNodeWithTag("consent_back").performClick()
         assertEquals(true, composeRule.onAllNodesWithTag("add_alarm").fetchSemanticsNodes().isNotEmpty())
         assertEquals(true, composeRule.onAllNodesWithTag("alarm_status").fetchSemanticsNodes().isNotEmpty())
-        // The sheet sat over the list, so the open status section is still open.
-        composeRule.onNodeWithTag("alarm_status_toggle").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "expanded"),
-        )
+        // Each fix closes the status sheet; the bell opens it again.
+        composeRule.onNodeWithTag("alarm_status_toggle").performClick()
         composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()
         composeRule.onNodeWithTag("consent_decline").performClick()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("alarm_status_toggle").performClick()
         composeRule.onNodeWithTag("open_exact_consent").performScrollTo().performClick()
         composeRule.onNodeWithTag("consent_allow").performClick()
         assertEquals(0, composeRule.onAllNodesWithText("Đã đặt chính xác").fetchSemanticsNodes().size)
