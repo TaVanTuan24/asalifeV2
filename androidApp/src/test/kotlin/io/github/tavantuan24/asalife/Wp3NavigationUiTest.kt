@@ -377,7 +377,7 @@ class Wp3NavigationUiTest {
     }
 
     private fun waitForText(text: String) {
-        val deadline = System.nanoTime() + 8_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()

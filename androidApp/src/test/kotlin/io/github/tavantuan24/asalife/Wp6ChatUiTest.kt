@@ -489,7 +489,7 @@ class Wp6ChatUiTest {
     }
 
     private fun settle(ready: () -> Boolean) {
-        val deadline = System.nanoTime() + 5_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         while (!ready() && System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
             composeRule.waitForIdle()

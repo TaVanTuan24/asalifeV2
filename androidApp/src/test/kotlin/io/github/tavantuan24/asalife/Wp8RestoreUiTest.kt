@@ -68,7 +68,9 @@ class Wp8RestoreUiTest {
 
     @Test fun savedStateRestore_withNewOwnerAndViewModels_keepsCornerShopAndScroll() {
         // Retries the scroll: the catalogue can still be half loaded when the list first appears.
-        val offset = openScrolledShop()
+        openScrolledShop()
+        val preserved = scrollRaw()
+        assertTrue(preserved != null && !preserved.startsWith("0,"), "saved a nonzero position")
         val oldStore = controller!!.get().viewModelStore
         val saved = Bundle()
         controller!!.saveInstanceState(saved)
@@ -78,8 +80,11 @@ class Wp8RestoreUiTest {
         waitForTag("shop_list")
         assertEquals(1, composeRule.onAllNodesWithTag("shop_list").fetchSemanticsNodes().size, "Mua đồ stays selected")
         // The new view model reloads the catalogue; once rows exist the list returns to where the user was.
+        // Compare the first visible row and its offset, which the list writes back once restored. The semantics
+        // scroll value is an estimate from the average row height on screen, so it moves while rows settle.
         waitForTag("item_outfit_yukata")
-        assertEquals(offset, scrollOffset(), 1f)
+        composeRule.waitForIdle()
+        assertEquals(preserved, scrollRaw())
         val nav = controller!!.get().navController!!
         assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<AsaCorner>() })
     }

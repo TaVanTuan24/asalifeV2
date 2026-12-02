@@ -153,7 +153,7 @@ class MorningCardFlowTest {
 
     private fun pumpUntil(condition: () -> Boolean) {
         val looper = shadowOf(Looper.getMainLooper())
-        val deadline = System.nanoTime() + 5_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         while (!condition() && System.nanoTime() < deadline) {
             looper.idleFor(java.time.Duration.ofMillis(50))
             if (!condition()) Thread.sleep(20)

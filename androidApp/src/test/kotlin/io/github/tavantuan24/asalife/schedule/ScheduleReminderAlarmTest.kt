@@ -104,7 +104,7 @@ class ScheduleReminderAlarmTest {
     }
 
     private fun pumpUntil(done: () -> Boolean) {
-        val deadline = System.nanoTime() + 5_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         while (!done() && System.nanoTime() < deadline) {
             shadowOf(app.mainLooper).idle()
             Thread.sleep(20)

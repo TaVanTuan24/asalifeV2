@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -43,7 +44,10 @@ class SettingsViewModelTest {
         val personalityCustom = MutableStateFlow<String?>(null)
         override fun observeChatPersonality(userId: String): Flow<String?> = personality
         override fun observeChatPersonalityCustom(userId: String): Flow<String?> = personalityCustom
+        /** Each write waits on the next gate, so a test can hold writes in flight. */
+        val personalityGates = ArrayDeque<CompletableDeferred<Unit>>()
         override suspend fun setChatPersonality(userId: String, personality: String) {
+            personalityGates.removeFirstOrNull()?.await()
             if (failWrites) error("disk")
             this.personality.value = personality
         }
@@ -117,6 +121,38 @@ class SettingsViewModelTest {
             assertEquals(AsaPersonality.CUSTOM, viewModel.personality.value)
             assertEquals("Gọi mình là cậu", viewModel.personalityCustom.value)
             assertTrue(viewModel.saveFailed.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun personality_quickSecondTap_isNotFlippedBackByTheFirstWrite() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = Repo()
+            val viewModel = SettingsViewModel(profiles, repo, MemorySoundGate())
+            advanceUntilIdle()
+            val first = CompletableDeferred<Unit>()
+            val second = CompletableDeferred<Unit>()
+            repo.personalityGates += listOf(first, second)
+            viewModel.setPersonality(AsaPersonality.GENTLE)
+            advanceUntilIdle()
+            viewModel.setPersonality(AsaPersonality.CUSTOM)
+            advanceUntilIdle()
+            // The first write lands and emits GENTLE while CUSTOM is still being stored.
+            first.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("GENTLE", repo.personality.value)
+            assertEquals(AsaPersonality.CUSTOM, viewModel.personality.value)
+            second.complete(Unit)
+            advanceUntilIdle()
+            assertEquals("CUSTOM", repo.personality.value)
+            assertEquals(AsaPersonality.CUSTOM, viewModel.personality.value)
+            // With nothing in flight, a stored change from elsewhere shows again.
+            repo.personality.value = "CALM"
+            advanceUntilIdle()
+            assertEquals(AsaPersonality.CALM, viewModel.personality.value)
         } finally {
             Dispatchers.resetMain()
         }

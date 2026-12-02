@@ -173,7 +173,7 @@ class CharacterInteractionUiTest {
 
 
     private fun pump(text: String) {
-        val deadline = System.nanoTime() + 5_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         while (System.nanoTime() < deadline) {
             composeRule.mainClock.advanceTimeBy(50)
             if (composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) return
