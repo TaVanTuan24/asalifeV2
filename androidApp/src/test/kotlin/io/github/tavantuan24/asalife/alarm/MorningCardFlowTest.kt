@@ -17,7 +17,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -32,18 +31,12 @@ import org.robolectric.annotation.Config
 class MorningCardFlowTest {
     private val app get() = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
 
-    /**
-     * These tests drive the real ringing activity outside a Compose test rule, where nothing pauses
-     * its endless breathing glow; reduced motion keeps the frame pump finite. Motion is not under test here.
-     */
-    @Before
-    fun calmMotion() {
-        android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-    }
+    /** It drives the real ringing activity, whose breathing glow never ends outside a Compose rule. */
+    @get:org.junit.Rule
+    val pausedMotion = io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion()
 
     @After
     fun tearDown() {
-        android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         AlarmRingingNow.clearAll()
         app.deleteDatabaseDir()
     }
