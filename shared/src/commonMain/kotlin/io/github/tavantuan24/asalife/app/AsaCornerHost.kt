@@ -208,8 +208,11 @@ fun AsaCornerHost(
             LaunchedEffect(listKey, catalogReady) {
                 val goal = target ?: return@LaunchedEffect
                 if (settled) return@LaunchedEffect
-                snapshotFlow { listState.isScrollInProgress to listState.layoutInfo.totalItemsCount }
-                    .collect { (scrolling, count) ->
+                // The viewport is watched too: see the clamp note below.
+                snapshotFlow {
+                    Triple(listState.isScrollInProgress, listState.layoutInfo.totalItemsCount, listState.layoutInfo.viewportSize)
+                }
+                    .collect { (scrolling, count, _) ->
                         if (settled || applyingRestore) return@collect
                         if (scrolling) {
                             settled = true
@@ -220,10 +223,13 @@ fun AsaCornerHost(
                         try {
                             val laidOut = listState.layoutInfo.totalItemsCount
                             if (laidOut > goal.index) {
-                                val atTarget = listState.firstVisibleItemIndex == goal.index &&
+                                fun atTarget() = listState.firstVisibleItemIndex == goal.index &&
                                     listState.firstVisibleItemScrollOffset == goal.offset
-                                if (!atTarget) listState.scrollToItem(goal.index, goal.offset)
-                                settled = true
+                                if (!atTarget()) listState.scrollToItem(goal.index, goal.offset)
+                                // Near the end the list clamps the offset while the screen is taller than it will be:
+                                // after process death the tab bar arrives a frame after this screen. Keep the target
+                                // and try again when the viewport changes; a user scroll still settles it.
+                                settled = atTarget()
                             } else {
                                 // The first non-loading layout can still be the short loading list.
                                 // One more frame distinguishes that from a settled shorter catalog.

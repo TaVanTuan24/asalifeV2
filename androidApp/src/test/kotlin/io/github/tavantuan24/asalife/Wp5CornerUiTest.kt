@@ -1,6 +1,14 @@
 package io.github.tavantuan24.asalife
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -576,6 +584,62 @@ class Wp5CornerUiTest {
         )
         val offset = composeRule.onNodeWithTag("shop_list").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         assertTrue(offset > 0f, "the list actually moved to the saved row")
+    }
+
+    @Test
+    fun restoreAtListEnd_whileTabBarIsLate_landsWhereTheUserLeft() {
+        RuntimeEnvironment.setQualifiers("w411dp-h640dp-xxhdpi")
+        var bar by mutableStateOf(88.dp)
+        var saved: CornerScroll? = null
+        val scrolled = mutableListOf<String>()
+        var round by mutableStateOf(0)
+        val corner: @Composable () -> Unit = {
+            // A new key is a fresh screen, as after process death; setContent alone keeps the old state.
+            key(round) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        AsaCornerHost(
+                            selection = CornerSelection(CornerSection.Shop),
+                            shopState = Wp5States.shop(),
+                            inventoryState = InventoryUiState.Loading,
+                            purchaseState = ShopPurchaseState.Idle,
+                            inventoryMutationsBlocked = false,
+                            character = null,
+                            onSelectionChange = {},
+                            onBuy = {},
+                            onEquip = {},
+                            onConsume = {},
+                            onRetryShop = {},
+                            onRetryInventory = {},
+                            onTapAsa = {},
+                            onOpenSmallTasks = null,
+                            motionAllowed = false,
+                            savedScroll = { key -> if (key == "Shop_ALL") saved else null },
+                            onScrolled = { key, scroll -> scrolled += key + "=" + scroll.index + "," + scroll.offset },
+                        )
+                    }
+                    Spacer(Modifier.height(bar))
+                }
+            }
+        }
+        show(content = corner)
+        repeat(6) { composeRule.onNodeWithTag("shop_list").performTouchInput { swipeUp() } }
+        composeRule.waitForIdle()
+        val end = scrolled.last()
+        assertTrue(!end.endsWith("=0,0"), "scrolled to the end: $end")
+        saved = end.substringAfter('=').split(',').let { CornerScroll(it[0].toInt(), it[1].toInt()) }
+
+        // After process death the app's tab bar arrives a frame after the restored screen.
+        composeRule.runOnIdle {
+            scrolled.clear()
+            bar = 0.dp
+            round = 1
+        }
+        composeRule.waitForIdle()
+        assertTrue(scrolled.isEmpty(), "the clamped position is not written back: $scrolled")
+        composeRule.runOnIdle { bar = 88.dp }
+        composeRule.waitForIdle()
+        assertEquals(end, scrolled.lastOrNull(), "the end of the list must not stay clamped to the taller screen")
     }
 
     @Test
