@@ -60,7 +60,7 @@ class OpenAiCompatibleClient(
         } catch (error: Exception) {
             throw ProviderFailed(redact(error.message ?: "provider_body"))
         }
-        val text = body.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+        val text = completionText(body)
         if (text.isEmpty()) throw ProviderFailed("empty_completion")
         return text
     }
@@ -114,11 +114,41 @@ private data class CompletionMessage(
 )
 
 @Serializable
-private data class CompletionResponse(
+internal data class CompletionResponse(
     val choices: List<CompletionChoice> = emptyList(),
 )
 
 @Serializable
-private data class CompletionChoice(
-    val message: CompletionMessage? = null,
+internal data class CompletionChoice(
+    val message: CompletionResponseMessage? = null,
+    val text: String? = null,
 )
+
+@Serializable
+internal data class CompletionResponseMessage(
+    val role: String? = null,
+    val content: String? = null,
+    @SerialName("reasoning_content")
+    val reasoningContent: String? = null,
+    val reasoning: String? = null,
+    val text: String? = null,
+)
+
+internal val providerResponseJson = Json { ignoreUnknownKeys = true }
+
+/** Prefer message.content; if it is null or blank, use reasoning_content, then other text fields. */
+internal fun completionText(response: CompletionResponse): String {
+    val choice = response.choices.firstOrNull() ?: return ""
+    val message = choice.message
+    val candidates = listOf(
+        message?.content,
+        message?.reasoningContent,
+        message?.reasoning,
+        message?.text,
+        choice.text,
+    )
+    return candidates.map { it?.trim().orEmpty() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+}
+
+internal fun completionTextFromProviderBody(body: String): String =
+    completionText(providerResponseJson.decodeFromString(CompletionResponse.serializer(), body))
