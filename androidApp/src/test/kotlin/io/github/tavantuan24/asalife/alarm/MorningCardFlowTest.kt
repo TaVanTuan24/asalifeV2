@@ -31,6 +31,10 @@ import org.robolectric.annotation.Config
 class MorningCardFlowTest {
     private val app get() = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
 
+    /** It drives the real ringing activity, whose breathing glow never ends outside a Compose rule. */
+    @get:org.junit.Rule
+    val pausedMotion = io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion()
+
     @After
     fun tearDown() {
         AlarmRingingNow.clearAll()

@@ -1,5 +1,12 @@
 package io.github.tavantuan24.asalife.feature.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.positionInWindow
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -226,20 +233,53 @@ fun ChatSheet(
     actions: ChatActionCallbacks = ChatActionCallbacks(),
     figure: ChatAsaFigure = ChatAsaFigure.Live2D,
     onAsaArea: (Rect?) -> Unit = {},
+    /** The chat button's centre (window coordinates): the chat grows out of it and folds back into it. */
+    revealFrom: Offset? = null,
 ) {
     val reportArea = rememberUpdatedState(onAsaArea)
     var historyOpen by rememberSaveable { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss, properties = chatSheetDialogProperties()) {
+    val revealing = rememberMotionOn() && revealFrom != null
+    val reveal = remember { Animatable(if (revealing) 0f else 1f) }
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    val dismiss = rememberUpdatedState(onDismiss)
+    val close: () -> Unit = {
+        if (!closing) {
+            closing = true
+            scope.launch {
+                if (revealing) reveal.animateTo(0f, tween(AsaMotionSpec.STANDARD, easing = AsaMotionSpec.Easing))
+                dismiss.value()
+            }
+        }
+    }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(AsaMotionSpec.GENTLE + 100, easing = AsaMotionSpec.Easing)) }
+    Dialog(onDismissRequest = close, properties = chatSheetDialogProperties()) {
         val insets = rememberChatSheetInsets()
         DisposableEffect(Unit) { onDispose { reportArea.value(null) } }
         Box(Modifier.fillMaxSize().testTag("chat_sheet_root"))
+        var origin by remember { mutableStateOf(Offset.Zero) }
         Column(
             Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { origin = it.positionInWindow() }
+                .drawWithContent {
+                    val from = revealFrom
+                    val t = reveal.value
+                    if (from == null || t >= 1f) {
+                        drawContent()
+                        return@drawWithContent
+                    }
+                    // A circle opening from the chat button, large enough at the end to reach every corner.
+                    val center = from - origin
+                    val reach = listOf(Offset.Zero, Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height))
+                        .maxOf { (it - center).getDistance() }
+                    val circle = Path().apply { addOval(Rect(center, reach * t)) }
+                    clipPath(circle) { this@drawWithContent.drawContent() }
+                }
                 .padding(start = insets.windowStart, top = insets.windowTop, end = insets.windowEnd, bottom = insets.windowBottom)
                 .testTag("chat_sheet"),
         ) {
-            ChatTopBar(onHistory = { historyOpen = true }, onDismiss = onDismiss)
+            ChatTopBar(onHistory = { historyOpen = true }, onDismiss = close)
             ChatStage(
                 state = state,
                 figure = figure,
@@ -808,25 +848,7 @@ private fun ChatGreeting() {
 @Composable
 private fun ChatTyping() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // The bright dot walks left to right while Asa thinks; at rest it reads 1, 0.6, 0.3 as before.
-        val step = if (rememberMotionOn()) {
-            val wave by rememberInfiniteTransition(label = "typing").animateFloat(
-                initialValue = 0f,
-                targetValue = 3f,
-                animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
-                label = "typing_dots",
-            )
-            wave.toInt() % 3
-        } else {
-            0
-        }
-        val levels = listOf(1f, 0.6f, 0.3f)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            levels.indices.forEach { index ->
-                val dot = levels[(index - step + levels.size) % levels.size]
-                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = dot)))
-            }
-        }
+        io.github.tavantuan24.asalife.app.components.AsaThinkingDots(MaterialTheme.colorScheme.primary)
         Text(
             stringResource(Res.string.wp6_waiting),
             modifier = Modifier.testTag("chat_typing"),

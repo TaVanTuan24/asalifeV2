@@ -30,6 +30,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = TestAsaLifeApplication::class, qualifiers = "w411dp-h891dp-mdpi")
 class AlarmOnboardingPriorityTest {
+    /** It drives the real ringing activity, whose breathing glow never ends outside a Compose rule. */
+    @get:org.junit.Rule
+    val pausedMotion = io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion()
+
     @Test
     fun ringingActivity_withIncompleteProfileAndUncompletedWelcome_canDismiss() {
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()

@@ -16,7 +16,9 @@ import org.junit.runner.Description
  * [io.github.tavantuan24.asalife.alarm.AlarmRingingNowTest],
  * [io.github.tavantuan24.asalife.Wp8RestoreUiTest], and
  * [io.github.tavantuan24.asalife.nudge.NudgeChatIntentTest], and
- * [io.github.tavantuan24.asalife.OptionalProfileUiTest] run with animator
+ * [io.github.tavantuan24.asalife.OptionalProfileUiTest], and the ringing-activity suites
+ * ([io.github.tavantuan24.asalife.alarm.AlarmBootTest], [io.github.tavantuan24.asalife.alarm.AlarmOnboardingPriorityTest],
+ * [io.github.tavantuan24.asalife.alarm.MorningCardFlowTest]: the ringing glow breathes forever) run with animator
  * scale 0, so those suites cover reduced motion. Motion-enabled
  * navigation stays in [io.github.tavantuan24.asalife.NavigationTest] and
  * [io.github.tavantuan24.asalife.Wp3NavigationUiTest], which do not use this rule.
