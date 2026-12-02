@@ -460,17 +460,8 @@ class Wp4ScheduleUiTest {
                 composeRule.wp4Operational("alarm_time_numeric_mode")
                 composeRule.onNodeWithTag("alarm_time_wheel").performScrollTo()
                 composeRule.waitForIdle()
-                val dial = composeRule.onNodeWithTag("alarm_time_wheel").getUnclippedBoundsInRoot()
-                val shown = composeRule.onNodeWithTag("alarm_time_wheel").getBoundsInRoot()
-                val body = composeRule.onNodeWithTag("editor_body_scroll").getBoundsInRoot()
-                if (shown.height + 1.dp >= dial.height) {
-                    composeRule.wp4Complete("alarm_time_wheel", scroll = false)
-                } else {
-                    // Known issue (docs/KNOWN_ISSUES.md): at 360dp/200% the wheel is taller than the body, so it is
-                    // scrolled through, never whole. 200% opens in numeric mode, which fits (checked above).
-                    assertTrue(dial.height > body.height + 1.dp, "dial $dial is cut although the body $body could hold it at $qualifiers")
-                    assertTrue(shown.height + 1.dp >= body.height, "dial does not fill the body at $qualifiers")
-                }
+                // The wheel shrinks its rows on a short window, so it is whole everywhere, short landscape included.
+                composeRule.wp4Complete("alarm_time_wheel", scroll = false)
                 composeRule.wp4Operational(field)
                 composeRule.onNodeWithTag(field).performSemanticsAction(SemanticsActions.OnClick)
                 composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("schedule_time_picker").fetchSemanticsNodes().isEmpty() }

@@ -67,15 +67,8 @@ class Wp8RestoreUiTest {
     }
 
     @Test fun savedStateRestore_withNewOwnerAndViewModels_keepsCornerShopAndScroll() {
-        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        waitForTag("open_settings")
-        composeRule.onNodeWithTag("tab_corner").performClick()
-        composeRule.onNodeWithTag("corner_shop").performClick()
-        waitForTag("shop_list")
-        composeRule.onNodeWithTag("shop_list").performScrollToNode(hasTestTag("item_outfit_yukata"))
-        composeRule.waitForIdle()
-        val offset = scrollOffset()
-        assertTrue(offset > 0f, "the list really scrolled")
+        // Retries the scroll: the catalogue can still be half loaded when the list first appears.
+        val offset = openScrolledShop()
         val oldStore = controller!!.get().viewModelStore
         val saved = Bundle()
         controller!!.saveInstanceState(saved)

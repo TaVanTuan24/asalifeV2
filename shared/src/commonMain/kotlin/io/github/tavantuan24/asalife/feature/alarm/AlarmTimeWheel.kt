@@ -26,9 +26,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.tavantuan24.asalife.app.theme.Wp4Layout
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.wp4_hour
 import io.github.tavantuan24.asalife.resources.wp4_minute
@@ -40,6 +45,9 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
 private val WheelRow = 64.dp
+
+// On a short window (landscape phone) three tall rows do not fit the editor body.
+private val CompactWheelRow = 48.dp
 
 // Enough laps that nobody reaches an end by flinging.
 private const val WheelLaps = 200
@@ -60,27 +68,42 @@ internal fun AlarmTimeWheel(
     LaunchedEffect(Unit) {
         if (hour == null || minute == null) apply(AlarmTimeInput(two(hour ?: 7), two(minute ?: 0)))
     }
+    val density = LocalDensity.current
+    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val row = if (windowHeight < Wp4Layout.compactHeight) CompactWheelRow else WheelRow
     Box(modifier.fillMaxWidth().testTag("alarm_time_wheel"), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(WheelRow)
+                .height(row)
                 .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.primaryContainer),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WheelColumn(hour ?: 7, 24, stringResource(Res.string.wp4_hour), "alarm_wheel_hour", enabled) {
+            WheelColumn(hour ?: 7, 24, row, stringResource(Res.string.wp4_hour), "alarm_wheel_hour", enabled) {
                 apply(latest.copy(hourText = two(it)))
             }
-            Text(":", style = WheelDigits, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            WheelColumn(minute ?: 0, 60, stringResource(Res.string.wp4_minute), "alarm_wheel_minute", enabled) {
+            Text(":", style = wheelDigits(row), color = MaterialTheme.colorScheme.onPrimaryContainer)
+            WheelColumn(minute ?: 0, 60, row, stringResource(Res.string.wp4_minute), "alarm_wheel_minute", enabled) {
                 apply(latest.copy(minuteText = two(it)))
             }
         }
     }
 }
 
-private val WheelDigits @Composable get() = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 48.sp)
+/** Sized from the row, not the font scale, so the digits never spill out of it at large text. */
+@Composable
+private fun wheelDigits(row: Dp): TextStyle = with(LocalDensity.current) {
+    MaterialTheme.typography.headlineLarge.copy(fontSize = (row * 0.625f).toSp(), lineHeight = (row * 0.75f).toSp())
+}
+
+/** The theme's title size at a 64 dp row and 100% text, scaled with the row and ignoring the font scale. */
+@Composable
+private fun wheelSideDigits(row: Dp): TextStyle {
+    val base = MaterialTheme.typography.titleLarge
+    val k = row.value / WheelRow.value / LocalDensity.current.fontScale
+    return base.copy(fontSize = (base.fontSize.value * k).sp, lineHeight = (base.lineHeight.value * k).sp)
+}
 
 private fun two(value: Int) = value.toString().padStart(2, '0')
 
@@ -88,6 +111,7 @@ private fun two(value: Int) = value.toString().padStart(2, '0')
 private fun WheelColumn(
     value: Int,
     count: Int,
+    row: Dp,
     label: String,
     tag: String,
     enabled: Boolean,
@@ -117,7 +141,7 @@ private fun WheelColumn(
         state = list,
         flingBehavior = snap,
         userScrollEnabled = enabled,
-        modifier = Modifier.width(96.dp).height(WheelRow * 3).testTag(tag),
+        modifier = Modifier.width(96.dp).height(row * 3).testTag(tag),
     ) {
         items(count * WheelLaps) { index ->
             val digit = index % count
@@ -125,7 +149,7 @@ private fun WheelColumn(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(WheelRow)
+                    .height(row)
                     .clickable(enabled = enabled, onClickLabel = label) {
                         scope.launch { list.animateScrollToItem(index - 1) }
                     }
@@ -134,7 +158,7 @@ private fun WheelColumn(
             ) {
                 Text(
                     two(digit),
-                    style = if (middle) WheelDigits else MaterialTheme.typography.titleLarge,
+                    style = if (middle) wheelDigits(row) else wheelSideDigits(row),
                     color = if (middle) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

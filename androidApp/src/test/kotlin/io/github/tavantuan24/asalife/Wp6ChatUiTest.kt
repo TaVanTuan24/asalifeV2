@@ -416,6 +416,10 @@ class Wp6ChatUiTest {
             assertTrue(b.height >= 48.dp && b.width >= 48.dp, "$tag small at $label: $b")
             assertTrue(b.top >= window.top - 1.dp && b.bottom <= window.bottom + 1.dp, "$tag outside the chat at $label")
         }
+        // The failure line sits beside Gửi lại and stays whole, not scrolled out of the story box.
+        val box = composeRule.onNodeWithTag("chat_story_box").getUnclippedBoundsInRoot()
+        val failed = composeRule.onNodeWithTag("chat_send_failed").getUnclippedBoundsInRoot()
+        assertTrue(failed.top >= box.top - 1.dp && failed.bottom <= box.bottom + 1.dp, "failure line cut at $label: $failed in $box")
     }
 
     @Test
