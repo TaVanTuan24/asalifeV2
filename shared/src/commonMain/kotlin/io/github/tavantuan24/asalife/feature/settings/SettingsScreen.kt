@@ -211,6 +211,9 @@ class SettingsViewModel(
     val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
     private var userId: String? = null
 
+    /** Personality writes not yet stored; touched only on the main thread. */
+    private var personalityWrites = 0
+
     init {
         viewModelScope.launch {
             val profile = runCatching { profiles.initialize() }.getOrNull() ?: return@launch
@@ -246,7 +249,8 @@ class SettingsViewModel(
             }
             launch {
                 settings.observeChatPersonality(profile.id).collect { stored ->
-                    _personality.value = AsaPersonality.fromStored(stored)
+                    // While a tap's write is in flight, an earlier write's emission would flip the chip back.
+                    if (personalityWrites == 0) _personality.value = AsaPersonality.fromStored(stored)
                 }
             }
             launch {
@@ -312,7 +316,14 @@ class SettingsViewModel(
         val previous = _personality.value
         if (personality == previous) return
         _personality.value = personality
-        save({ settings.setChatPersonality(id, personality.name) }) { _personality.value = previous }
+        personalityWrites++
+        save({
+            try {
+                settings.setChatPersonality(id, personality.name)
+            } finally {
+                personalityWrites--
+            }
+        }) { _personality.value = previous }
     }
 
     fun setPersonalityCustom(text: String) {

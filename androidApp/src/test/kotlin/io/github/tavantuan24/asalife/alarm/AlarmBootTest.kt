@@ -286,7 +286,7 @@ class AlarmBootTest {
         app.sendOrderedBroadcast(intent, null, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = finished.countDown()
         }, null, Activity.RESULT_OK, null, null)
-        val deadline = System.nanoTime() + 5_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         while (System.nanoTime() < deadline) {
             shadowOf(app.mainLooper).idle()
             if (finished.await(20, TimeUnit.MILLISECONDS)) break

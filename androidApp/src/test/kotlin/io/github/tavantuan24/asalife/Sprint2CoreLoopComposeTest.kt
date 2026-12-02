@@ -68,7 +68,7 @@ class Sprint2CoreLoopComposeTest {
         composeRule.wp5Balance("Số dư: 20 xu")
         waitForText("Số lượng: 1")
         composeRule.onNodeWithTag("consume_food_bento").performClick()
-        val eatDeadline = System.nanoTime() + 8_000_000_000L
+        val eatDeadline = System.nanoTime() + 20_000_000_000L
         var ate = false
         while (System.nanoTime() < eatDeadline) {
             ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)

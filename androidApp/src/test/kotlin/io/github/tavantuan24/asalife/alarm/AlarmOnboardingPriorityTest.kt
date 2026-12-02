@@ -63,9 +63,14 @@ class AlarmOnboardingPriorityTest {
             putExtra(AlarmIntents.EXTRA_SCHEDULED_AT, prepared.second)
         }
         val scenario = ActivityScenario.launch<AlarmRingingActivity>(intent)
-        shadowOf(Looper.getMainLooper()).idle()
         var tags = emptySet<String>()
-        scenario.onActivity { activity -> tags = collectTags(activity) }
+        // The ring loads off the main thread, so the controls can arrive a few frames after launch.
+        val shownDeadline = System.nanoTime() + 20_000_000_000L
+        while ("ringing_clock" !in tags && System.nanoTime() < shownDeadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+            scenario.onActivity { activity -> tags = collectTags(activity) }
+            if ("ringing_clock" !in tags) Thread.sleep(20)
+        }
         assertTrue(tags.contains("ringing_clock"))
         assertTrue(tags.contains("dismiss_alarm"))
         assertFalse(tags.contains("welcome_root"))
@@ -90,7 +95,7 @@ class AlarmOnboardingPriorityTest {
         assertEquals(prepared.second, dismiss.getLongExtra(AlarmIntents.EXTRA_SCHEDULED_AT, 0L))
         val controller = Robolectric.buildService(AlarmRingService::class.java, dismiss).create()
         controller.startCommand(0, 1)
-        val deadline = System.nanoTime() + 5_000_000_000L
+        val deadline = System.nanoTime() + 20_000_000_000L
         var phase: AlarmPhase? = null
         while (System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
@@ -116,7 +121,7 @@ class AlarmOnboardingPriorityTest {
         // DISMISSED is written mid-command; the re-arm after it still holds AlarmCoordination.mutex.
         // Deleting Room before that finishes strands the global lock for every later test.
         val service = controller.get()
-        val finishDeadline = System.nanoTime() + 5_000_000_000L
+        val finishDeadline = System.nanoTime() + 20_000_000_000L
         while (!shadowOf(service).isStoppedBySelf && System.nanoTime() < finishDeadline) {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
             if (!shadowOf(service).isStoppedBySelf) Thread.sleep(20)

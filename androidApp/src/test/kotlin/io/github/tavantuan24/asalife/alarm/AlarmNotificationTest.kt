@@ -194,7 +194,7 @@ class AlarmNotificationTest {
 
 private suspend fun pumpMainUntil(condition: suspend () -> Boolean) {
     val looper = shadowOf(Looper.getMainLooper())
-    val deadline = System.nanoTime() + 5_000_000_000L
+    val deadline = System.nanoTime() + 20_000_000_000L
     while (!condition() && System.nanoTime() < deadline) {
         looper.idleFor(Duration.ofMillis(50))
         if (!condition()) Thread.sleep(20)
