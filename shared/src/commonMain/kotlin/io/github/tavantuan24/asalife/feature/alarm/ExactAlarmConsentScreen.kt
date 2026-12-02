@@ -1,34 +1,88 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
-import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
-import io.github.tavantuan24.asalife.app.components.AsaTextButton
-import io.github.tavantuan24.asalife.app.components.TimeScreenScaffold
+import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
+import io.github.tavantuan24.asalife.feature.home.chatSheetDialogProperties
+import io.github.tavantuan24.asalife.feature.home.rememberChatSheetInsets
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.resources.back
+import io.github.tavantuan24.asalife.resources.icon_alarm_256
+import io.github.tavantuan24.asalife.resources.wp4_consent_close
 import io.github.tavantuan24.asalife.resources.wp4_exact_body
 import io.github.tavantuan24.asalife.resources.wp4_exact_limit
 import io.github.tavantuan24.asalife.resources.wp4_exact_title
-import io.github.tavantuan24.asalife.resources.wp9_inexact_silent
 import io.github.tavantuan24.asalife.resources.wp4_inexact
 import io.github.tavantuan24.asalife.resources.wp4_open_settings
+import io.github.tavantuan24.asalife.resources.wp9_inexact_silent
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+/** The exact-alarm consent as a sheet over the screen that asked, in its own window so it also covers the tab bar. */
+@Composable
+internal fun ExactAlarmConsentDialog(
+    onAllow: () -> Unit,
+    onDecline: () -> Unit,
+    onBack: () -> Unit,
+    notificationsEnabled: Boolean,
+) {
+    Dialog(onDismissRequest = onBack, properties = chatSheetDialogProperties()) {
+        val insets = rememberChatSheetInsets()
+        ExactAlarmConsentScreen(
+            onAllow = onAllow,
+            onDecline = onDecline,
+            onBack = onBack,
+            modifier = Modifier.padding(top = insets.windowTop),
+            notificationsEnabled = notificationsEnabled,
+            bottomInset = insets.contentBottom,
+        )
+    }
+}
+
+/**
+ * A bottom sheet over a dim scrim. The X (or a tap on the scrim, or Back) is the one way back;
+ * the sheet scrolls when large text makes it taller than the screen.
+ */
 @Composable
 fun ExactAlarmConsentScreen(
     onAllow: () -> Unit,
@@ -36,13 +90,72 @@ fun ExactAlarmConsentScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     notificationsEnabled: Boolean = true,
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
-    TimeScreenScaffold(
-        title = stringResource(Res.string.wp4_exact_title),
-        onBack = onBack,
-        modifier = modifier,
-        backTag = "consent_back",
-        actions = {
+    val scheme = MaterialTheme.colorScheme
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // TalkBack reaches the labelled X instead of this unlabelled area.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.48f))
+                .clickable(interactionSource = null, indication = null, onClick = onBack)
+                .clearAndSetSemantics { },
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .heightIn(max = maxHeight)
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(scheme.surface)
+                .verticalScroll(rememberScrollState())
+                .testTag("consent_sheet_scroll")
+                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp + bottomInset),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(40.dp)
+                    .height(5.dp)
+                    .background(scheme.outlineVariant, CircleShape),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                // At large text the icon steps aside so the title keeps its width.
+                if (LocalDensity.current.fontScale < 1.5f) {
+                    Box(
+                        Modifier.size(64.dp).background(scheme.primaryContainer, RoundedCornerShape(20.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(painterResource(Res.drawable.icon_alarm_256), contentDescription = null, modifier = Modifier.size(50.dp))
+                    }
+                }
+                Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xxs)) {
+                    Text(
+                        text = stringResource(Res.string.wp4_exact_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = scheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = stringResource(Res.string.wp4_exact_body),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                CloseButton(onBack)
+            }
+            if (notificationsEnabled) {
+                AsaStatusMessage(text = stringResource(Res.string.wp4_exact_limit), tone = AsaMessageTone.Warning)
+            } else {
+                AsaStatusMessage(
+                    text = stringResource(Res.string.wp9_inexact_silent),
+                    tone = AsaMessageTone.Error,
+                    modifier = Modifier.testTag("consent_silent_warning"),
+                )
+            }
             AsaPrimaryButton(
                 label = stringResource(Res.string.wp4_open_settings),
                 onClick = onAllow,
@@ -53,23 +166,26 @@ fun ExactAlarmConsentScreen(
                 onClick = onDecline,
                 modifier = Modifier.fillMaxWidth().testTag("consent_decline"),
             )
-        },
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).testTag("editor_body_scroll").padding(AsaSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(AsaSpacing.md),
-        ) {
-            Text(stringResource(Res.string.wp4_exact_body), style = MaterialTheme.typography.bodyLarge)
-            if (notificationsEnabled) {
-                Text(stringResource(Res.string.wp4_exact_limit), style = MaterialTheme.typography.bodyLarge)
-            } else {
-                AsaStatusMessage(
-                    text = stringResource(Res.string.wp9_inexact_silent),
-                    tone = AsaMessageTone.Error,
-                    modifier = Modifier.testTag("consent_silent_warning"),
-                )
+        }
+    }
+}
+
+@Composable
+private fun CloseButton(onClose: () -> Unit) {
+    val label = stringResource(Res.string.wp4_consent_close)
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        onClick = onClose,
+        shape = CircleShape,
+        color = Color.Transparent,
+        modifier = Modifier.size(48.dp).semantics { contentDescription = label }.testTag("consent_back"),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(20.dp)) {
+                val w = 2.4.dp.toPx()
+                drawLine(ink, Offset.Zero, Offset(size.width, size.height), w, StrokeCap.Round)
+                drawLine(ink, Offset(size.width, 0f), Offset(0f, size.height), w, StrokeCap.Round)
             }
-            AsaTextButton(stringResource(Res.string.back), onBack, Modifier.testTag("consent_back_text"))
         }
     }
 }

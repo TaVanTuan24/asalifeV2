@@ -106,8 +106,8 @@ fun AlarmsRoute(
     CloseOnBack(
         enabled = state.page != AlarmPage.LIST && !imeVisible && !state.discardConfirmationOpen && !state.deleteConfirmationOpen,
     ) { viewModel.requestBack() }
-    when (state.page) {
-        AlarmPage.LIST -> AlarmsScreen(
+    val list = @Composable {
+        AlarmsScreen(
             state = state,
             onAdd = viewModel::startCreate,
             onTrial = viewModel::startTrial,
@@ -120,7 +120,9 @@ fun AlarmsRoute(
             onRetry = viewModel::retry,
             modifier = modifier,
         )
-        AlarmPage.EDIT -> AlarmEditScreen(
+    }
+    val editor = @Composable {
+        AlarmEditScreen(
             state = state,
             onChange = viewModel::updateDraft,
             onTimeInput = viewModel::updateTimeInput,
@@ -131,18 +133,27 @@ fun AlarmsRoute(
             showChallenge = true,
             ringPreview = ringPreview,
         )
-        AlarmPage.EXACT_CONSENT -> ExactAlarmConsentScreen(
-            onAllow = viewModel::allowExact,
-            onDecline = viewModel::declineExact,
-            onBack = viewModel::requestBack,
-            modifier = modifier,
-            notificationsEnabled = state.permissions.notificationsEnabled,
-        )
+    }
+    when (state.page) {
+        // One call site per screen, so the screen under the consent sheet keeps its state (an open section, the draft).
+        AlarmPage.LIST, AlarmPage.EDIT, AlarmPage.EXACT_CONSENT -> {
+            val underEditor = state.page == AlarmPage.EDIT ||
+                (state.page == AlarmPage.EXACT_CONSENT && state.consentOrigin == AlarmConsentOrigin.Editor)
+            if (underEditor) editor() else list()
+        }
         AlarmPage.FULL_SCREEN_CONSENT -> FullScreenIntentConsentScreen(
             onAllow = viewModel::allowFullScreen,
             onDecline = viewModel::declineFullScreen,
             onBack = viewModel::requestBack,
             modifier = modifier,
+        )
+    }
+    if (state.page == AlarmPage.EXACT_CONSENT) {
+        ExactAlarmConsentDialog(
+            onAllow = viewModel::allowExact,
+            onDecline = viewModel::declineExact,
+            onBack = viewModel::requestBack,
+            notificationsEnabled = state.permissions.notificationsEnabled,
         )
     }
     if (state.discardConfirmationOpen) {
