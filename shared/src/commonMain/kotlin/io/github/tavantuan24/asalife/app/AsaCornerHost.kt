@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -472,6 +474,16 @@ private fun InventoryNoticeMessage(notice: InventoryNotice) {
     AsaStatusMessage(text = text, tone = tone, announce = true, modifier = Modifier.testTag("wp5_result"))
 }
 
+/** Two rows of grey tiles shaped like the grid that is on its way. */
+@Composable
+private fun TileSkeleton(columns: Int) {
+    repeat(2) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
+            repeat(columns) { io.github.tavantuan24.asalife.app.components.AsaSkeletonBlock(Modifier.weight(1f).aspectRatio(1f)) }
+        }
+    }
+}
+
 private fun LazyListScope.stateRow(key: String, content: @Composable () -> Unit) {
     item(key = key) {
         Column(
@@ -491,6 +503,7 @@ private fun LazyListScope.shopRows(
     when (state) {
         ShopUiState.Loading -> stateRow("shop_loading") {
             AsaStatusMessage(stringResource(Res.string.wp5_loading), AsaMessageTone.Info)
+            TileSkeleton(columns)
         }
         ShopUiState.Error -> stateRow("shop_error") {
             AsaStatusMessage(stringResource(Res.string.wp5_read_error), AsaMessageTone.Error)
@@ -523,6 +536,7 @@ private fun LazyListScope.ownedRows(
     when (state) {
         InventoryUiState.Loading -> stateRow("owned_loading") {
             AsaStatusMessage(stringResource(Res.string.wp5_loading), AsaMessageTone.Info)
+            TileSkeleton(columns)
         }
         is InventoryUiState.Error -> stateRow("owned_error") {
             AsaStatusMessage(stringResource(Res.string.wp5_read_error), AsaMessageTone.Error)

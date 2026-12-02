@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -78,6 +80,12 @@ fun QuestsScreen(
         when (state) {
             QuestsUiState.Loading -> {
                 AsaStatusMessage(text = stringResource(Res.string.loading_data), tone = AsaMessageTone.Info)
+                // Card-shaped stand-ins for today's tasks while they load.
+                repeat(3) {
+                    io.github.tavantuan24.asalife.app.components.AsaSkeletonBlock(
+                        Modifier.fillMaxWidth().height(96.dp),
+                    )
+                }
             }
             QuestsUiState.Empty -> {
                 Text(text = stringResource(Res.string.wp3_tasks_empty), style = MaterialTheme.typography.bodyLarge)
