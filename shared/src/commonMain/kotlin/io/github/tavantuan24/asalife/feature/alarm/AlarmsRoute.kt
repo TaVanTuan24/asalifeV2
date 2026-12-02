@@ -106,8 +106,8 @@ fun AlarmsRoute(
     CloseOnBack(
         enabled = state.page != AlarmPage.LIST && !imeVisible && !state.discardConfirmationOpen && !state.deleteConfirmationOpen,
     ) { viewModel.requestBack() }
-    when (state.page) {
-        AlarmPage.LIST -> AlarmsScreen(
+    val list = @Composable {
+        AlarmsScreen(
             state = state,
             onAdd = viewModel::startCreate,
             onTrial = viewModel::startTrial,
@@ -120,7 +120,9 @@ fun AlarmsRoute(
             onRetry = viewModel::retry,
             modifier = modifier,
         )
-        AlarmPage.EDIT -> AlarmEditScreen(
+    }
+    val editor = @Composable {
+        AlarmEditScreen(
             state = state,
             onChange = viewModel::updateDraft,
             onTimeInput = viewModel::updateTimeInput,
@@ -131,13 +133,20 @@ fun AlarmsRoute(
             showChallenge = true,
             ringPreview = ringPreview,
         )
-        AlarmPage.EXACT_CONSENT -> ExactAlarmConsentScreen(
-            onAllow = viewModel::allowExact,
-            onDecline = viewModel::declineExact,
-            onBack = viewModel::requestBack,
-            modifier = modifier,
-            notificationsEnabled = state.permissions.notificationsEnabled,
-        )
+    }
+    when (state.page) {
+        AlarmPage.LIST -> list()
+        AlarmPage.EDIT -> editor()
+        AlarmPage.EXACT_CONSENT -> {
+            // The sheet sits over the screen that asked for it.
+            if (state.consentOrigin == AlarmConsentOrigin.Editor) editor() else list()
+            ExactAlarmConsentDialog(
+                onAllow = viewModel::allowExact,
+                onDecline = viewModel::declineExact,
+                onBack = viewModel::requestBack,
+                notificationsEnabled = state.permissions.notificationsEnabled,
+            )
+        }
         AlarmPage.FULL_SCREEN_CONSENT -> FullScreenIntentConsentScreen(
             onAllow = viewModel::allowFullScreen,
             onDecline = viewModel::declineFullScreen,
