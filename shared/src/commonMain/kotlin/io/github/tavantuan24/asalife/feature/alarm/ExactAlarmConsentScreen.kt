@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.tavantuan24.asalife.app.components.AsaMessageTone
@@ -58,7 +60,16 @@ import io.github.tavantuan24.asalife.resources.wp9_inexact_silent
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The exact-alarm consent as a sheet over the screen that asked, in its own window so it also covers the tab bar. */
+/** A sheet in its own window, so it also covers the planner chips and the tab bar. */
+@Composable
+internal fun AlarmSheetDialog(onBack: () -> Unit, content: @Composable (Modifier, Dp) -> Unit) {
+    Dialog(onDismissRequest = onBack, properties = chatSheetDialogProperties()) {
+        val insets = rememberChatSheetInsets()
+        content(Modifier.padding(top = insets.windowTop), insets.contentBottom)
+    }
+}
+
+/** The exact-alarm consent as a sheet over the screen that asked. */
 @Composable
 internal fun ExactAlarmConsentDialog(
     onAllow: () -> Unit,
@@ -66,35 +77,26 @@ internal fun ExactAlarmConsentDialog(
     onBack: () -> Unit,
     notificationsEnabled: Boolean,
 ) {
-    Dialog(onDismissRequest = onBack, properties = chatSheetDialogProperties()) {
-        val insets = rememberChatSheetInsets()
-        ExactAlarmConsentScreen(
-            onAllow = onAllow,
-            onDecline = onDecline,
-            onBack = onBack,
-            modifier = Modifier.padding(top = insets.windowTop),
-            notificationsEnabled = notificationsEnabled,
-            bottomInset = insets.contentBottom,
-        )
+    AlarmSheetDialog(onBack) { modifier, bottomInset ->
+        ExactAlarmConsentScreen(onAllow, onDecline, onBack, modifier, notificationsEnabled, bottomInset)
     }
 }
 
 /**
- * A bottom sheet over a dim scrim. The X (or a tap on the scrim, or Back) is the one way back;
- * the sheet scrolls when large text makes it taller than the screen.
+ * A bottom sheet over a dim scrim. A tap on the scrim, Back or the sheet's own close button is the
+ * way back; the sheet scrolls when large text makes it taller than the screen.
  */
 @Composable
-fun ExactAlarmConsentScreen(
-    onAllow: () -> Unit,
-    onDecline: () -> Unit,
+internal fun AlarmSheet(
     onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    notificationsEnabled: Boolean = true,
-    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    modifier: Modifier,
+    bottomInset: Dp,
+    scrollTag: String,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // TalkBack reaches the labelled X instead of this unlabelled area.
+        // TalkBack reaches the labelled close button instead of this unlabelled area.
         Box(
             Modifier
                 .fillMaxSize()
@@ -110,7 +112,7 @@ fun ExactAlarmConsentScreen(
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(scheme.surface)
                 .verticalScroll(rememberScrollState())
-                .testTag("consent_sheet_scroll")
+                .testTag(scrollTag)
                 .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -121,6 +123,23 @@ fun ExactAlarmConsentScreen(
                     .height(5.dp)
                     .background(scheme.outlineVariant, CircleShape),
             )
+            content()
+        }
+    }
+}
+
+/** The exact-alarm consent sheet; the X, a tap outside or Back is the one way back. */
+@Composable
+fun ExactAlarmConsentScreen(
+    onAllow: () -> Unit,
+    onDecline: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    notificationsEnabled: Boolean = true,
+    bottomInset: Dp = 0.dp,
+) {
+    val scheme = MaterialTheme.colorScheme
+    AlarmSheet(onBack, modifier, bottomInset, scrollTag = "consent_sheet_scroll") {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                 // At large text the icon steps aside so the title keeps its width.
                 if (LocalDensity.current.fontScale < 1.5f) {
@@ -145,7 +164,7 @@ fun ExactAlarmConsentScreen(
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                CloseButton(onBack)
+                SheetCloseButton(onBack, tag = "consent_back")
             }
             if (notificationsEnabled) {
                 AsaStatusMessage(text = stringResource(Res.string.wp4_exact_limit), tone = AsaMessageTone.Warning)
@@ -166,19 +185,18 @@ fun ExactAlarmConsentScreen(
                 onClick = onDecline,
                 modifier = Modifier.fillMaxWidth().testTag("consent_decline"),
             )
-        }
     }
 }
 
 @Composable
-private fun CloseButton(onClose: () -> Unit) {
+internal fun SheetCloseButton(onClose: () -> Unit, tag: String) {
     val label = stringResource(Res.string.wp4_consent_close)
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         onClick = onClose,
         shape = CircleShape,
         color = Color.Transparent,
-        modifier = Modifier.size(48.dp).semantics { contentDescription = label }.testTag("consent_back"),
+        modifier = Modifier.size(48.dp).semantics { contentDescription = label }.testTag(tag),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(20.dp)) {

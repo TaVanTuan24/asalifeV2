@@ -34,7 +34,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private const val INEXACT_COPY = "Báo thức hiện có thể trễ."
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -51,7 +50,7 @@ class AlarmGoldenTest {
     @Test
     fun alarmList_lightAndDark_matchGoldens() {
         showList(false)
-        composeRule.onNodeWithText(INEXACT_COPY).assertIsDisplayed()
+        composeRule.onNodeWithTag("add_alarm").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_light.png")
         showList(true)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_dark.png")
@@ -90,7 +89,7 @@ class AlarmGoldenTest {
     @Config(sdk = [36], qualifiers = "w411dp-h1400dp-xxhdpi", fontScale = 2.0f)
     fun alarmList_largeFont_lightAndDark_matchGoldens() {
         showList(false)
-        composeRule.onNodeWithText(INEXACT_COPY).assertIsDisplayed()
+        composeRule.onNodeWithTag("add_alarm").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_large_light.png")
         showList(true)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/s3_alarm_list_large_dark.png")

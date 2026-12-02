@@ -120,6 +120,7 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
             onAllNodesWithTag("schedule_back").fetchSemanticsNodes().isNotEmpty() -> wp4Click("schedule_back")
             onAllNodesWithTag("time_back").fetchSemanticsNodes().isNotEmpty() -> wp4Click("time_back")
             onAllNodesWithTag("consent_back").fetchSemanticsNodes().isNotEmpty() -> wp4Click("consent_back")
+            onAllNodesWithTag("alarm_status_close").fetchSemanticsNodes().isNotEmpty() -> wp4Click("alarm_status_close")
             onAllNodesWithTag("tab_home").fetchSemanticsNodes().isNotEmpty() -> onNodeWithTag("tab_home").performClick()
             else -> activity.onBackPressedDispatcher.onBackPressed()
         }
@@ -246,6 +247,8 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActi
 
 /** Controls whose glyph is the action. A canvas label is not icon-only; it must expose a layout. */
 private val wp4IconOnly = setOf(
+    "alarm_status_toggle",
+    "alarm_status_close",
     "chat_sheet_close",
     "chat_send",
     "quick_close",
