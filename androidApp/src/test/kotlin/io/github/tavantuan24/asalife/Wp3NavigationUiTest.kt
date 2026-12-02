@@ -35,6 +35,7 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.alarm.AlarmIntents
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.clickWhenReady
 import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
 import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
@@ -170,7 +171,8 @@ class Wp3NavigationUiTest {
         waitForTag("welcome_continue")
         composeRule.onAllNodesWithTag("open_settings").assertCountEquals(0)
         composeRule.onNodeWithTag("welcome_continue").assertIsDisplayed()
-        composeRule.onNodeWithTag("welcome_continue").performClick()
+        // The button stays disabled while the welcome screen reads Room; a click then does nothing.
+        composeRule.clickWhenReady("welcome_continue")
         waitForText("Chưa có báo thức")
         assertEquals(null, app.appContainer.overlayRoutes.value)
     }
