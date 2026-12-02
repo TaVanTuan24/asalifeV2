@@ -367,18 +367,16 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 
 ## Layout assertions (FIX2-9, 2026-11-27)
 
-**Open (P2, found by the stronger text check, not fixed here):** the chat at 360 dp with 200% text and an open keyboard (240 px), with a two-line draft and a send failure.
-- The cramped layout keeps Close, Retry and Send above the keyboard. The scrolling body between them is then about 25 dp tall, shorter than one line of text.
-- The notice "Chưa gửi được. Tin nhắn vẫn còn, bạn thử lại nhé." is reachable by scrolling but never visible whole.
-- With the keyboard closed the body is tall again (not yet covered by a test).
-- `Wp6ChatUiTest.compactAndExpanded_actionsStayAboveIme_at200Percent` checks the full text at 411 dp, and only that the notice can be reached at 360 dp.
-- A fix belongs to the chat sheet layout, for example by moving the notice next to Retry when cramped.
-
-**Open (P3):** in the schedule editor at 360 dp with 200% text, the time wheel can exceed the height of the editor's scrolling body.
-- When the wheel exceeds the available height, scroll to see it in "Cuộn chọn" mode.
-- 200% opens the picker in numeric mode, where the hour and minute fields fit. The test checks that the whole wheel is visible wherever it fits.
+**Closed (2026-12-02):** the two layout items found by the stronger text check.
+- Chat send failure at 360 dp, 200% text, keyboard open: since the story chat (#116) the failure line sits in the story box right above "Gửi lại". `Wp6ChatUiTest.actions_at360And411_200_withAndWithoutIme_areReachable` now also checks that the line is whole inside the box at 360 and 411 dp, with and without the keyboard.
+- Time wheel taller than the editor body: in portrait at 360 dp, 200% it already fit (192 dp wheel in a 444 dp body). Short landscape (body 164 dp) cut it. On a window under 600 dp the wheel now uses 48 dp rows, and its digits are sized from the row instead of the font scale, so they stay inside their rows at 200%. `Wp4ScheduleUiTest.operationalLabels_haveNoOverflow_at200PercentAnd411Ime` requires the whole wheel everywhere.
 
 **Host limit:** the default Robolectric graphics lays text out with its real height but only a few pixels wide. The new containment check therefore catches vertical faults (text pushed below or above its control, under a pinned bar) and only wide horizontal ones. Native graphics would measure real widths, but in the Room-backed Wp4 tests it fails with "sqliteJni.dll already loaded in another classloader".
+
+## Alarm sound in the background (real phone, 2026-12-02)
+
+- On the API 37 emulator, logcat warned "AudioHardening background playback would be muted … USAGE_ALARM" while an alarm rang (#60).
+- Checked on the owner's Xiaomi 23049RAD8C, Android 17 (API 37), debug build of main 0e8566e8: an alarm set two minutes ahead, the app left for the launcher. It rang with sound. Result from the owner's ear; the captured logcat did not include the ring.
 
 ## Windows host notes
 
