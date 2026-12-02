@@ -411,6 +411,10 @@ private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActiv
 private fun AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>.wp4CoveredByActions(tag: String): Float {
     if (onAllNodes(hasTestTag("time_actions")).fetchSemanticsNodes().isEmpty()) return 0f
     if (tag == "time_actions" || onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("time_actions"))).fetchSemanticsNodes().isNotEmpty()) return 0f
+    // A bar in another window (the editor under a consent sheet) cannot cover this control.
+    val tagRoot = runCatching { generateSequence(onNode(hasTestTag(tag)).fetchSemanticsNode()) { it.parent }.last().id }.getOrNull()
+    val barRoot = runCatching { generateSequence(onNodeWithTag("time_actions").fetchSemanticsNode()) { it.parent }.last().id }.getOrNull()
+    if (tagRoot != barRoot) return 0f
     val node = runCatching { onNode(hasTestTag(tag)).getBoundsInRoot() }.getOrNull() ?: return 0f
     val bar = runCatching { onNodeWithTag("time_actions").getBoundsInRoot() }.getOrNull() ?: return 0f
     // A bar scrolled out of view reports an empty rect at the origin. That is not coverage.

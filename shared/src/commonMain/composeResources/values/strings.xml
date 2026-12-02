@@ -446,11 +446,12 @@
     <string name="wp4_alarm_limit">Bạn đã có 10 báo thức. Sửa hoặc xóa một báo thức để thêm giờ mới.</string>
     <string name="wp4_time_dial">Mặt đồng hồ</string>
     <string name="wp4_time_input">Nhập số</string>
-    <string name="wp4_exact_title">Cho phép báo thức đúng giờ</string>
-    <string name="wp4_exact_body">Quyền này giúp AsaLife đặt báo thức vào giờ bạn chọn. Bạn sẽ chọn quyền trong Cài đặt của điện thoại.</string>
-    <string name="wp4_exact_limit">Nếu chưa bật, báo thức có thể trễ và khả năng hiển thị phụ thuộc cài đặt máy.</string>
+    <string name="wp4_exact_title">Bật báo thức đúng giờ?</string>
+    <string name="wp4_exact_body">Bật một lần trong Cài đặt để báo thức kêu đúng phút, kể cả khi máy khóa.</string>
+    <string name="wp4_exact_limit">Chưa bật thì có thể trễ vài phút, đôi khi chỉ hiện thông báo.</string>
+    <string name="wp4_consent_close">Đóng</string>
     <string name="wp4_open_settings">Mở cài đặt</string>
-    <string name="wp4_inexact">Dùng gần đúng</string>
+    <string name="wp4_inexact">Để sau, dùng gần đúng</string>
     <string name="wp4_fullscreen_title">Hiện báo thức trên màn khóa?</string>
     <string name="wp4_fullscreen_body">Bạn có thể cho AsaLife mở màn báo thức khi máy đang khóa. Nếu chưa bật, việc hiện thông báo và phát chuông còn phụ thuộc cài đặt máy.</string>
     <string name="wp4_later">Để sau</string>
