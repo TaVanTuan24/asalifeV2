@@ -24,11 +24,20 @@
       padding: clamp(1.25rem, 5vw, 3rem);
     }
 
-    .language-switch {
+    .language-switch:not([hidden]) {
       display: flex;
       flex-wrap: wrap;
       gap: 0.75rem;
       margin-block-end: 1rem;
+    }
+
+    .language-switch button {
+      font: inherit;
+      padding: 0.35rem 0.75rem;
+    }
+
+    .language-switch button[aria-pressed="true"] {
+      font-weight: 700;
     }
 
     h1, h2 {
@@ -56,50 +65,119 @@
 </head>
 <body>
   <main>
-    <header>
-      <nav class="language-switch" aria-label="Ngôn ngữ">
-        <strong aria-current="page">Tiếng Việt</strong>
-        <a href="./privacy-policy-en.html" lang="en" hreflang="en">English</a>
-      </nav>
-      <h1>Chính sách quyền riêng tư của AsaLife</h1>
-      <p>Cập nhật ngày <time datetime="2026-12-02">02/12/2026</time>.</p>
-      <p>Chính sách này áp dụng cho ứng dụng AsaLife dành cho Android được phát hành qua Google Play. Nhà phát triển AsaLife tiếp nhận các câu hỏi về dữ liệu qua email ở cuối trang.</p>
-    </header>
+    <nav class="language-switch" aria-label="Ngôn ngữ / Language" hidden>
+      <button type="button" lang="vi" aria-controls="policy-vi" aria-pressed="true">Tiếng Việt</button>
+      <button type="button" lang="en" aria-controls="policy-en" aria-pressed="false">English</button>
+    </nav>
 
-    <section>
-      <h2>Dữ liệu lưu trên thiết bị</h2>
-      <p>AsaLife lưu hồ sơ do bạn nhập, lịch, báo thức, cài đặt, tiến độ và lịch sử trò chuyện trong vùng lưu trữ riêng của ứng dụng. Những dữ liệu này giúp AsaLife hiển thị lịch, lập báo thức, lưu tiến độ và ghi nhớ các lựa chọn của bạn. Hồ sơ có thể gồm tên gọi, tuổi, giới tính, nghề nghiệp và ghi chú về lịch làm việc, tùy thông tin bạn chọn cung cấp.</p>
-      <p>Bản phát hành trên Google Play không yêu cầu tài khoản AsaLife và không gửi tin nhắn đến máy chủ AsaLife. AsaLife không dùng dữ liệu cá nhân để quảng cáo hoặc bán dữ liệu cá nhân.</p>
-    </section>
+    <article id="policy-vi" lang="vi">
+      <header>
+        <h1>Chính sách quyền riêng tư của AsaLife</h1>
+        <p>Cập nhật ngày <time datetime="2026-12-02">02/12/2026</time>.</p>
+        <p>Chính sách này áp dụng cho ứng dụng AsaLife dành cho Android được phát hành qua Google Play. Nhà phát triển AsaLife tiếp nhận các câu hỏi về dữ liệu qua email ở cuối trang.</p>
+      </header>
 
-    <section>
-      <h2>Kết nối mạng và dịch vụ bên ngoài</h2>
-      <p><strong>Dự báo thời tiết.</strong> Khi bạn nhập thành phố để nghe dự báo kèm báo thức, AsaLife gửi tên thành phố cho Open‑Meteo để tìm địa điểm rồi gửi tọa độ của địa điểm đó để lấy dự báo. Tọa độ đến từ kết quả tìm thành phố, và AsaLife không yêu cầu quyền truy cập vị trí thiết bị. Theo chính sách của Open‑Meteo, dịch vụ có thể ghi nhật ký kỹ thuật chứa địa chỉ IP hoặc tọa độ và xóa nhật ký máy chủ sau 90 ngày. <a href="https://open-meteo.com/en/terms">Chính sách của Open‑Meteo</a>.</p>
-      <p><strong>Gói giọng Ami.</strong> Khi bạn yêu cầu tải gói giọng, AsaLife kết nối tới Google Drive để tải tệp. Google có thể nhận thông tin về yêu cầu tải và kết nối như địa chỉ IP. Giọng Ami xử lý văn bản trên thiết bị sau khi cài gói. <a href="https://policies.google.com/privacy?hl=vi">Chính sách quyền riêng tư của Google</a>.</p>
-      <p><strong>Giọng hệ thống.</strong> Khi bạn dùng giọng hệ thống hoặc AsaLife chuyển sang giọng này vì Ami chưa sẵn sàng, văn bản cần đọc được chuyển cho bộ máy đọc của Android. Việc xử lý phụ thuộc vào bộ máy đọc bạn sử dụng và cài đặt của nó.</p>
-    </section>
+      <section>
+        <h2>Dữ liệu lưu trên thiết bị</h2>
+        <p>AsaLife lưu hồ sơ do bạn nhập, lịch, báo thức, cài đặt, tiến độ và lịch sử trò chuyện trong vùng lưu trữ riêng của ứng dụng. Những dữ liệu này giúp AsaLife hiển thị lịch, lập báo thức, lưu tiến độ và ghi nhớ các lựa chọn của bạn. Hồ sơ có thể gồm tên gọi, tuổi, giới tính, nghề nghiệp và ghi chú về lịch làm việc, tùy thông tin bạn chọn cung cấp.</p>
+        <p>Bản phát hành trên Google Play không yêu cầu tài khoản AsaLife và không gửi tin nhắn đến máy chủ AsaLife. AsaLife không dùng dữ liệu cá nhân để quảng cáo hoặc bán dữ liệu cá nhân.</p>
+      </section>
 
-    <section>
-      <h2>Sao lưu và bảo vệ dữ liệu</h2>
-      <p>Nếu bạn bật sao lưu Android, Android có thể đưa cơ sở dữ liệu AsaLife vào bản sao lưu của tài khoản Google. Android có thể khôi phục dữ liệu khi bạn cài lại ứng dụng hoặc chuyển sang thiết bị khác. Bạn quản lý sao lưu và khôi phục trong cài đặt Android. <a href="https://developer.android.com/identity/data/autobackup">Cách Android Auto Backup xử lý dữ liệu</a>.</p>
-      <p>AsaLife lưu dữ liệu ứng dụng trong vùng lưu trữ riêng do Android bảo vệ, dùng HTTPS cho yêu cầu dự báo và tải gói giọng, đồng thời chặn lưu lượng HTTP không mã hóa trong bản phát hành.</p>
-    </section>
+      <section>
+        <h2>Kết nối mạng và dịch vụ bên ngoài</h2>
+        <p><strong>Dự báo thời tiết.</strong> Khi bạn nhập thành phố để nghe dự báo kèm báo thức, AsaLife gửi tên thành phố cho Open‑Meteo để tìm địa điểm rồi gửi tọa độ của địa điểm đó để lấy dự báo. Tọa độ đến từ kết quả tìm thành phố, và AsaLife không yêu cầu quyền truy cập vị trí thiết bị. Theo chính sách của Open‑Meteo, dịch vụ có thể ghi nhật ký kỹ thuật chứa địa chỉ IP hoặc tọa độ và xóa nhật ký máy chủ sau 90 ngày. <a href="https://open-meteo.com/en/terms">Chính sách của Open‑Meteo</a>.</p>
+        <p><strong>Gói giọng Ami.</strong> Khi bạn yêu cầu tải gói giọng, AsaLife kết nối tới Google Drive để tải tệp. Google có thể nhận thông tin về yêu cầu tải và kết nối như địa chỉ IP. Giọng Ami xử lý văn bản trên thiết bị sau khi cài gói. <a href="https://policies.google.com/privacy?hl=vi">Chính sách quyền riêng tư của Google</a>.</p>
+        <p><strong>Giọng hệ thống.</strong> Khi bạn dùng giọng hệ thống hoặc AsaLife chuyển sang giọng này vì Ami chưa sẵn sàng, văn bản cần đọc được chuyển cho bộ máy đọc của Android. Việc xử lý phụ thuộc vào bộ máy đọc bạn sử dụng và cài đặt của nó.</p>
+      </section>
 
-    <section>
-      <h2>Quyền Android và lựa chọn của bạn</h2>
-      <p>AsaLife dùng quyền thông báo và báo thức để nhắc đúng lúc. Khi bạn bật Asa nổi, quyền hiển thị trên ứng dụng khác cho phép vẽ nhân vật trên màn hình. AsaLife không đọc nội dung của các ứng dụng đó. Bạn có thể quản lý các quyền trong cài đặt Android.</p>
-      <p>Bạn có thể để trống thành phố để báo thức bỏ qua dự báo. Nếu bật lời chào báo thức, nội dung bạn chọn có thể được đọc qua loa khi thiết bị đang khóa.</p>
-    </section>
+      <section>
+        <h2>Sao lưu và bảo vệ dữ liệu</h2>
+        <p>Nếu bạn bật sao lưu Android, Android có thể đưa cơ sở dữ liệu AsaLife vào bản sao lưu của tài khoản Google. Android có thể khôi phục dữ liệu khi bạn cài lại ứng dụng hoặc chuyển sang thiết bị khác. Bạn quản lý sao lưu và khôi phục trong cài đặt Android. <a href="https://developer.android.com/identity/data/autobackup">Cách Android Auto Backup xử lý dữ liệu</a>.</p>
+        <p>AsaLife lưu dữ liệu ứng dụng trong vùng lưu trữ riêng do Android bảo vệ, dùng HTTPS cho yêu cầu dự báo và tải gói giọng, đồng thời chặn lưu lượng HTTP không mã hóa trong bản phát hành.</p>
+      </section>
 
-    <section>
-      <h2>Lưu giữ và xóa dữ liệu</h2>
-      <p>Dữ liệu chính trên thiết bị được lưu cho tới khi bạn xóa. Bạn có thể xóa lịch sử trò chuyện trong phần <strong>Dữ liệu và trò chuyện</strong> của Cài đặt AsaLife. Để xóa toàn bộ dữ liệu cục bộ, mở thông tin ứng dụng AsaLife trong cài đặt Android và chọn xóa dữ liệu. Bản sao lưu được quản lý riêng trong cài đặt sao lưu Android.</p>
-    </section>
+      <section>
+        <h2>Quyền Android và lựa chọn của bạn</h2>
+        <p>AsaLife dùng quyền thông báo và báo thức để nhắc đúng lúc. Khi bạn bật Asa nổi, quyền hiển thị trên ứng dụng khác cho phép vẽ nhân vật trên màn hình. AsaLife không đọc nội dung của các ứng dụng đó. Bạn có thể quản lý các quyền trong cài đặt Android.</p>
+        <p>Bạn có thể để trống thành phố để báo thức bỏ qua dự báo. Nếu bật lời chào báo thức, nội dung bạn chọn có thể được đọc qua loa khi thiết bị đang khóa.</p>
+      </section>
 
-    <section>
-      <h2>Liên hệ nhà phát triển</h2>
-      <p>Gửi câu hỏi hoặc yêu cầu liên quan đến dữ liệu cá nhân tới <a href="mailto:tavantuan.contact@gmail.com">tavantuan.contact@gmail.com</a>. Nhà phát triển AsaLife dùng địa chỉ email và nội dung bạn gửi để xử lý yêu cầu, và lưu thông tin trong thời gian cần thiết để phản hồi.</p>
-    </section>
+      <section>
+        <h2>Lưu giữ và xóa dữ liệu</h2>
+        <p>Dữ liệu chính trên thiết bị được lưu cho tới khi bạn xóa. Bạn có thể xóa lịch sử trò chuyện trong phần <strong>Dữ liệu và trò chuyện</strong> của Cài đặt AsaLife. Để xóa toàn bộ dữ liệu cục bộ, mở thông tin ứng dụng AsaLife trong cài đặt Android và chọn xóa dữ liệu. Bản sao lưu được quản lý riêng trong cài đặt sao lưu Android.</p>
+      </section>
+
+      <section>
+        <h2>Liên hệ nhà phát triển</h2>
+        <p>Gửi câu hỏi hoặc yêu cầu liên quan đến dữ liệu cá nhân tới <a href="mailto:tavantuan.contact@gmail.com">tavantuan.contact@gmail.com</a>. Nhà phát triển AsaLife dùng địa chỉ email và nội dung bạn gửi để xử lý yêu cầu, và lưu thông tin trong thời gian cần thiết để phản hồi.</p>
+      </section>
+    </article>
+
+    <article id="policy-en" lang="en">
+      <header>
+        <h1>AsaLife Privacy Policy</h1>
+        <p>Last updated on <time datetime="2026-12-02">2 December 2026</time>.</p>
+        <p>This policy applies to AsaLife for Android distributed through Google Play. You can contact the AsaLife developer about your data using the email address at the end of this page.</p>
+      </header>
+
+      <section>
+        <h2>Data stored on your device</h2>
+        <p>AsaLife keeps the profile you enter, schedules, alarms, settings, progress, and chat history in the app’s private storage. AsaLife uses this data to show your schedule, set alarms, save your progress, and remember your preferences. Your profile can include your preferred name, age, gender, occupation, and work schedule notes, depending on what you choose to provide.</p>
+        <p>The Google Play release does not require an AsaLife account or send chat messages to an AsaLife server. AsaLife does not use personal data for advertising or sell it.</p>
+      </section>
+
+      <section>
+        <h2>Network connections and external services</h2>
+        <p><strong>Weather forecasts.</strong> When you enter a city to hear a forecast with your alarm, AsaLife sends the city name to Open‑Meteo to find the location, then sends the coordinates of that location to retrieve the forecast. The coordinates come from the city lookup, and AsaLife does not request access to your device’s location. Open‑Meteo says its technical logs may contain IP addresses or coordinates and that it deletes server logs after 90 days. <a href="https://open-meteo.com/en/terms">Open‑Meteo’s privacy policy</a>.</p>
+        <p><strong>Ami voice pack.</strong> When you choose to download the voice pack, AsaLife connects to Google Drive to download the files. Google may receive download and connection information such as your IP address. Ami processes text on your device once the voice pack is installed. <a href="https://policies.google.com/privacy?hl=en">Google’s Privacy Policy</a>.</p>
+        <p><strong>System voice.</strong> When you use the system voice, or AsaLife falls back to it because Ami is unavailable, AsaLife passes the text to the Android text-to-speech engine. How it handles the text depends on the engine you use and its settings.</p>
+      </section>
+
+      <section>
+        <h2>Backups and data protection</h2>
+        <p>If Android backup is enabled, Android can include the AsaLife database in your Google Account backup. Android can restore the data when you reinstall the app or move to another device. You can manage backup and restore in Android settings. <a href="https://developer.android.com/identity/data/autobackup">How Android Auto Backup handles data</a>.</p>
+        <p>AsaLife keeps app data in private storage protected by Android and uses HTTPS for weather requests and voice pack downloads. The release blocks unencrypted HTTP traffic.</p>
+      </section>
+
+      <section>
+        <h2>Android permissions and your choices</h2>
+        <p>AsaLife uses notification and alarm permissions to deliver reminders on time. When you enable Floating Asa, the display-over-other-apps permission lets AsaLife draw the character on your screen. AsaLife does not read content from those apps. You can manage these permissions in Android settings.</p>
+        <p>Leave the city field blank to skip weather forecasts with your alarm. If you enable the spoken alarm greeting, your selected content may play through the speaker while your device is locked.</p>
+      </section>
+
+      <section>
+        <h2>Data retention and deletion</h2>
+        <p>AsaLife keeps your main app data on the device until you delete it. You can delete chat history in <strong>Data and chat</strong> (<span lang="vi">Dữ liệu và trò chuyện</span>) in AsaLife settings. To clear all local app data, open AsaLife’s app info in Android settings and choose to clear its data. Android backup settings control saved backups separately.</p>
+      </section>
+
+      <section>
+        <h2>Contact the developer</h2>
+        <p>Email privacy questions or requests about your personal data to <a href="mailto:tavantuan.contact@gmail.com">tavantuan.contact@gmail.com</a>. The AsaLife developer uses your email address and the information you send to handle your request and keeps it for as long as needed to reply.</p>
+      </section>
+    </article>
   </main>
+  <script>
+    const languageSwitch = document.querySelector('.language-switch');
+    const buttons = languageSwitch.querySelectorAll('button');
+
+    function showLanguage(language) {
+      document.documentElement.lang = language;
+      for (const button of buttons) {
+        const selected = button.lang === language;
+        const policy = document.getElementById(button.getAttribute('aria-controls'));
+        policy.hidden = !selected;
+        button.setAttribute('aria-pressed', String(selected));
+        if (selected) {
+          document.title = policy.querySelector('h1').textContent;
+        }
+      }
+    }
+
+    for (const button of buttons) {
+      button.addEventListener('click', () => showLanguage(button.lang));
+    }
+    showLanguage(document.documentElement.lang);
+    languageSwitch.hidden = false;
+  </script>
 </body>
 </html>
