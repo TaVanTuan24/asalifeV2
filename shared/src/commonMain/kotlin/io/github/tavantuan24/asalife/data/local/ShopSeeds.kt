@@ -23,7 +23,8 @@ object ShopSeeds {
     val all: List<ShopSeed> = listOf(
         ShopSeed("outfit_pajama", "OUTFIT", "Bộ đồ ngủ", 150L, "outfit.pajama.v1", false, true),
         ShopSeed("outfit_office", "OUTFIT", "Đồ công sở", 250L, "outfit.office.v1", false, true),
-        ShopSeed("outfit_xanhsm", "OUTFIT", "Đồng phục Xanh SM", 300L, "outfit.xanhsm.v1", false, true),
+        // shortcut: hidden from the shop, set enabled true and add the id back to gifted to sell or gift it again
+        ShopSeed("outfit_xanhsm", "OUTFIT", "Đồng phục Xanh SM", 300L, "outfit.xanhsm.v1", false, false),
         ShopSeed("outfit_beret_glasses", "OUTFIT", "Mũ nồi & kính", 200L, "outfit.beret_glasses.v1", false, true),
         ShopSeed("outfit_hoodie", "OUTFIT", "Áo hoodie", 250L, "outfit.hoodie.v1", false, true),
         ShopSeed("outfit_school", "OUTFIT", "Đồng phục học sinh", 250L, "outfit.school.v1", false, true),
@@ -49,7 +50,6 @@ object ShopSeeds {
      * Pajama and office stay for sale: they were sold before and the purchase tests buy them.
      */
     val gifted: Set<String> = setOf(
-        "outfit_xanhsm",
         "outfit_beret_glasses",
         "outfit_hoodie",
         "outfit_school",
