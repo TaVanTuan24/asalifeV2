@@ -135,23 +135,25 @@ fun AlarmsRoute(
         )
     }
     when (state.page) {
-        AlarmPage.LIST -> list()
-        AlarmPage.EDIT -> editor()
-        AlarmPage.EXACT_CONSENT -> {
-            // The sheet sits over the screen that asked for it.
-            if (state.consentOrigin == AlarmConsentOrigin.Editor) editor() else list()
-            ExactAlarmConsentDialog(
-                onAllow = viewModel::allowExact,
-                onDecline = viewModel::declineExact,
-                onBack = viewModel::requestBack,
-                notificationsEnabled = state.permissions.notificationsEnabled,
-            )
+        // One call site per screen, so the screen under the consent sheet keeps its state (an open section, the draft).
+        AlarmPage.LIST, AlarmPage.EDIT, AlarmPage.EXACT_CONSENT -> {
+            val underEditor = state.page == AlarmPage.EDIT ||
+                (state.page == AlarmPage.EXACT_CONSENT && state.consentOrigin == AlarmConsentOrigin.Editor)
+            if (underEditor) editor() else list()
         }
         AlarmPage.FULL_SCREEN_CONSENT -> FullScreenIntentConsentScreen(
             onAllow = viewModel::allowFullScreen,
             onDecline = viewModel::declineFullScreen,
             onBack = viewModel::requestBack,
             modifier = modifier,
+        )
+    }
+    if (state.page == AlarmPage.EXACT_CONSENT) {
+        ExactAlarmConsentDialog(
+            onAllow = viewModel::allowExact,
+            onDecline = viewModel::declineExact,
+            onBack = viewModel::requestBack,
+            notificationsEnabled = state.permissions.notificationsEnabled,
         )
     }
     if (state.discardConfirmationOpen) {

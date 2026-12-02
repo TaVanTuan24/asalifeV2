@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
@@ -267,7 +268,9 @@ class Wp4AlarmUiTest {
                 RuntimeEnvironment.setFontScale(scale)
                 composeRule.activityRule.scenario.recreate()
                 composeRule.wp4OpenAlarms()
-                composeRule.onNodeWithTag("alarm_status_toggle").performClick()
+                // Closing the sheet keeps the status section as it was, so open it only when it is closed.
+                val toggle = composeRule.onNodeWithTag("alarm_status_toggle")
+                if (toggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription) != "expanded") toggle.performClick()
                 composeRule.onNodeWithTag("open_exact_consent").performClick()
                 composeRule.wp4IdleUntil("consent_allow")
                 composeRule.wp4Complete("consent_allow")
