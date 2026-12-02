@@ -1,5 +1,22 @@
 package io.github.tavantuan24.asalife.feature.quest
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
+import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
@@ -65,6 +82,7 @@ internal fun QuestRow(
     val hint = questDisplayHint(quest)
     val completed = quest.completedToday
     val blocked = !completed && !quest.canComplete && !busy && !isFocus
+    val motionOn = rememberMotionOn()
     AsaCard(modifier = modifier.fillMaxWidth().testTag("quest_" + quest.definition.id)) {
         Row(horizontalArrangement = Arrangement.spacedBy(AsaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
             QuestGlyph(quest.definition.id)
@@ -78,7 +96,11 @@ internal fun QuestRow(
                     )
                     if (!completed && hint != null) AsaInfoHint(hint)
                 }
-                if (completed) {
+                AnimatedVisibility(
+                    visible = completed,
+                    enter = fadeIn(AsaMotionSpec.spec(motionOn)) + expandVertically(AsaMotionSpec.spec(motionOn)),
+                    exit = fadeOut(AsaMotionSpec.spec(motionOn, AsaMotionSpec.QUICK)) + shrinkVertically(AsaMotionSpec.spec(motionOn)),
+                ) {
                     Text(
                         text = stringResource(Res.string.wp3_done),
                         style = MaterialTheme.typography.bodyMedium,
@@ -87,7 +109,26 @@ internal fun QuestRow(
                     )
                 }
             }
-            if (completed) {
+            // Done: the "+N xu" chip floats up and away while the check pops in on a spring.
+            AnimatedContent(
+                targetState = completed,
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
+                    if (!motionOn) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else if (targetState) {
+                        scaleIn(spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.4f) + fadeIn(tween(AsaMotionSpec.QUICK)) togetherWith
+                            slideOutVertically(tween(AsaMotionSpec.GENTLE + 150, easing = AsaMotionSpec.Easing)) { -it * 2 } +
+                            fadeOut(tween(AsaMotionSpec.GENTLE + 150)) using
+                            // Unclipped, so the chip can rise above the row as it leaves.
+                            SizeTransform(clip = false)
+                    } else {
+                        fadeIn(tween(AsaMotionSpec.STANDARD)) togetherWith fadeOut(tween(AsaMotionSpec.QUICK))
+                    }
+                },
+                label = "quest_reward",
+            ) { done ->
+            if (done) {
                 // The success pair is the one AsaColorContrastTest checks (onForeground on foreground).
                 Box(
                     Modifier.size(44.dp).background(AsaDesign.colors.success.foreground, CircleShape),
@@ -104,6 +145,7 @@ internal fun QuestRow(
                         .background(AsaDesign.colors.warning.container, AsaShapes.chip)
                         .padding(horizontal = AsaSpacing.xs, vertical = AsaSpacing.xxs),
                 )
+            }
             }
         }
         if (onEditGoal != null || !completed || (isFocus && focusControls != null)) {

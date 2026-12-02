@@ -1091,7 +1091,9 @@ shared io.github.tavantuan24.asalife.data.repository.RoomChatMemoryStoreTest|sav
 shared io.github.tavantuan24.asalife.feature.chat.ChatViewModelTest|noServer_everySendFailsWithRetry
 app io.github.tavantuan24.asalife.Wp6ChatUiTest|latestReplyInTheBox_earlierLinesFadeBelowAsasChin
 app io.github.tavantuan24.asalife.Wp6ChatUiTest|failedSend_marksTheLineAndOffersResend
+app io.github.tavantuan24.asalife.Wp6ChatUiTest|longEarlierLine_foldsToTwoLines_andOpensOnTap
 app io.github.tavantuan24.asalife.Wp6ChatUiTest|history_listsEveryLineUnfaded_andClosesAlone
 app io.github.tavantuan24.asalife.Wp6ChatUiTest|failedReply_thenResend_staysOneTurn
 shared io.github.tavantuan24.asalife.feature.home.ChatSheetInsetsTest|asaChin_isFoundForTallAndShortStages
 shared io.github.tavantuan24.asalife.feature.home.ChatSheetInsetsTest|asaMove_fitsTheHomeStageIntoTheChatArea
+app io.github.tavantuan24.asalife.MotionPassUiTest|coins_countUpToTheNewTotal_andStartAtTheFirstValue

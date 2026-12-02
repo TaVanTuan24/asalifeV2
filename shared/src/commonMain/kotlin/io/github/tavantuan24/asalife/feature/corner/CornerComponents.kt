@@ -1,5 +1,17 @@
 package io.github.tavantuan24.asalife.feature.corner
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
+import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -149,7 +161,7 @@ fun CornerHeading(balance: Long?, modifier: Modifier = Modifier) {
                     modifier = Modifier.size(28.dp),
                 )
                 Text(
-                    text = stringResource(Res.string.coin_balance, balance.toString()),
+                    text = stringResource(Res.string.coin_balance, io.github.tavantuan24.asalife.app.components.animatedCount(balance).toString()),
                     style = MaterialTheme.typography.titleSmall,
                     color = AsaDesign.colors.warning.onContainer,
                     modifier = Modifier.testTag("coin_balance"),
@@ -319,6 +331,8 @@ fun FittingStage(
                 .background(AsaDesign.colors.surfaceRaised)
                 .testTag("corner_preview"),
         ) {
+            // Trying something on crossfades Asa from the old look to the new one.
+            Crossfade(targetState = equipment, animationSpec = AsaMotionSpec.spec(rememberMotionOn()), label = "fitting") { equipment ->
             AsaCharacterStage(
                 presentation = character,
                 outfitAssetKey = equipment.outfitAssetKey,
@@ -337,6 +351,7 @@ fun FittingStage(
                 stageHeight = if (compactHeight) Wp5Layout.compactPreviewHeight else Wp5Layout.previewHeight,
                 showDialogue = false,
             )
+            }
             if (tryingOn) {
                 Text(
                     text = stringResource(Res.string.wp5_trying_on),
@@ -368,10 +383,35 @@ private fun CornerTile(
 ) {
     val scheme = MaterialTheme.colorScheme
     val selectedLabel = stringResource(Res.string.wp5_tile_selected)
+    val motionOn = rememberMotionOn()
+    // Picking a tile gives it a small press-and-settle; a badge that newly appears pops in.
+    val pick = remember { Animatable(1f) }
+    val pop = remember { Animatable(1f) }
+    val hasBadge = topBadge != null
+    var lastSelected by remember(itemId) { mutableStateOf(selected) }
+    var lastBadge by remember(itemId) { mutableStateOf(hasBadge) }
+    LaunchedEffect(selected) {
+        if (selected && !lastSelected && motionOn) {
+            pick.snapTo(0.94f)
+            pick.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
+        }
+        lastSelected = selected
+    }
+    LaunchedEffect(hasBadge) {
+        if (hasBadge && !lastBadge && motionOn) {
+            pop.snapTo(0.3f)
+            pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow))
+        }
+        lastBadge = hasBadge
+    }
     Surface(
         selected = selected,
         onClick = onSelect,
         modifier = modifier
+            .graphicsLayer {
+                scaleX = pick.value
+                scaleY = pick.value
+            }
             .semantics { if (selected) stateDescription = selectedLabel }
             .testTag(tag),
         shape = AsaShapes.card,
@@ -394,7 +434,17 @@ private fun CornerTile(
                     expand = true,
                     modifier = Modifier.fillMaxSize().padding(AsaSpacing.xs),
                 )
-                topBadge?.let { Box(Modifier.align(Alignment.TopEnd).padding(AsaSpacing.xxs)) { it() } }
+                topBadge?.let {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(AsaSpacing.xxs)
+                            .graphicsLayer {
+                                scaleX = pop.value
+                                scaleY = pop.value
+                            },
+                    ) { it() }
+                }
                 bottomBadge?.let { Box(Modifier.align(Alignment.BottomCenter).padding(AsaSpacing.xxs)) { it() } }
             }
             Text(

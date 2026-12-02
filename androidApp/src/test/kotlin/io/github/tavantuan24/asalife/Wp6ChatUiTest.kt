@@ -11,6 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -54,6 +58,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = RenderHostApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
@@ -284,6 +289,35 @@ class Wp6ChatUiTest {
         val transcript = composeRule.onNodeWithTag("chat_transcript").getUnclippedBoundsInRoot()
         val chin = stage.top + (ChatAsaFigure.Live2D.chinY(stage.width.value, stage.height.value)).dp
         assertTrue(transcript.top >= chin, "faded lines start at ${transcript.top}, above Asa's chin at $chin")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text measuring: the legacy mode never overflows two lines
+    fun longEarlierLine_foldsToTwoLines_andOpensOnTap() {
+        val long = "Tuan ơi, bạn đã mở app lên và hỏi mình rồi, vậy là đang tự chăm sóc bản thân rồi đó nha! " +
+            "Mỗi bước nhỏ đều đáng ghi nhận, không cần phải hoàn hảo mới là tiến bộ."
+        show(
+            ChatPanelState(
+                lines = listOf(
+                    ChatMessage("m1", "assistant", long, 1L),
+                    ChatMessage("m2", "user", "ok", 2L),
+                    ChatMessage("m3", "assistant", "Tin 3", 3L),
+                ),
+            ),
+        )
+        val bubble = composeRule.onNode(hasText(long), useUnmergedTree = false)
+        val folded = composeRule.onNodeWithTag("chat_line_m1").getUnclippedBoundsInRoot().height
+        bubble.assert(SemanticsMatcher("offers Xem đầy đủ") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Xem đầy đủ" })
+        bubble.performClick()
+        composeRule.waitForIdle()
+        val opened = composeRule.onNodeWithTag("chat_line_m1").getUnclippedBoundsInRoot().height
+        assertTrue(opened > folded, "opened $opened should be taller than folded $folded")
+        bubble.assert(SemanticsMatcher("offers Thu gọn") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Thu gọn" })
+        bubble.performClick()
+        composeRule.waitForIdle()
+        assertEquals(folded, composeRule.onNodeWithTag("chat_line_m1").getUnclippedBoundsInRoot().height)
+        // A short line is not a button.
+        assertTrue(composeRule.onNode(hasText("ok")).fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick) == null)
     }
 
     @Test
