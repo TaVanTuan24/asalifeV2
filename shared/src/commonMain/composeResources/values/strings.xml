@@ -651,7 +651,7 @@
     <string name="settings_sum_floating">Asa nổi %1$s</string>
     <string name="settings_sum_reminder">Nhắc trước: %1$s</string>
     <string name="settings_sum_nudges">Lời nhắn %1$s</string>
-    <string name="settings_sum_lock">Hình nền Asa và lịch trên màn khóa</string>
+    <string name="settings_sum_lock">Hình nền Asa trên màn khóa</string>
     <string name="settings_sum_data">Asa nhớ gì về bạn, lịch sử trò chuyện</string>
     <string name="wp6_group_you">Về bạn</string>
     <string name="wp6_group_look">Giao diện</string>
