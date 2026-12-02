@@ -57,17 +57,7 @@ fun AlarmsRoute(
         )
         return
     }
-    val viewModel = viewModel {
-        AlarmsViewModel(
-            alarms = alarms,
-            reschedule = reschedule,
-            permissions = container.alarmPermissions,
-            time = container.timeEnvironment,
-            scheduler = container.alarmScheduler,
-            timeChanges = container.timeChanges,
-            savedStateHandle = createSavedStateHandle(),
-        )
-    }
+    val viewModel = rememberAlarmsViewModel(container) ?: return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -195,6 +185,27 @@ fun AlarmsRoute(
                     Modifier.testTag("confirm_delete_alarm"),
                 )
             },
+        )
+    }
+}
+
+/**
+ * The planner's one alarms view model: the list and the status button in the planner header share it,
+ * because both ask the same nav entry for the same class. Null when this platform has no alarms.
+ */
+@Composable
+internal fun rememberAlarmsViewModel(container: AppContainer): AlarmsViewModel? {
+    val alarms = container.alarmRepository ?: return null
+    val reschedule = container.rescheduleAlarms ?: return null
+    return viewModel {
+        AlarmsViewModel(
+            alarms = alarms,
+            reschedule = reschedule,
+            permissions = container.alarmPermissions,
+            time = container.timeEnvironment,
+            scheduler = container.alarmScheduler,
+            timeChanges = container.timeChanges,
+            savedStateHandle = createSavedStateHandle(),
         )
     }
 }

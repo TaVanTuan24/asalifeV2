@@ -217,6 +217,7 @@ private fun HomeContent(
     // Asa stays visible (and alive) behind the chat, fitted into the area above its dialog box.
     val stageMotion = motionAllowed && !reducedMotion && regionVisible
     var chatArea by remember { mutableStateOf<Rect?>(null) }
+    var chatButton by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     val equipment = state.wornEquipment()
     val renderModeNow = rememberUpdatedState(characterRenderMode)
     val live2dAvailableNow = rememberUpdatedState(live2dAvailable)
@@ -294,7 +295,13 @@ private fun HomeContent(
             ) {
                 GearGlyph(MaterialTheme.colorScheme.onSurface)
             }
-            ChatFab(onClick = { chatOpen = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(AsaSpacing.md))
+            ChatFab(
+                onClick = { chatOpen = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(AsaSpacing.md)
+                    .onGloballyPositioned { chatButton = it.boundsInWindow().center },
+            )
         }
     }
     if (chatOpen) {
@@ -313,6 +320,7 @@ private fun HomeContent(
                 actions = chatActions,
                 figure = if (showLive2d) ChatAsaFigure.Live2D else ChatAsaFigure.Sprite,
                 onAsaArea = { chatArea = it },
+                revealFrom = chatButton,
             )
         }
     }

@@ -1,5 +1,18 @@
 package io.github.tavantuan24.asalife.feature.alarm
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,10 +90,49 @@ fun AlarmRingingScreen(
         left -= 1
         if (left <= 0) onDismiss()
     }
+    // While it rings, a soft glow breathes behind Asa and the stop control gives a small nudge now and then.
+    // Both start at rest, so a still frame looks the same as before.
+    val ringingMotion = rememberMotionOn() && !state.empty
+    val pulse = if (ringingMotion) rememberInfiniteTransition(label = "ringing") else null
+    val breath = pulse?.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(BREATH_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "ringing_breath",
+    )?.value ?: 0f
+    val nudge = pulse?.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            keyframes {
+                durationMillis = NUDGE_MS
+                0f at 1800
+                -6f at 1880
+                6f at 1960
+                -4f at 2040
+                3f at 2120
+                0f at 2200
+            },
+        ),
+        label = "ringing_nudge",
+    )?.value ?: 0f
+    val glow = scheme.primary
+    val nudging = Modifier.graphicsLayer { translationX = nudge.dp.toPx() }
     BoxWithConstraints(
         modifier
             .fillMaxSize()
             .background(if (state.empty) scheme.background else scheme.secondaryContainer)
+            .drawBehind {
+                if (breath > 0f) {
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(glow.copy(alpha = 0.22f * breath), Color.Transparent),
+                            center = Offset(size.width / 2f, size.height * 0.42f),
+                            radius = size.width * 0.9f,
+                        ),
+                    )
+                }
+            }
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val scale = LocalDensity.current.fontScale
@@ -119,7 +171,7 @@ fun AlarmRingingScreen(
                     if (state.label.isNotBlank()) LabelChip(state.label, centred = showArt)
                     if (showArt) {
                         if (state.challengeTaps > 0) {
-                            ChallengeAsa(state.challengeTaps, left, artHeight, tapAsa)
+                            Box(nudging) { ChallengeAsa(state.challengeTaps, left, artHeight, tapAsa) }
                         } else {
                             Greeting(Modifier.padding(top = AsaSpacing.md))
                             AsaCharacter(
@@ -145,10 +197,10 @@ fun AlarmRingingScreen(
                         AsaPrimaryButton(
                             label = stringResource(Res.string.alarms_dismiss),
                             onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = Wp4Layout.stopMinHeight).testTag("dismiss_alarm"),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Wp4Layout.stopMinHeight).then(nudging).testTag("dismiss_alarm"),
                         )
                     } else if (!showArt) {
-                        ChallengeRow(left, tapAsa)
+                        Box(nudging) { ChallengeRow(left, tapAsa) }
                     }
                     if (state.snoozeAllowed) {
                         AsaSecondaryButton(
@@ -286,3 +338,6 @@ private fun ChallengeRow(left: Int, onTap: () -> Unit) {
         )
     }
 }
+
+private const val BREATH_MS = 2400
+private const val NUDGE_MS = 2600

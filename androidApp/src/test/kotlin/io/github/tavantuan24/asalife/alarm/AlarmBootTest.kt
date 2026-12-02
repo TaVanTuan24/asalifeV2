@@ -44,6 +44,10 @@ import org.robolectric.annotation.Config
 @RunWith(org.robolectric.RobolectricTestRunner::class)
 @Config(sdk = [36], application = TestAsaLifeApplication::class)
 class AlarmBootTest {
+    /** It drives the real ringing activity, whose breathing glow never ends outside a Compose rule. */
+    @get:org.junit.Rule
+    val pausedMotion = io.github.tavantuan24.asalife.fixtures.PausedCharacterMotion()
+
     @Test
     fun lockedBootAndQuickBoot_rearmWithoutOpeningTheDatabase() = runBlocking {
         val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -65,7 +64,7 @@ fun StartupScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.testTag("startup_loading"),
             ) {
-                CircularProgressIndicator()
+                io.github.tavantuan24.asalife.app.components.AsaThinkingDots(MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(AsaSpacing.md))
                 androidx.compose.material3.Text(
                     text = stringResource(Res.string.startup_loading),
