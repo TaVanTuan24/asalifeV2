@@ -3,6 +3,7 @@ package io.github.tavantuan24.asalife.feature.quest
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.DayProgress
+import io.github.tavantuan24.asalife.domain.model.DayStreak
 import kotlinx.datetime.LocalDate
 
 sealed interface QuestsUiState {
@@ -26,6 +27,7 @@ sealed interface QuestsUiState {
         val maxToday: Long = dailyMaximum,
         /** Last 7 days, oldest first. Empty hides the look-back card. */
         val week: List<DayProgress> = emptyList(),
+        val streak: DayStreak = DayStreak.NONE,
         /** The latest personal-goal write. The editor closes only on its own confirmed success. */
         val goalSave: GoalSave? = null,
     ) : QuestsUiState

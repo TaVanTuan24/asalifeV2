@@ -1,6 +1,8 @@
 package io.github.tavantuan24.asalife.domain.model
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 data class QuestDefinition(
     val id: String,
@@ -34,6 +36,33 @@ data class DailyQuest(
 
 /** Tasks finished on one local day, for the look-back card. */
 data class DayProgress(val date: LocalDate, val done: Int)
+
+/**
+ * Days in a row with at least one finished task. A day with nothing done yet keeps
+ * yesterday's run, so today is never shown as lost; nothing is rewarded or taken away.
+ */
+data class DayStreak(val current: Int, val best: Int) {
+    companion object {
+        val NONE = DayStreak(0, 0)
+
+        /** [days]: local days with a finished task, any order; days after [today] are ignored. */
+        fun from(days: Collection<LocalDate>, today: LocalDate): DayStreak {
+            val sorted = days.filter { it <= today }.distinct().sorted()
+            if (sorted.isEmpty()) return NONE
+            var best = 0
+            var run = 0
+            var previous: LocalDate? = null
+            for (day in sorted) {
+                run = if (previous != null && previous.plus(1, DateTimeUnit.DAY) == day) run + 1 else 1
+                best = maxOf(best, run)
+                previous = day
+            }
+            val last = sorted.last()
+            val current = if (last == today || last.plus(1, DateTimeUnit.DAY) == today) run else 0
+            return DayStreak(current, best)
+        }
+    }
+}
 
 object PersonalGoal {
     const val QUEST_ID = "personal_goal"

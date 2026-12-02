@@ -10,6 +10,7 @@ import io.github.tavantuan24.asalife.data.local.isUniqueConstraint
 import io.github.tavantuan24.asalife.domain.model.CompleteQuestResult
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
 import io.github.tavantuan24.asalife.domain.model.DayProgress
+import io.github.tavantuan24.asalife.domain.model.DayStreak
 import io.github.tavantuan24.asalife.domain.model.PersonalGoal
 import io.github.tavantuan24.asalife.domain.model.QuestAttempt
 import io.github.tavantuan24.asalife.domain.model.QuestDefinition
@@ -84,6 +85,11 @@ class RoomQuestRepository(
             days.map { DayProgress(it, done[it.toString()] ?: 0) }
         }
     }
+
+    override fun observeStreak(userId: String, today: LocalDate): Flow<DayStreak> =
+        database.questDao().observeClaimedDates(userId, today.toString()).map { rows ->
+            DayStreak.from(rows.map(LocalDate::parse), today)
+        }
 
     override suspend fun setPersonalGoal(userId: String, goal: String) {
         database.settingsDao().setPersonalGoal(userId, PersonalGoal.normalize(goal))

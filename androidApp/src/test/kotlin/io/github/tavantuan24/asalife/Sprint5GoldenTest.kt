@@ -47,6 +47,10 @@ import java.util.Locale
 import kotlin.time.Instant
 import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.plus
+import io.github.tavantuan24.asalife.domain.model.DayProgress
+import io.github.tavantuan24.asalife.domain.model.DayStreak
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -247,7 +251,11 @@ class Sprint5GoldenTest {
             io.github.tavantuan24.asalife.app.theme.AsaV2Theme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     QuestsScreen(
-                        QuestsUiState.Content(date, "UTC", 80L, 30L, 100L, listOf(wake, start, goal), null, null),
+                        QuestsUiState.Content(
+                            date, "UTC", 80L, 30L, 100L, listOf(wake, start, goal), null, null,
+                            week = listOf(0, 2, 3, 1, 3, 2, 1).mapIndexed { i, n -> DayProgress(LocalDate.parse("2026-10-28").plus(i, DateTimeUnit.DAY), n) },
+                            streak = DayStreak(current = 6, best = 9),
+                        ),
                         { _, _, _ -> },
                         {},
                         Modifier.fillMaxSize(),

@@ -99,6 +99,15 @@ interface QuestDao {
         """,
     )
     fun observeClaimedByDay(userId: String, from: String, to: String): Flow<List<ClaimedDayRow>>
+
+    @Query(
+        """
+        SELECT DISTINCT localDate FROM quest_progress
+        WHERE userId = :userId AND status = 'CLAIMED' AND localDate <= :to
+        ORDER BY localDate
+        """,
+    )
+    fun observeClaimedDates(userId: String, to: String): Flow<List<String>>
 }
 
 data class ClaimedDayRow(val localDate: String, val done: Int)

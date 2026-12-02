@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.data.repository
 
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
+import io.github.tavantuan24.asalife.domain.model.DayStreak
 import kotlin.test.assertEquals
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
@@ -36,6 +37,29 @@ class WeekReviewTest {
         val week = fixture.quests(database).observeWeek(userId, LocalDate.parse("2026-11-17")).first()
         assertEquals((11..17).map { LocalDate.parse("2026-11-$it") }, week.map { it.date })
         assertEquals(listOf(0, 0, 0, 0, 2, 0, 1), week.map { it.done })
+        database.close()
+    }
+
+    @Test
+    fun streak_readsEveryClaimedDay_notOnlyTheWeek() = runBlocking {
+        fixture.zoneId = "Asia/Saigon"
+        val day = 24L * 60L * 60L * 1000L
+        val noon = Instant.parse("2026-11-17T05:00:00Z").toEpochMilliseconds()
+        fixture.epochMillis = noon - 12 * day
+        val (database, userId) = fixture.seededDatabase()
+        // 2026-11-05..07: three days in a row, older than the 7-day window.
+        for (back in 12 downTo 10) {
+            fixture.epochMillis = noon - back * day
+            fixture.claim(database, userId, "wake")
+        }
+        // 2026-11-15..16, then nothing yet today.
+        for (back in 2 downTo 1) {
+            fixture.epochMillis = noon - back * day
+            fixture.claim(database, userId, "wake")
+            fixture.claim(database, userId, "start_day")
+        }
+        val streak = fixture.quests(database).observeStreak(userId, LocalDate.parse("2026-11-17")).first()
+        assertEquals(DayStreak(current = 2, best = 3), streak)
         database.close()
     }
 }
