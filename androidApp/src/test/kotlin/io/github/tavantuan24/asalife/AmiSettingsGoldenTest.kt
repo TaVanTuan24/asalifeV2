@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.feature.settings.AmiDownloadPhase
 import io.github.tavantuan24.asalife.feature.settings.AmiFastPackUi
@@ -69,7 +70,7 @@ class AmiSettingsGoldenTest {
         composeRule.activity.setContent {
             key(v, dark, scale, specimen) {
                 AsaV2Theme(darkTheme = dark) {
-                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = {}, ami = ami)
+                    SettingsScreen(soundEnabled = true, onSoundChange = {}, onBack = {}, startPage = SettingsPage.VOICE, ami = ami)
                 }
             }
         }

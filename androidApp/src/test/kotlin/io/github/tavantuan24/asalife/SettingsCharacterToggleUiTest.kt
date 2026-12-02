@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.feature.settings.SettingsScreen
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
@@ -58,6 +59,7 @@ class SettingsCharacterToggleUiTest {
                         soundEnabled = true,
                         onSoundChange = {},
                         onBack = {},
+                        startPage = SettingsPage.CHARACTER,
                         characterRenderMode = mode,
                         live2dModelName = "Hiyori",
                         live2dAvailable = true,
@@ -80,9 +82,14 @@ class SettingsCharacterToggleUiTest {
     @Test
     fun licenseNotice_isShownWithTheToggle() {
         show(CharacterRenderMode.LIVE2D, onMode = {})
+        composeRule.onNodeWithTag("settings_character_model").performScrollTo().assertIsDisplayed()
+        // The Live2D licence sits in Giới thiệu, one tap back and down.
+        composeRule.onNodeWithTag("settings_back").performClick()
+        composeRule.onNodeWithTag("settings_open_about").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_live2d_license").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("© Live2D Inc.", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_character_model").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back").performClick()
+        composeRule.onNodeWithTag("settings_open_character").performScrollTo().performClick()
         composeRule.onNodeWithText("chưa chạy được Live2D", substring = true).performScrollTo().assertIsDisplayed()
     }
 
@@ -119,6 +126,7 @@ class SettingsCharacterToggleUiTest {
                         soundEnabled = true,
                         onSoundChange = {},
                         onBack = {},
+                        startPage = SettingsPage.CHARACTER,
                         characterRenderMode = mode,
                         live2dModelName = "Hiyori",
                         live2dAvailable = false,

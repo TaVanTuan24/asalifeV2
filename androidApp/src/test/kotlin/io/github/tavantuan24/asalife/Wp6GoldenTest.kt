@@ -9,6 +9,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
@@ -158,6 +159,8 @@ class Wp6GoldenTest {
             }
         }
         store("settings_root", v, d, s, "settings", "top")
+        composeRule.onNodeWithTag("settings_open_data").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_chat_notice").performScrollTo()
         store("settings_root", v, d, s, "settings", "data")
     }

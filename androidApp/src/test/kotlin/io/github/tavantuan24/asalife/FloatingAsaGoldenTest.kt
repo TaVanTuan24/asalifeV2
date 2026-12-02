@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
@@ -110,6 +111,7 @@ class FloatingAsaGoldenTest {
                         soundEnabled = true,
                         onSoundChange = {},
                         onBack = {},
+                        startPage = SettingsPage.CHARACTER,
                         floating = FloatingAsaUiState(
                             enabled = true,
                             size = BubbleSize.M,

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
 import io.github.tavantuan24.asalife.feature.home.ChatSheet
@@ -116,22 +117,30 @@ class Sprint5UiTest {
     fun settings_holdsAutoReadAndClearHistory() {
         waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
+        waitForTag("settings_open_voice")
+        composeRule.onNodeWithTag("settings_open_voice").performScrollTo().performClick()
         composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Xóa lịch sử trò chuyện").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_auto_read").performScrollTo().assertIsOff().performClick()
         composeRule.waitForIdle()
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
+        composeRule.onNodeWithTag("settings_back").performClick()
+        composeRule.onNodeWithTag("settings_open_data").performScrollTo().performClick()
+        composeRule.onNodeWithText("Xóa lịch sử trò chuyện").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_chat_delete_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_chat_delete_cancel").performClick()
         composeRule.onNodeWithTag("settings_chat_delete_history").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_chat_delete_confirm").performClick()
         composeRule.waitForIdle()
+        // Back once to the list of categories, once more out of Cài đặt.
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
         composeRule.onNodeWithContentDescription("Quay lại").performClick()
         waitForTag("open_settings")
         composeRule.onNodeWithTag("open_settings").performClick()
+        waitForTag("settings_open_voice")
+        composeRule.onNodeWithTag("settings_open_voice").performScrollTo().performClick()
         composeRule.onNodeWithTag("settings_chat_auto_read").assertIsOn()
         composeRule.onNodeWithText("Tự đọc tin nhắn từ Asa").performScrollTo().assertIsDisplayed()
     }
@@ -145,6 +154,7 @@ class Sprint5UiTest {
                     soundEnabled = true,
                     onSoundChange = {},
                     onBack = {},
+                    startPage = SettingsPage.DATA,
                     chat = io.github.tavantuan24.asalife.feature.settings.SettingsChatState(
                         autoRead = false,
                         onlineAvailable = false,

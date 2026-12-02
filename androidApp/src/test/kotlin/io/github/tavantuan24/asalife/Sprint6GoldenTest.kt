@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
@@ -106,6 +107,7 @@ class Sprint6GoldenTest {
                         soundEnabled = true,
                         onSoundChange = {},
                         onBack = {},
+                        startPage = SettingsPage.CHARACTER,
                         characterRenderMode = CharacterRenderMode.LIVE2D,
                         live2dModelName = "Hiyori",
                         live2dAvailable = true,

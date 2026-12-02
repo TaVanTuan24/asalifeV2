@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaUiState
@@ -82,6 +83,7 @@ class OverlayConsentUiTest {
                         soundEnabled = true,
                         onSoundChange = {},
                         onBack = {},
+                        startPage = SettingsPage.CHARACTER,
                         floating = state,
                         onFloatingChange = {},
                         onBubbleSize = {},
