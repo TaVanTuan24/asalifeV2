@@ -4,157 +4,419 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Cách AsaLife xử lý dữ liệu và các lựa chọn quyền riêng tư trên Android.">
+  <meta name="theme-color" content="#FBF5EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17131D" media="(prefers-color-scheme: dark)">
+  <link rel="icon" type="image/png" href="asa.png">
   <title>Chính sách quyền riêng tư của AsaLife</title>
   <style>
-    :root {
-      color-scheme: light dark;
-      font-family: system-ui, sans-serif;
-      line-height: 1.65;
+    /* Fonts are served from this site so the page itself sends nothing to a third party. */
+    @font-face {
+      font-family: "Nunito";
+      src: url("fonts/nunito_variable.ttf") format("truetype");
+      font-weight: 200 1000;
+      font-display: swap;
     }
+    @font-face {
+      font-family: "Be Vietnam Pro";
+      src: url("fonts/be_vietnam_pro_regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Be Vietnam Pro";
+      src: url("fonts/be_vietnam_pro_semibold.ttf") format("truetype");
+      font-weight: 600;
+      font-display: swap;
+    }
+
+    /* Colors are the app's Cozy Clay theme (shared/.../app/theme/Color.kt). */
+    :root {
+      color-scheme: light;
+      --background: #FBF5EF;
+      --on-background: #292332;
+      --surface: #FFFFFF;
+      --surface-raised: #F0EBF6;
+      --on-surface-variant: #655C70;
+      --divider: #DED7E6;
+      --primary: #6F5AA8;
+      --on-primary: #FFFFFF;
+      --primary-container: #E6DEFF;
+      --on-primary-container: #241448;
+      --secondary: #9A4565;
+      --secondary-container: #F8E2EC;
+      --on-secondary-container: #54233A;
+      --success: #256C51;
+      --success-container: #E2F2E9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --background: #17131D;
+        --on-background: #F5EFF8;
+        --surface: #211B29;
+        --surface-raised: #2C2535;
+        --on-surface-variant: #C4B9CE;
+        --divider: #483F52;
+        --primary: #D4C4FF;
+        --on-primary: #351F63;
+        --primary-container: #493769;
+        --on-primary-container: #EDE4FF;
+        --secondary: #F2B7CE;
+        --secondary-container: #512F40;
+        --on-secondary-container: #FFDCE9;
+        --success: #9CDBB8;
+        --success-container: #193D2D;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #17131D;
+      --on-background: #F5EFF8;
+      --surface: #211B29;
+      --surface-raised: #2C2535;
+      --on-surface-variant: #C4B9CE;
+      --divider: #483F52;
+      --primary: #D4C4FF;
+      --on-primary: #351F63;
+      --primary-container: #493769;
+      --on-primary-container: #EDE4FF;
+      --secondary: #F2B7CE;
+      --secondary-container: #512F40;
+      --on-secondary-container: #FFDCE9;
+      --success: #9CDBB8;
+      --success-container: #193D2D;
+    }
+
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      color: CanvasText;
-      background: Canvas;
+      background: var(--background);
+      color: var(--on-background);
+      font-family: "Be Vietnam Pro", system-ui, sans-serif;
+      font-size: 1rem;
+      line-height: 1.7;
     }
 
     main {
       max-width: 46rem;
       margin-inline: auto;
-      padding: clamp(1.25rem, 5vw, 3rem);
+      padding: 1.25rem 16px 3rem;
+    }
+
+    h1, h2, .display {
+      font-family: "Nunito", "Be Vietnam Pro", system-ui, sans-serif;
+      line-height: 1.25;
+    }
+
+    /* Cozy Clay depth: a darker copy of the shape sits 4px under it. */
+    .clay {
+      border-radius: 24px;
+      box-shadow: 0 4px 0 var(--lip, var(--divider));
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--primary);
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
     }
 
     .language-switch:not([hidden]) {
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-block-end: 1rem;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-raised);
+      border-radius: 999px;
     }
-
     .language-switch button {
-      font: inherit;
-      padding: 0.35rem 0.75rem;
+      min-height: 40px;
+      padding: 0 1rem;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--on-surface-variant);
+      font: 700 0.9rem "Nunito", system-ui, sans-serif;
+      cursor: pointer;
     }
-
     .language-switch button[aria-pressed="true"] {
-      font-weight: 700;
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .language-switch button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid var(--secondary);
+      outline-offset: 2px;
     }
 
-    h1, h2 {
-      line-height: 1.25;
+    .hero {
+      --lip: color-mix(in srgb, var(--primary-container), black 22%);
+      display: flex;
+      gap: 1.25rem;
+      align-items: center;
+      padding: 1.5rem;
+      margin-block-end: 1rem;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .hero img {
+      flex: none;
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      border: 4px solid var(--surface);
+    }
+    .hero h1 {
+      font-size: clamp(1.5rem, 5vw, 2.1rem);
+      font-weight: 800;
+      margin: 0 0 0.5rem;
+    }
+    .hero p { margin: 0; }
+    .updated {
+      display: inline-block;
+      margin-block-end: 0.5rem;
+      padding: 0.15rem 0.75rem;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--primary);
+      font: 700 0.85rem "Nunito", system-ui, sans-serif;
     }
 
-    h1 {
-      font-size: clamp(1.8rem, 5vw, 2.5rem);
-      margin-block: 0 0.75rem;
+    .highlights {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: 0.75rem;
+      margin: 0 0 1.5rem;
+      padding: 0;
+      list-style: none;
     }
+    .highlights li {
+      --lip: color-mix(in srgb, var(--success-container), black 18%);
+      display: flex;
+      gap: 0.6rem;
+      align-items: center;
+      padding: 0.8rem 1rem;
+      background: var(--success-container);
+      color: var(--success);
+      font-weight: 600;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      border-radius: 18px;
+    }
+    .highlights svg { flex: none; }
 
-    h2 {
+    section.card {
+      padding: 1.25rem 1.5rem 0.75rem;
+      margin-block-end: 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--divider);
+    }
+    section.card h2 {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 0 0 0.75rem;
       font-size: 1.25rem;
-      margin-block: 2rem 0.5rem;
+      font-weight: 800;
+      color: var(--primary);
     }
-
-    p {
-      margin-block: 0 0.85rem;
+    .num {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 1rem;
     }
+    p { margin-block: 0 0.85rem; }
+    strong { font-weight: 600; color: var(--on-background); }
 
     a {
+      color: var(--secondary);
+      font-weight: 600;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
       overflow-wrap: anywhere;
+    }
+
+    section.card.contact {
+      --lip: color-mix(in srgb, var(--secondary-container), black 20%);
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+      border-color: transparent;
+    }
+    section.card.contact h2 { color: var(--on-secondary-container); }
+    section.card.contact .num { background: var(--surface); color: var(--secondary); }
+    .mail {
+      --lip: color-mix(in srgb, var(--primary), black 28%);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 48px;
+      margin-block-end: 0.85rem;
+      padding: 0.5rem 1.25rem;
+      border-radius: 999px;
+      box-shadow: 0 4px 0 var(--lip);
+      background: var(--primary);
+      color: var(--on-primary);
+      font: 800 1rem "Nunito", system-ui, sans-serif;
+      text-decoration: none;
+    }
+    .mail:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--lip); }
+
+    footer {
+      margin-top: 2rem;
+      text-align: center;
+      color: var(--on-surface-variant);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 30rem) {
+      .hero { flex-direction: column; align-items: flex-start; padding: 1.25rem; }
+      .hero img { width: 72px; height: 72px; }
+      section.card { padding: 1.1rem 1.1rem 0.6rem; }
     }
   </style>
 </head>
 <body>
   <main>
-    <nav class="language-switch" aria-label="Ngôn ngữ / Language" hidden>
-      <button type="button" lang="vi" aria-controls="policy-vi" aria-pressed="true">Tiếng Việt</button>
-      <button type="button" lang="en" aria-controls="policy-en" aria-pressed="false">English</button>
-    </nav>
+    <div class="topbar">
+      <div class="brand display"><img src="asa.png" alt="">AsaLife</div>
+      <nav class="language-switch" aria-label="Ngôn ngữ / Language" hidden>
+        <button type="button" lang="vi" aria-controls="policy-vi" aria-pressed="true">Tiếng Việt</button>
+        <button type="button" lang="en" aria-controls="policy-en" aria-pressed="false">English</button>
+      </nav>
+    </div>
 
     <article id="policy-vi" lang="vi">
       <header>
-        <h1>Chính sách quyền riêng tư của AsaLife</h1>
-        <p>Cập nhật ngày <time datetime="2026-12-02">02/12/2026</time>.</p>
-        <p>Chính sách này áp dụng cho ứng dụng AsaLife dành cho Android được phát hành qua Google Play. Nhà phát triển AsaLife tiếp nhận các câu hỏi về dữ liệu qua email ở cuối trang.</p>
+        <div class="hero clay">
+          <img src="asa.png" alt="Asa, nhân vật của AsaLife">
+          <div>
+            <span class="updated">Cập nhật <time datetime="2026-12-02">02/12/2026</time></span>
+            <h1>Chính sách quyền riêng tư của AsaLife</h1>
+            <p>Chính sách này áp dụng cho ứng dụng AsaLife dành cho Android được phát hành qua Google Play. Nhà phát triển AsaLife tiếp nhận các câu hỏi về dữ liệu qua email ở cuối trang.</p>
+          </div>
+        </div>
+        <ul class="highlights">
+          <li class="clay"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Không cần tài khoản AsaLife</li>
+          <li class="clay"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Dữ liệu của bạn nằm trên máy</li>
+          <li class="clay"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Không quảng cáo, không bán dữ liệu</li>
+        </ul>
       </header>
 
-      <section>
-        <h2>Dữ liệu lưu trên thiết bị</h2>
-        <p>AsaLife lưu hồ sơ do bạn nhập, lịch, báo thức, cài đặt, tiến độ và lịch sử trò chuyện trong vùng lưu trữ riêng của ứng dụng. Những dữ liệu này giúp AsaLife hiển thị lịch, lập báo thức, lưu tiến độ và ghi nhớ các lựa chọn của bạn. Hồ sơ có thể gồm tên gọi, tuổi, giới tính, nghề nghiệp và ghi chú về lịch làm việc, tùy thông tin bạn chọn cung cấp.</p>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">1</span>Dữ liệu lưu trên thiết bị</h2>
+        <p>AsaLife lưu hồ sơ do bạn nhập, lịch, báo thức, cài đặt, tiến độ, lịch sử trò chuyện và những điều Asa ghi nhớ về bạn trong vùng lưu trữ riêng của ứng dụng. Những dữ liệu này giúp AsaLife hiển thị lịch, lập báo thức, lưu tiến độ và ghi nhớ các lựa chọn của bạn. Hồ sơ có thể gồm tên gọi, tuổi, giới tính, nghề nghiệp và ghi chú về lịch làm việc, tùy thông tin bạn chọn cung cấp.</p>
         <p>Bản phát hành trên Google Play không yêu cầu tài khoản AsaLife và không gửi tin nhắn đến máy chủ AsaLife. AsaLife không dùng dữ liệu cá nhân để quảng cáo hoặc bán dữ liệu cá nhân.</p>
       </section>
 
-      <section>
-        <h2>Kết nối mạng và dịch vụ bên ngoài</h2>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">2</span>Kết nối mạng và dịch vụ bên ngoài</h2>
         <p><strong>Dự báo thời tiết.</strong> Khi bạn nhập thành phố để nghe dự báo kèm báo thức, AsaLife gửi tên thành phố cho Open‑Meteo để tìm địa điểm rồi gửi tọa độ của địa điểm đó để lấy dự báo. Tọa độ đến từ kết quả tìm thành phố, và AsaLife không yêu cầu quyền truy cập vị trí thiết bị. Theo chính sách của Open‑Meteo, dịch vụ có thể ghi nhật ký kỹ thuật chứa địa chỉ IP hoặc tọa độ và xóa nhật ký máy chủ sau 90 ngày. <a href="https://open-meteo.com/en/terms">Chính sách của Open‑Meteo</a>.</p>
         <p><strong>Gói giọng Ami.</strong> Khi bạn yêu cầu tải gói giọng, AsaLife kết nối tới Google Drive để tải tệp. Google có thể nhận thông tin về yêu cầu tải và kết nối như địa chỉ IP. Giọng Ami xử lý văn bản trên thiết bị sau khi cài gói. <a href="https://policies.google.com/privacy?hl=vi">Chính sách quyền riêng tư của Google</a>.</p>
         <p><strong>Giọng hệ thống.</strong> Khi bạn dùng giọng hệ thống hoặc AsaLife chuyển sang giọng này vì Ami chưa sẵn sàng, văn bản cần đọc được chuyển cho bộ máy đọc của Android. Việc xử lý phụ thuộc vào bộ máy đọc bạn sử dụng và cài đặt của nó.</p>
       </section>
 
-      <section>
-        <h2>Sao lưu và bảo vệ dữ liệu</h2>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">3</span>Sao lưu và bảo vệ dữ liệu</h2>
         <p>Nếu bạn bật sao lưu Android, Android có thể đưa cơ sở dữ liệu AsaLife vào bản sao lưu của tài khoản Google. Android có thể khôi phục dữ liệu khi bạn cài lại ứng dụng hoặc chuyển sang thiết bị khác. Bạn quản lý sao lưu và khôi phục trong cài đặt Android. <a href="https://developer.android.com/identity/data/autobackup">Cách Android Auto Backup xử lý dữ liệu</a>.</p>
         <p>AsaLife lưu dữ liệu ứng dụng trong vùng lưu trữ riêng do Android bảo vệ, dùng HTTPS cho yêu cầu dự báo và tải gói giọng, đồng thời chặn lưu lượng HTTP không mã hóa trong bản phát hành.</p>
       </section>
 
-      <section>
-        <h2>Quyền Android và lựa chọn của bạn</h2>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">4</span>Quyền Android và lựa chọn của bạn</h2>
         <p>AsaLife dùng quyền thông báo và báo thức để nhắc đúng lúc. Khi bạn bật Asa nổi, quyền hiển thị trên ứng dụng khác cho phép vẽ nhân vật trên màn hình. AsaLife không đọc nội dung của các ứng dụng đó. Bạn có thể quản lý các quyền trong cài đặt Android.</p>
         <p>Bạn có thể để trống thành phố để báo thức bỏ qua dự báo. Nếu bật lời chào báo thức, nội dung bạn chọn có thể được đọc qua loa khi thiết bị đang khóa.</p>
       </section>
 
-      <section>
-        <h2>Lưu giữ và xóa dữ liệu</h2>
-        <p>Dữ liệu chính trên thiết bị được lưu cho tới khi bạn xóa. Bạn có thể xóa lịch sử trò chuyện trong phần <strong>Dữ liệu và trò chuyện</strong> của Cài đặt AsaLife. Để xóa toàn bộ dữ liệu cục bộ, mở thông tin ứng dụng AsaLife trong cài đặt Android và chọn xóa dữ liệu. Bản sao lưu được quản lý riêng trong cài đặt sao lưu Android.</p>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">5</span>Lưu giữ và xóa dữ liệu</h2>
+        <p>Dữ liệu chính trên thiết bị được lưu cho tới khi bạn xóa. Bạn có thể xóa lịch sử trò chuyện trong phần <strong>Dữ liệu và trò chuyện</strong> của Cài đặt AsaLife, và xóa những điều Asa ghi nhớ trong <strong>Asa nhớ gì về bạn</strong>. Để xóa toàn bộ dữ liệu cục bộ, mở thông tin ứng dụng AsaLife trong cài đặt Android và chọn xóa dữ liệu. Bản sao lưu được quản lý riêng trong cài đặt sao lưu Android.</p>
       </section>
 
-      <section>
-        <h2>Liên hệ nhà phát triển</h2>
-        <p>Gửi câu hỏi hoặc yêu cầu liên quan đến dữ liệu cá nhân tới <a href="mailto:tavantuan.contact@gmail.com">tavantuan.contact@gmail.com</a>. Nhà phát triển AsaLife dùng địa chỉ email và nội dung bạn gửi để xử lý yêu cầu, và lưu thông tin trong thời gian cần thiết để phản hồi.</p>
+      <section class="card clay contact">
+        <h2><span class="num" aria-hidden="true">6</span>Liên hệ nhà phát triển</h2>
+        <p>Gửi câu hỏi hoặc yêu cầu liên quan đến dữ liệu cá nhân tới:</p>
+        <a class="mail" href="mailto:tavantuan.contact@gmail.com">tavantuan.contact@gmail.com</a>
+        <p>Nhà phát triển AsaLife dùng địa chỉ email và nội dung bạn gửi để xử lý yêu cầu, và lưu thông tin trong thời gian cần thiết để phản hồi.</p>
       </section>
     </article>
 
     <article id="policy-en" lang="en">
       <header>
-        <h1>AsaLife Privacy Policy</h1>
-        <p>Last updated on <time datetime="2026-12-02">2 December 2026</time>.</p>
-        <p>This policy applies to AsaLife for Android distributed through Google Play. You can contact the AsaLife developer about your data using the email address at the end of this page.</p>
+        <div class="hero clay">
+          <img src="asa.png" alt="Asa, the AsaLife character">
+          <div>
+            <span class="updated">Updated <time datetime="2026-12-02">2 December 2026</time></span>
+            <h1>AsaLife Privacy Policy</h1>
+            <p>This policy applies to AsaLife for Android distributed through Google Play. You can contact the AsaLife developer about your data using the email address at the end of this page.</p>
+          </div>
+        </div>
+        <ul class="highlights">
+          <li class="clay"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>No AsaLife account needed</li>
+          <li class="clay"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Your data stays on your device</li>
+          <li class="clay"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>No ads, no selling data</li>
+        </ul>
       </header>
 
-      <section>
-        <h2>Data stored on your device</h2>
-        <p>AsaLife keeps the profile you enter, schedules, alarms, settings, progress, and chat history in the app’s private storage. AsaLife uses this data to show your schedule, set alarms, save your progress, and remember your preferences. Your profile can include your preferred name, age, gender, occupation, and work schedule notes, depending on what you choose to provide.</p>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">1</span>Data stored on your device</h2>
+        <p>AsaLife keeps the profile you enter, schedules, alarms, settings, progress, chat history, and the things Asa remembers about you in the app’s private storage. AsaLife uses this data to show your schedule, set alarms, save your progress, and remember your preferences. Your profile can include your preferred name, age, gender, occupation, and work schedule notes, depending on what you choose to provide.</p>
         <p>The Google Play release does not require an AsaLife account or send chat messages to an AsaLife server. AsaLife does not use personal data for advertising or sell it.</p>
       </section>
 
-      <section>
-        <h2>Network connections and external services</h2>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">2</span>Network connections and external services</h2>
         <p><strong>Weather forecasts.</strong> When you enter a city to hear a forecast with your alarm, AsaLife sends the city name to Open‑Meteo to find the location, then sends the coordinates of that location to retrieve the forecast. The coordinates come from the city lookup, and AsaLife does not request access to your device’s location. Open‑Meteo says its technical logs may contain IP addresses or coordinates and that it deletes server logs after 90 days. <a href="https://open-meteo.com/en/terms">Open‑Meteo’s privacy policy</a>.</p>
         <p><strong>Ami voice pack.</strong> When you choose to download the voice pack, AsaLife connects to Google Drive to download the files. Google may receive download and connection information such as your IP address. Ami processes text on your device once the voice pack is installed. <a href="https://policies.google.com/privacy?hl=en">Google’s Privacy Policy</a>.</p>
         <p><strong>System voice.</strong> When you use the system voice, or AsaLife falls back to it because Ami is unavailable, AsaLife passes the text to the Android text-to-speech engine. How it handles the text depends on the engine you use and its settings.</p>
       </section>
 
-      <section>
-        <h2>Backups and data protection</h2>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">3</span>Backups and data protection</h2>
         <p>If Android backup is enabled, Android can include the AsaLife database in your Google Account backup. Android can restore the data when you reinstall the app or move to another device. You can manage backup and restore in Android settings. <a href="https://developer.android.com/identity/data/autobackup">How Android Auto Backup handles data</a>.</p>
         <p>AsaLife keeps app data in private storage protected by Android and uses HTTPS for weather requests and voice pack downloads. The release blocks unencrypted HTTP traffic.</p>
       </section>
 
-      <section>
-        <h2>Android permissions and your choices</h2>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">4</span>Android permissions and your choices</h2>
         <p>AsaLife uses notification and alarm permissions to deliver reminders on time. When you enable Floating Asa, the display-over-other-apps permission lets AsaLife draw the character on your screen. AsaLife does not read content from those apps. You can manage these permissions in Android settings.</p>
         <p>Leave the city field blank to skip weather forecasts with your alarm. If you enable the spoken alarm greeting, your selected content may play through the speaker while your device is locked.</p>
       </section>
 
-      <section>
-        <h2>Data retention and deletion</h2>
-        <p>AsaLife keeps your main app data on the device until you delete it. You can delete chat history in <strong>Data and chat</strong> (<span lang="vi">Dữ liệu và trò chuyện</span>) in AsaLife settings. To clear all local app data, open AsaLife’s app info in Android settings and choose to clear its data. Android backup settings control saved backups separately.</p>
+      <section class="card clay">
+        <h2><span class="num" aria-hidden="true">5</span>Data retention and deletion</h2>
+        <p>AsaLife keeps your main app data on the device until you delete it. You can delete chat history in <strong>Data and chat</strong> (<span lang="vi">Dữ liệu và trò chuyện</span>) in AsaLife settings, and delete what Asa remembers in <strong>What Asa remembers about you</strong> (<span lang="vi">Asa nhớ gì về bạn</span>). To clear all local app data, open AsaLife’s app info in Android settings and choose to clear its data. Android backup settings control saved backups separately.</p>
       </section>
 
-      <section>
-        <h2>Contact the developer</h2>
-        <p>Email privacy questions or requests about your personal data to <a href="mailto:tavantuan.contact@gmail.com">tavantuan.contact@gmail.com</a>. The AsaLife developer uses your email address and the information you send to handle your request and keeps it for as long as needed to reply.</p>
+      <section class="card clay contact">
+        <h2><span class="num" aria-hidden="true">6</span>Contact the developer</h2>
+        <p>Email privacy questions or requests about your personal data to:</p>
+        <a class="mail" href="mailto:tavantuan.contact@gmail.com">tavantuan.contact@gmail.com</a>
+        <p>The AsaLife developer uses your email address and the information you send to handle your request and keeps it for as long as needed to reply.</p>
       </section>
     </article>
+
+    <footer>AsaLife · <span lang="en">Fonts: Nunito, Be Vietnam Pro (SIL OFL 1.1)</span></footer>
   </main>
   <script>
     const languageSwitch = document.querySelector('.language-switch');
