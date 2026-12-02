@@ -24,6 +24,13 @@
       padding: clamp(1.25rem, 5vw, 3rem);
     }
 
+    .language-switch {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-block-end: 1rem;
+    }
+
     h1, h2 {
       line-height: 1.25;
     }
@@ -50,6 +57,10 @@
 <body>
   <main>
     <header>
+      <nav class="language-switch" aria-label="Ngôn ngữ">
+        <strong aria-current="page">Tiếng Việt</strong>
+        <a href="./privacy-policy-en.html" lang="en" hreflang="en">English</a>
+      </nav>
       <h1>Chính sách quyền riêng tư của AsaLife</h1>
       <p>Cập nhật ngày <time datetime="2026-12-02">02/12/2026</time>.</p>
       <p>Chính sách này áp dụng cho ứng dụng AsaLife dành cho Android được phát hành qua Google Play. Nhà phát triển AsaLife tiếp nhận các câu hỏi về dữ liệu qua email ở cuối trang.</p>
