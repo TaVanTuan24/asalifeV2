@@ -373,6 +373,11 @@ Emulator evidence on Pixel_7a (API 37, x86_64 debug build), not a phone:
 
 **Host limit:** the default Robolectric graphics lays text out with its real height but only a few pixels wide. The new containment check therefore catches vertical faults (text pushed below or above its control, under a pinned bar) and only wide horizontal ones. Native graphics would measure real widths, but in the Room-backed Wp4 tests it fails with "sqliteJni.dll already loaded in another classloader".
 
+## Alarm sound in the background (real phone, 2026-12-02)
+
+- On the API 37 emulator, logcat warned "AudioHardening background playback would be muted … USAGE_ALARM" while an alarm rang (#60).
+- Checked on the owner's Xiaomi 23049RAD8C, Android 17 (API 37), debug build of main 0e8566e8: an alarm set two minutes ahead, the app left for the launcher. It rang with sound. Result from the owner's ear; the captured logcat did not include the ring.
+
 ## Windows host notes
 
 Since 2026-11-12 the project is built and verified on Windows 11 instead of the old Linux box:
