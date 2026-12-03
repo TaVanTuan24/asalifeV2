@@ -161,6 +161,28 @@ class Wp6ChatUiTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text measuring, so the reply really fills the box
+    fun longReply_keepsTheActionCardButtonsInsideTheStoryBox() {
+        val long = "Được luôn! Mình thêm lịch học tiếng Anh 19:00–20:00 vào thứ Hai và thứ Tư hằng tuần nhé. " +
+            "Bạn nhớ để ý khoảng nghỉ giữa buổi học và giờ ăn tối cho thoải mái nha. ".repeat(3)
+        show(
+            ChatPanelState(
+                lines = listOf(
+                    ChatMessage(
+                        "a7", "assistant", long, 2L,
+                        action = io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction.Create("Học tiếng Anh", 19, 0, 0),
+                    ),
+                ),
+            ),
+        )
+        val box = composeRule.onNodeWithTag("chat_story_box").getUnclippedBoundsInRoot()
+        listOf("chat_action_save", "chat_action_edit", "chat_action_dismiss").forEach { tag ->
+            val b = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue(b.top >= box.top - 1.dp && b.bottom <= box.bottom + 1.dp, "$tag scrolled out of the story box: $b in $box")
+        }
+    }
+
+    @Test
     fun memoryNote_showsSavedThenUndone() {
         Locale.setDefault(Locale.forLanguageTag("vi-VN"))
         val taps = mutableListOf<String>()

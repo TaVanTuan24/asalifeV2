@@ -521,20 +521,26 @@ private fun StoryBox(
             border = BorderStroke(3.dp, if (failed) scheme.errorContainer else scheme.primaryContainer),
             shadowElevation = 6.dp,
         ) {
+            val phase = when {
+                state.sending -> "typing"
+                failed -> "failed"
+                last?.role == "assistant" -> "line:" + last.id
+                else -> "greeting"
+            }
+            Column(
+                Modifier
+                    .heightIn(min = 64.dp)
+                    .padding(start = 18.dp, end = 10.dp, top = 24.dp),
+            ) {
             // A long reply scrolls inside the box instead of squeezing Asa to nothing.
             Column(
                 Modifier
-                    .heightIn(min = 64.dp, max = 220.dp)
+                    .weight(1f, fill = false)
+                    .heightIn(max = 196.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 18.dp, end = 10.dp, top = 24.dp, bottom = 12.dp),
+                    .padding(bottom = 12.dp), // inside the scroll, so a button's shadow is not clipped
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                val phase = when {
-                    state.sending -> "typing"
-                    failed -> "failed"
-                    last?.role == "assistant" -> "line:" + last.id
-                    else -> "greeting"
-                }
                 val motionOn = rememberMotionOn()
                 // A new reply rises in as the last one fades; the box grows to fit it.
                 AnimatedContent(
@@ -583,9 +589,6 @@ private fun StoryBox(
                                 SpeakButton(speaking = speaking, onClick = { if (speaking) onStopSpeech() else onSpeak(last.id) })
                             }
                         }
-                        last.action?.let { action ->
-                            ActionCard(last.id, action, state.actionStates[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
-                        }
                         MemoryNotes(last.id, state.memoryNotes[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
                         ReportButton(last, actions)
                     }
@@ -594,6 +597,11 @@ private fun StoryBox(
                 }
                 }
                 state.notice?.takeIf { !(it == ChatNotice.SEND_FAILED && failed) }?.let { ChatNoticeLine(it) }
+            }
+            // The card stays under the scrolling text so Lưu is never scrolled out of sight.
+            last?.takeIf { phase == "line:" + it.id }?.action?.let { action ->
+                ActionCard(last.id, action, state.actionStates[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 12.dp))
+            }
             }
         }
         NameTag(Modifier.offset(x = 18.dp, y = (-16).dp))
