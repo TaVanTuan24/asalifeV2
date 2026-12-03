@@ -182,7 +182,7 @@ class AlarmRingServiceTest {
         app.ownedContainer.profileRepository.initialize()
         val draft = AlarmDraft(hour = 7, minute = 0, weekdays = 127, asaWakeUp = AsaWakeUp(enabled = true))
         val id = (app.ownedContainer.alarmRepository.upsert(draft) as SaveAlarmResult.Saved).alarm.id
-        val clip = File(File(app.createDeviceProtectedStorageContext().filesDir, "asa-wake-up"), "greeting-v2.wav")
+        val clip = File(File(app.createDeviceProtectedStorageContext().filesDir, "asa-wake-up"), "greeting-v3.wav")
         clip.parentFile?.mkdirs()
         clip.writeBytes(ByteArray(100))
         ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(clip.absolutePath), ShadowMediaPlayer.MediaInfo(60_000, 0))

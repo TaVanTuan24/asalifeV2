@@ -42,17 +42,17 @@ class AsaRingMomentTest {
     fun reminderSaysTheLabelWhatRunsNowAndWhatIsNext() {
         val atWork = asaRingMoment(monday, 14 * 60 + 30, week)
         assertEquals(
-            "Tuấn ơi, Asa nhắc nè: Uống thuốc. Bây giờ là 2 giờ 30 chiều. " +
-                "Mình đang trong giờ Làm việc, tới 5 giờ chiều nha. Tiếp theo, lúc 3 giờ chiều mình có Họp nhóm.",
+            "Tuấn ơi, tớ nhắc nè: Uống thuốc. Bây giờ là 2 giờ 30 chiều. " +
+                "Cậu đang trong giờ Làm việc, tới 5 giờ chiều nha. Tiếp theo, lúc 3 giờ chiều cậu có Họp nhóm.",
             asaReminderSpeech("Uống thuốc", 14, 30, "Tuấn", atWork, snoozed = false),
         )
         // The default label is not read out; a snooze says "again".
         assertEquals(
-            "Asa nhắc lại nè, bây giờ là 8 giờ tối rồi đó. Hôm nay xong việc rồi, mình nghỉ ngơi nha.",
+            "Tớ nhắc lại nè, bây giờ là 8 giờ tối rồi đó. Hôm nay xong việc rồi, cậu nghỉ ngơi nha.",
             asaReminderSpeech(AlarmLimits.DEFAULT_LABEL, 20, 0, null, asaRingMoment(monday, 20 * 60, week), snoozed = true),
         )
         assertEquals(
-            "Dậy thôi nè, nghỉ vậy là đủ rồi đó. Bây giờ là 1 giờ chiều. Lúc 3 giờ chiều mình có Họp nhóm nha.",
+            "Dậy thôi nè, cậu nghỉ vậy là đủ rồi đó. Bây giờ là 1 giờ chiều. Lúc 3 giờ chiều cậu có Họp nhóm nha.",
             asaNapSpeech(13, 0, null, asaRingMoment(monday, 12 * 60 + 59, week), snoozed = false),
         )
     }

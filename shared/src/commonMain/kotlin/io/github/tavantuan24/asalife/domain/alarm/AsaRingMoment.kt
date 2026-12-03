@@ -61,17 +61,16 @@ fun asaReminderSpeech(
     snoozed: Boolean,
 ): String {
     val call = name?.let { "$it ơi, " } ?: ""
-    val again = if (snoozed) "Asa nhắc lại nè" else "Asa nhắc nè"
+    val again = if (snoozed) "tớ nhắc lại nè" else "tớ nhắc nè"
     val what = spokenLabel(label)
     val clock = asaSpokenClock(hour, minute)
     return buildString {
-        append(call)
-        append(again)
+        append("$call$again".replaceFirstChar(Char::uppercase))
         append(if (what != null) ": $what. Bây giờ là $clock." else ", bây giờ là $clock rồi đó.")
-        moment.current?.let { append(" Mình đang trong giờ ${spokenTitle(it.title)}, tới ${endClock(it)} nha.") }
-        moment.next?.let { append(" Tiếp theo, lúc ${startClock(it)} mình có ${spokenTitle(it.title)}.") }
+        moment.current?.let { append(" Cậu đang trong giờ ${spokenTitle(it.title)}, tới ${endClock(it)} nha.") }
+        moment.next?.let { append(" Tiếp theo, lúc ${startClock(it)} cậu có ${spokenTitle(it.title)}.") }
         if (moment.current == null && moment.next == null && moment.dayUnderWay) {
-            append(" Hôm nay xong việc rồi, mình nghỉ ngơi nha.")
+            append(" Hôm nay xong việc rồi, cậu nghỉ ngơi nha.")
         }
     }
 }
@@ -79,18 +78,18 @@ fun asaReminderSpeech(
 /** Waking from a daytime nap: no weather, just the time and what comes next. */
 fun asaNapSpeech(hour: Int, minute: Int, name: String?, moment: AsaRingMoment, snoozed: Boolean): String {
     val call = name?.let { "$it ơi, " } ?: ""
-    val opening = if (snoozed) "${call}Asa gọi lần nữa nè" else "${call}dậy thôi nè, nghỉ vậy là đủ rồi đó"
+    val opening = if (snoozed) "${call}tớ gọi lần nữa nè" else "${call}dậy thôi nè, cậu nghỉ vậy là đủ rồi đó"
     return buildString {
         append(opening.replaceFirstChar(Char::uppercase))
         append(". Bây giờ là ${asaSpokenClock(hour, minute)}.")
-        moment.next?.let { append(" Lúc ${startClock(it)} mình có ${spokenTitle(it.title)} nha.") }
+        moment.next?.let { append(" Lúc ${startClock(it)} cậu có ${spokenTitle(it.title)} nha.") }
     }
 }
 
 /** Before the first unlock the schedule is unreadable, so these say nothing personal. */
-const val ASA_REMIND_GENERIC = "Asa nhắc nè, tới giờ rồi đó."
-const val ASA_REMIND_SNOOZE_GENERIC = "Asa nhắc lại nè, tới giờ rồi đó."
-const val ASA_NAP_GENERIC = "Dậy thôi nè! Asa đây, tới giờ rồi đó."
+const val ASA_REMIND_GENERIC = "Tớ nhắc cậu nè, tới giờ rồi đó."
+const val ASA_REMIND_SNOOZE_GENERIC = "Tớ nhắc lại nè, tới giờ rồi đó."
+const val ASA_NAP_GENERIC = "Dậy thôi cậu ơi! Tới giờ rồi đó."
 
 /** The label is spoken only when the user wrote one. */
 private fun spokenLabel(label: String): String? =

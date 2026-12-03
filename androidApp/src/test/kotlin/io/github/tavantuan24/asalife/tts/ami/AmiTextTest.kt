@@ -65,6 +65,14 @@ class AmiTextTest {
     }
 
     @Test
+    fun aClipRenderedAheadKeepsTheFirstSentenceWhole() {
+        assertEquals(
+            listOf("Tuấn ơi, chào buổi sáng nè!", "Bây giờ là 8 giờ sáng rồi."),
+            amiSentences("Tuấn ơi, chào buổi sáng nè! Bây giờ là 8 giờ sáng rồi.", streaming = false),
+        )
+    }
+
+    @Test
     fun shortGreetingStaysTogether() {
         assertEquals(listOf("Chào bạn!"), amiSentences("Chào bạn!"))
     }

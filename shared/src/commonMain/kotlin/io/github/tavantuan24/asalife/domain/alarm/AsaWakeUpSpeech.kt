@@ -6,10 +6,11 @@ import kotlinx.datetime.LocalDate
 
 /*
  * What Asa says when an alarm rings: warm, short sentences with "nè" and "nha".
+ * Asa talks like a close friend: she is "tớ", the user is "cậu".
  * The Ami voice reads digits, so times and temperatures stay as numbers.
  */
 
-/** The name Asa calls out, or null for "bạn". Only a name the user typed counts. */
+/** The name Asa calls out, or null for "cậu". Only a name the user typed counts. */
 fun asaWakeUpCallName(displayName: String, nameProvided: Boolean): String? {
     if (!nameProvided) return null
     return displayName.replace(Regex("[<>\\p{Cntrl}]"), " ").trim().take(20).trimEnd().ifBlank { null }
@@ -31,34 +32,38 @@ fun asaSpokenClock(hour: Int, minute: Int): String {
 /** First ring: hello, the time, and the user's name when known. The date picks one of three openings. */
 fun asaWakeUpGreeting(hour: Int, minute: Int, date: LocalDate, name: String?): String {
     val clock = asaSpokenClock(hour, minute)
-    val morning = hour in 4..10
-    val call = name?.let { "$it ơi" }
+    val hello = if (hour in 4..10) "chào buổi sáng nè" else "dậy thôi nè"
+    val call = "${name ?: "Cậu"} ơi"
     return when (date.toEpochDays().mod(3L)) {
-        0L -> {
-            val hello = if (morning) "chào buổi sáng nè" else "dậy thôi nè"
-            "${call?.let { "$it, $hello" } ?: hello.replaceFirstChar(Char::uppercase)}! Asa đây. " +
-                "Bây giờ là $clock rồi đó."
-        }
-        1L -> "Dậy thôi ${name ?: "nào"}! Asa gọi nè. Bây giờ là $clock rồi nha."
-        else -> "Asa đây! ${call?.let { "$it, bây" } ?: "Bây"} giờ là $clock rồi, mình dậy thôi nha."
+        0L -> "$call, $hello! Bây giờ là $clock rồi, tớ gọi cậu dậy nè."
+        1L -> "Dậy thôi ${name ?: "cậu"} ơi! Tớ gọi nè. Bây giờ là $clock rồi nha."
+        else -> "$call, tớ đây! Bây giờ là $clock rồi, dậy với tớ nha."
     }
 }
 
 /** A snoozed ring says the time again, a little more insistent. */
 fun asaSnoozeGreeting(hour: Int, minute: Int, name: String?): String =
-    "${name?.let { "$it ơi, " } ?: ""}Asa gọi lần nữa nè. Bây giờ là ${asaSpokenClock(hour, minute)} rồi, dậy thôi nha!"
+    "${name ?: "Cậu"} ơi, tớ gọi lần nữa nè. Bây giờ là ${asaSpokenClock(hour, minute)} rồi, cậu dậy đi mà!"
 
 /** Before the first unlock: no name, no time, nothing from the schedule. */
-const val ASA_WAKE_UP_GENERIC = "Dậy thôi nè! Asa đây, tới giờ rồi đó. Mình từ từ bắt đầu ngày mới nha."
-const val ASA_SNOOZE_GENERIC = "Asa gọi lần nữa nè. Mình dậy thôi nha!"
+const val ASA_WAKE_UP_GENERIC = "Dậy thôi cậu ơi! Tới giờ rồi đó. Tụi mình từ từ bắt đầu ngày mới nha."
+const val ASA_SNOOZE_GENERIC = "Tớ gọi lần nữa nè. Cậu dậy thôi nha!"
+
+/** "thứ Năm, ngày 3 tháng 12", "Chủ nhật, ngày 6 tháng 12". */
+fun asaSpokenDate(date: LocalDate): String {
+    val weekday = listOf("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")[date.dayOfWeek.ordinal]
+    return "$weekday, ngày ${date.day} tháng ${date.monthNumber}"
+}
 
 fun asaWakeUpSchedule(date: LocalDate, rules: List<ScheduleInterval>): String {
     val today = segmentsOn(date, rules).sortedWith(
         compareBy({ it.startMinute }, { -it.endMinute }, { it.intervalId }),
     )
-    if (today.isEmpty()) return "Hôm nay lịch của mình trống trơn, thong thả một chút nha."
+    val day = "Hôm nay là ${asaSpokenDate(date)} nè."
+    if (today.isEmpty()) return "$day Lịch của cậu trống trơn, cứ thong thả nha."
     return buildString {
-        append(if (today.size == 1) "Hôm nay mình có một việc nè." else "Hôm nay mình có ${today.size} việc nè.")
+        append(day)
+        append(if (today.size == 1) " Cậu có một việc nè." else " Cậu có ${today.size} việc nè.")
         for (item in today.take(3)) {
             val title = item.title.replace(Regex("[<>\\p{Cntrl}]"), " ")
                 .trim().take(65).trimEnd().ifBlank { "một mục lịch" }
@@ -69,7 +74,7 @@ fun asaWakeUpSchedule(date: LocalDate, rules: List<ScheduleInterval>): String {
             }
             append(" $whenText, $title.")
         }
-        if (today.size > 3) append(" Còn ${today.size - 3} việc nữa, mình xem trong Lịch nha.")
+        if (today.size > 3) append(" Còn ${today.size - 3} việc nữa, cậu xem trong Lịch nha.")
     }
 }
 
@@ -104,19 +109,19 @@ fun asaWakeUpWeather(
 /** Clothes from the morning low and midday high, then an umbrella or sunscreen when needed. */
 fun asaWakeUpOutfit(code: Int?, low: Int?, high: Int?, rainPercent: Int?, uvIndex: Int?): String? {
     val clothes = when {
-        low != null && low < 15 -> "Trời lạnh lắm đó, mặc áo ấm thật dày, quàng thêm khăn nữa nha."
-        low != null && low < 20 -> "Sáng hơi se lạnh, nhớ khoác thêm áo khoác nha."
-        high != null && high >= 33 -> "Trưa nắng nóng lắm, mặc đồ thoáng mát và uống nhiều nước nha."
-        low != null && high != null -> "Thời tiết dễ chịu, mặc đồ thoải mái là xinh rồi nè."
+        low != null && low < 15 -> "Trời lạnh lắm đó, cậu mặc áo ấm thật dày, quàng thêm khăn nữa nha."
+        low != null && low < 20 -> "Sáng hơi se lạnh, cậu nhớ khoác thêm áo nha."
+        high != null && high >= 33 -> "Trưa nắng nóng lắm, cậu mặc đồ thoáng mát và uống nhiều nước nha."
+        low != null && high != null -> "Thời tiết dễ chịu, cậu mặc gì thoải mái là xinh rồi nè."
         else -> null
     }
     val storm = code in 95..99
     val wet = storm || (rainPercent ?: 0) >= 50 || code in 61..67 || code in 80..82
     val extra = when {
-        storm -> "Có giông đó, mang áo mưa và hạn chế ra ngoài lâu nha."
-        wet -> "Nhớ mang ô hoặc áo mưa theo nha."
-        (rainPercent ?: 0) >= 30 -> "Có thể mưa, bỏ thêm cái ô vào túi cho chắc nè."
-        (uvIndex ?: 0) >= 8 -> "Nắng gắt lắm, nhớ bôi kem chống nắng với đội mũ nha."
+        storm -> "Có giông đó, cậu mang áo mưa và đừng ra ngoài lâu nha."
+        wet -> "Cậu nhớ mang ô hoặc áo mưa theo nha."
+        (rainPercent ?: 0) >= 30 -> "Có thể mưa, cậu bỏ thêm cái ô vào túi cho chắc nè."
+        (uvIndex ?: 0) >= 8 -> "Nắng gắt lắm, cậu nhớ bôi kem chống nắng với đội mũ nha."
         else -> null
     }
     return listOfNotNull(clothes, extra).joinToString(" ").ifEmpty { null }

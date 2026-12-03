@@ -29,6 +29,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -183,10 +184,10 @@ internal class AsaWakeUpBriefing(context: Context) {
     private fun greetingFile(kind: AsaRingKind, resume: Boolean) = File(
         greetingDirectory,
         when {
-            kind == AsaRingKind.REMIND -> if (resume) "remind-snooze-v1.wav" else "remind-v1.wav"
-            kind == AsaRingKind.NAP && !resume -> "nap-v1.wav"
-            resume -> "snooze-v2.wav"
-            else -> "greeting-v2.wav"
+            kind == AsaRingKind.REMIND -> if (resume) "remind-snooze-v2.wav" else "remind-v2.wav"
+            kind == AsaRingKind.NAP && !resume -> "nap-v2.wav"
+            resume -> "snooze-v3.wav"
+            else -> "greeting-v3.wav"
         },
     )
 
@@ -249,16 +250,17 @@ internal class AsaWakeUpBriefing(context: Context) {
     private suspend fun render(file: File, text: String) {
         if (file.isFile && file.length() > WAV_HEADER_SIZE) return
         val execution = currentCoroutineContext()
-        val samples = amiSentences(text).map { sentence ->
+        val sentences = amiSentences(text, streaming = false)
+        val samples = sentences.map { sentence ->
             execution.ensureActive()
             val raw = AmiEngines.synthesize(app, sentence, cancelled = { !execution.isActive })
             execution.ensureActive()
             if (raw.isEmpty()) return
-            amiPlaybackChunk(raw)
+            amiPlaybackChunk(trimSpeechSilence(raw), pad = false)
         }
         if (samples.isEmpty()) return
         file.parentFile?.mkdirs()
-        AtomicFile(file).writeBytes(wave(samples))
+        AtomicFile(file).writeBytes(wave(withPauses(samples, sentences)))
     }
 
     private fun wave(chunks: List<FloatArray>): ByteArray {
@@ -307,6 +309,32 @@ internal object AsaBriefingNow {
     }
 
     fun isReminder(alarmId: String, scheduledAt: Long): Boolean = reminders[alarmId] == scheduledAt
+}
+
+/**
+ * The voice model pads every piece with silence; joined as is, a short call like "Tuấn ơi" is followed by
+ * half a second of dead air. Keeps the voice plus a short lead-in and tail.
+ */
+internal fun trimSpeechSilence(samples: FloatArray, sampleRate: Int = C4FinalProcessor.SAMPLE_RATE): FloatArray {
+    val peak = samples.maxOfOrNull { abs(it) } ?: return samples
+    if (peak <= 0f) return samples
+    val floor = peak * 0.02f
+    val first = samples.indexOfFirst { abs(it) > floor }
+    val last = samples.indexOfLast { abs(it) > floor }
+    val start = (first - sampleRate / 50).coerceAtLeast(0)
+    val end = (last + sampleRate * 6 / 100).coerceAtMost(samples.lastIndex)
+    return samples.copyOfRange(start, end + 1)
+}
+
+/** A breath after a comma, a fuller pause after a sentence, nothing after the last one. */
+internal fun withPauses(
+    chunks: List<FloatArray>,
+    sentences: List<String>,
+    sampleRate: Int = C4FinalProcessor.SAMPLE_RATE,
+): List<FloatArray> = chunks.flatMapIndexed { index, chunk ->
+    if (index == chunks.lastIndex) return@flatMapIndexed listOf(chunk)
+    val comma = sentences.getOrNull(index)?.trimEnd()?.lastOrNull() in setOf(',', ';', ':')
+    listOf(chunk, FloatArray(sampleRate * (if (comma) 15 else 32) / 100))
 }
 
 internal fun wakeUpCacheKey(vararg values: String): String =
