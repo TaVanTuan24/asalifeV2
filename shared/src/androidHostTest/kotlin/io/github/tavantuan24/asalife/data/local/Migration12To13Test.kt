@@ -131,7 +131,7 @@ class Migration12To13Test {
             when (table) {
                 "quest_definitions" -> rows - focusRow
                 // Outfits added after v13 (Xanh SM, then the PR #71 Live2D outfits).
-                "shop_items" -> rows.filterNot { it.substringBefore('|') in ShopSeeds.gifted }
+                "shop_items" -> rows.filterNot { it.substringBefore('|') in ShopSeeds.gifted + "outfit_xanhsm" }
                 // Reopening also gifts those outfits.
                 "inventory_entries" -> rows - ShopSeeds.gifted.map { "lan|$it|1" }.toSet()
                 // The current schema appends the default dismiss challenge, Asa switch and city.

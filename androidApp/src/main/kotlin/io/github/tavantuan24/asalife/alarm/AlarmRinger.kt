@@ -99,51 +99,55 @@ class AlarmRinger(context: Context) {
     }
 
     suspend fun speak(clips: List<File>) {
-        for (clip in clips) {
-            val player = MediaPlayer()
-            val registered = synchronized(players) { !stopped && players.add(player) && voices.add(player) }
-            if (!registered) {
-                player.release()
-                return
-            }
-            try {
-                player.setAudioAttributes(alarmAttributes(AudioAttributes.CONTENT_TYPE_SPEECH))
-                player.setDataSource(clip.absolutePath)
-                val prepared = withTimeoutOrNull(2_000) {
-                    suspendCancellableCoroutine { continuation ->
-                        player.setOnPreparedListener {
-                            if (continuation.isActive) continuation.resume(true)
-                        }
-                        player.setOnErrorListener { _, _, _ ->
-                            if (continuation.isActive) continuation.resume(false)
-                            true
-                        }
-                        player.prepareAsync()
-                    }
-                } == true
-                if (prepared) {
-                    withTimeoutOrNull(player.duration.coerceAtLeast(0) + 3_000L) {
-                        suspendCancellableCoroutine<Unit> { continuation ->
-                            player.setOnCompletionListener {
-                                if (continuation.isActive) continuation.resume(Unit)
+        // The chime stays ducked from the first clip to the last, then comes back once.
+        try {
+            for (clip in clips) {
+                val player = MediaPlayer()
+                val registered = synchronized(players) { !stopped && players.add(player) && voices.add(player) }
+                if (!registered) {
+                    player.release()
+                    return
+                }
+                try {
+                    player.setAudioAttributes(alarmAttributes(AudioAttributes.CONTENT_TYPE_SPEECH))
+                    player.setDataSource(clip.absolutePath)
+                    val prepared = withTimeoutOrNull(2_000) {
+                        suspendCancellableCoroutine { continuation ->
+                            player.setOnPreparedListener {
+                                if (continuation.isActive) continuation.resume(true)
                             }
                             player.setOnErrorListener { _, _, _ ->
-                                if (continuation.isActive) continuation.resume(Unit)
+                                if (continuation.isActive) continuation.resume(false)
                                 true
                             }
-                            player.start()
-                            setRingtoneVolume(baseGain * 0.25f)
+                            player.prepareAsync()
+                        }
+                    } == true
+                    if (prepared) {
+                        withTimeoutOrNull(player.duration.coerceAtLeast(0) + 3_000L) {
+                            suspendCancellableCoroutine<Unit> { continuation ->
+                                player.setOnCompletionListener {
+                                    if (continuation.isActive) continuation.resume(Unit)
+                                }
+                                player.setOnErrorListener { _, _, _ ->
+                                    if (continuation.isActive) continuation.resume(Unit)
+                                    true
+                                }
+                                player.start()
+                                setRingtoneVolume(baseGain * 0.25f)
+                            }
                         }
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Failure in one clip must leave the ringtone and the other clips available.
+                } finally {
+                    if (synchronized(players) { voices.remove(player); players.remove(player) }) runCatching { player.release() }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Failure in one clip must leave the ringtone and the other clips available.
-            } finally {
-                if (synchronized(players) { voices.remove(player); players.remove(player) }) runCatching { player.release() }
-                setRingtoneVolume(baseGain)
             }
+        } finally {
+            setRingtoneVolume(baseGain)
         }
     }
 

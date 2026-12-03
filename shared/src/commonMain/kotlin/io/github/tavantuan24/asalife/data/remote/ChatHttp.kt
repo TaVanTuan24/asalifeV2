@@ -16,9 +16,10 @@ fun HttpClientConfig<*>.installChatDefaults() {
         )
     }
     install(HttpTimeout) {
-        requestTimeoutMillis = 20_000
+        // Above the server's 55 s provider timeout so a slow reply arrives as a 502, not a cut-off.
+        requestTimeoutMillis = 60_000
         connectTimeoutMillis = 8_000
-        socketTimeoutMillis = 20_000
+        socketTimeoutMillis = 60_000
     }
     expectSuccess = false
 }

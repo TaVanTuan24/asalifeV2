@@ -32,9 +32,10 @@ class CatalogSeedTest {
         fixture.repository(database).initialize()
         val items = database.shopDao().allItems().sortedBy { it.id }
         val enabled = items.filter { it.enabled }
-        assertEquals(ShopSeeds.all.map { it.id }.sorted(), enabled.map { it.id })
+        assertEquals(ShopSeeds.all.filter { it.enabled }.map { it.id }.sorted(), enabled.map { it.id })
         ShopSeeds.all.forEach { seed ->
-            val row = enabled.first { it.id == seed.id }
+            val row = items.first { it.id == seed.id }
+            assertEquals(seed.enabled, row.enabled)
             assertEquals(seed.price, row.price)
             assertEquals(seed.assetKey, row.assetKey)
             assertEquals(seed.name, row.name)
@@ -51,7 +52,7 @@ class CatalogSeedTest {
         database.close()
         val reopened = fixture.open()
         fixture.repository(reopened).initialize()
-        assertEquals(ShopSeeds.all.size, reopened.shopDao().enabledItemCount())
+        assertEquals(ShopSeeds.all.count { it.enabled }, reopened.shopDao().enabledItemCount())
         assertEquals(walletCount, reopened.walletDao().count())
     }
 
@@ -66,7 +67,7 @@ class CatalogSeedTest {
         assertEquals(1, database.settingsDao().count())
         assertEquals(1, database.companionDao().count())
         assertEquals(4, database.questDao().definitionCount())
-        assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
+        assertEquals(ShopSeeds.all.count { it.enabled }, database.shopDao().enabledItemCount())
         // Only the gifted uniform, once, however many initializers raced.
         assertEquals(ShopSeeds.gifted.size, database.inventoryDao().countForUser(profiles.first().id))
         assertEquals(50L, database.walletDao().balance(profiles.first().id))
@@ -94,11 +95,11 @@ class CatalogSeedTest {
             val detail = generateSequence(expected as Throwable?) { it.cause }.joinToString(" | ") { it.message.orEmpty() }
             assertTrue(detail.contains("enable blocked"), detail)
         }
-        assertEquals(ShopSeeds.all.size - 1, database.shopDao().enabledItemCount())
+        assertEquals(ShopSeeds.all.count { it.enabled } - 1, database.shopDao().enabledItemCount())
         assertEquals(beforeWallet, database.walletDao().count())
         database.exec("DROP TRIGGER abort_enable")
         fixture.repository(database).initialize()
-        assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
+        assertEquals(ShopSeeds.all.count { it.enabled }, database.shopDao().enabledItemCount())
         assertEquals(beforeWallet, database.walletDao().count())
         assertEquals(null, database.companionDao().find(SchemaDatabaseFixture.V2_PROFILE)?.equippedOutfitId)
     }

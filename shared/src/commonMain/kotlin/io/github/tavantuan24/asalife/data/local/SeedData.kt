@@ -154,11 +154,13 @@ class SeedData(
                 check(existing.assetKey == spec.assetKey) { "Shop seed drifted: ${spec.id}" }
                 check(existing.isConsumable == spec.isConsumable) { "Shop seed drifted: ${spec.id}" }
                 check(existing.roomSlot == spec.roomSlot?.name) { "Shop seed drifted: ${spec.id}" }
-                if (!existing.enabled && spec.enabled) {
-                    val updated = database.shopDao().enableItem(spec.id)
-                    check(updated == 1) { "Shop seed was not enabled: ${spec.id}" }
-                } else {
-                    check(existing.enabled == spec.enabled) { "Shop seed drifted: ${spec.id}" }
+                if (existing.enabled != spec.enabled) {
+                    val updated = if (spec.enabled) {
+                        database.shopDao().enableItem(spec.id)
+                    } else {
+                        database.shopDao().disableItem(spec.id)
+                    }
+                    check(updated == 1) { "Shop seed enabled flag was not updated: ${spec.id}" }
                 }
             }
         }

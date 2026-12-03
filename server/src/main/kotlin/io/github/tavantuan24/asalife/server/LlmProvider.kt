@@ -16,6 +16,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+import org.slf4j.LoggerFactory
 
 data class LlmTurn(
     val role: String,
@@ -23,7 +24,7 @@ data class LlmTurn(
 )
 
 interface LlmProvider {
-    suspend fun complete(messages: List<LlmTurn>, maxTokens: Int = OpenAiCompatibleClient.MAX_COMPLETION_TOKENS): String
+    suspend fun complete(messages: List<LlmTurn>, maxTokens: Int = ServerConfig.DEFAULT_MAX_TOKENS): String
 }
 
 class ProviderUnconfigured : Exception("provider_unconfigured")
@@ -36,6 +37,8 @@ class OpenAiCompatibleClient(
     private val model: String,
     private val apiKey: String,
 ) : LlmProvider {
+    private val log = LoggerFactory.getLogger(OpenAiCompatibleClient::class.java)
+
     override suspend fun complete(messages: List<LlmTurn>, maxTokens: Int): String {
         if (apiKey.isBlank()) throw ProviderUnconfigured()
         val root = baseUrl.trim().trimEnd('/')
@@ -60,7 +63,11 @@ class OpenAiCompatibleClient(
         } catch (error: Exception) {
             throw ProviderFailed(redact(error.message ?: "provider_body"))
         }
-        val text = body.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+        val text = completionText(body)
+        if (body.choices.firstOrNull()?.finishReason == "length") {
+            log.warn("provider finish_reason=length; the reply may have been cut off")
+            if (text.isEmpty()) throw ProviderFailed("truncated")
+        }
         if (text.isEmpty()) throw ProviderFailed("empty_completion")
         return text
     }
@@ -71,16 +78,14 @@ class OpenAiCompatibleClient(
     }
 
     companion object {
-        const val MAX_COMPLETION_TOKENS = 256
-
         fun httpClient(): HttpClient = HttpClient(io.ktor.client.engine.cio.CIO) {
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true })
             }
             install(HttpTimeout) {
-                requestTimeoutMillis = 30_000
+                requestTimeoutMillis = ServerConfig.PROVIDER_TIMEOUT_MILLIS
                 connectTimeoutMillis = 10_000
-                socketTimeoutMillis = 30_000
+                socketTimeoutMillis = ServerConfig.PROVIDER_TIMEOUT_MILLIS
             }
             expectSuccess = false
         }
@@ -95,8 +100,12 @@ private fun completionRequest(model: String, messages: List<LlmTurn>, maxTokens:
         maxTokens = maxTokens,
     )
 
-internal fun completionRequestJson(model: String, messages: List<LlmTurn>): String =
-    Json.encodeToString(completionRequest(model, messages, OpenAiCompatibleClient.MAX_COMPLETION_TOKENS))
+internal fun completionRequestJson(
+    model: String,
+    messages: List<LlmTurn>,
+    maxTokens: Int = ServerConfig.DEFAULT_MAX_TOKENS,
+): String =
+    Json.encodeToString(completionRequest(model, messages, maxTokens))
 
 @Serializable
 private data class CompletionRequest(
@@ -114,11 +123,52 @@ private data class CompletionMessage(
 )
 
 @Serializable
-private data class CompletionResponse(
+internal data class CompletionResponse(
     val choices: List<CompletionChoice> = emptyList(),
 )
 
 @Serializable
-private data class CompletionChoice(
-    val message: CompletionMessage? = null,
+internal data class CompletionChoice(
+    val message: CompletionResponseMessage? = null,
+    val text: String? = null,
+    @SerialName("finish_reason")
+    val finishReason: String? = null,
 )
+
+@Serializable
+internal data class CompletionResponseMessage(
+    val role: String? = null,
+    val content: String? = null,
+    @SerialName("reasoning_content")
+    val reasoningContent: String? = null,
+    val reasoning: String? = null,
+    val text: String? = null,
+)
+
+internal val providerResponseJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * The answer is message.content (or the legacy text fields). reasoning_content is the model's draft
+ * thinking, so it is used only when the model finished normally and some providers put the whole
+ * answer there. On finish_reason=length it is half-done thinking and is never shown.
+ */
+internal fun completionText(response: CompletionResponse): String {
+    val choice = response.choices.firstOrNull() ?: return ""
+    val message = choice.message
+    val candidates = buildList {
+        add(message?.content)
+        add(message?.text)
+        add(choice.text)
+        if (choice.finishReason != "length") {
+            add(message?.reasoningContent)
+            add(message?.reasoning)
+        }
+    }
+    return candidates.map { it?.trim().orEmpty() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+}
+
+internal fun decodeCompletionResponse(body: String): CompletionResponse =
+    providerResponseJson.decodeFromString(CompletionResponse.serializer(), body)
+
+internal fun completionTextFromProviderBody(body: String): String =
+    completionText(decodeCompletionResponse(body))

@@ -50,7 +50,7 @@ class ChatHandler(
             add(LlmTurn("user", message))
         }
         val raw = try {
-            if (!offersActions && memory == null) provider.complete(turns) else provider.complete(turns, ACTION_MAX_TOKENS)
+            provider.complete(turns, config.maxTokens)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: ProviderUnconfigured) {
