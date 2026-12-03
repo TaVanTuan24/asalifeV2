@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,23 @@ class Live2DTextureViewTest {
             }
             assertTrue(view.isRenderThreadStopped())
             assertNull(view.background)
+        } finally {
+            view.shutdownAndWait()
+        }
+    }
+
+    @Test
+    fun surfaceUpdateBeforeTheFirstDrawnFrame_isNotReportedAsShown() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val view = Live2DTextureView(activity)
+        try {
+            view.bind(IdleRenderer()) {}
+            var shown = 0
+            view.onFrameShown = { shown++ }
+            // A recreated activity's new window posts an update while the model still loads.
+            view.onSurfaceTextureUpdated(android.graphics.SurfaceTexture(false))
+            assertEquals(0, shown)
+            assertTrue(view.onFrameShown != null)
         } finally {
             view.shutdownAndWait()
         }

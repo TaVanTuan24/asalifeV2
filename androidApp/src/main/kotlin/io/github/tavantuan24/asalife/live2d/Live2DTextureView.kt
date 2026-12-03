@@ -114,6 +114,9 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        // A new window can post an update before the GL thread has drawn into it
+        // (the model loads first), so only a swapped frame counts as shown.
+        if (!renderThread.hasDrawnFrame()) return
         val shown = onFrameShown ?: return
         onFrameShown = null
         shown()
@@ -177,6 +180,9 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
         /** A new window shows one frame even while paused, so it is never left empty. */
         private var presentPending = false
+
+        /** A frame was drawn and swapped into the current window. */
+        private var drawnFrame = false
         private val coordinator = Live2DReleaseCoordinator()
 
         fun setRenderer(renderer: Live2DRenderer) {
@@ -218,6 +224,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 this.height = height
                 needsDraw = true
                 presentPending = true
+                drawnFrame = false
                 lock.notifyAll()
             }
         }
@@ -262,6 +269,8 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         fun rendererFailed(): Boolean = synchronized(lock) { renderer?.isFailed() == true }
 
         fun loadProgress(): Int = synchronized(lock) { renderer?.loadProgress() ?: 0 }
+
+        fun hasDrawnFrame(): Boolean = synchronized(lock) { drawnFrame }
 
         /** Renderer whose GL resources live in the current EGL context (render thread only). */
         private var preparedFor: Live2DRenderer? = null
@@ -408,7 +417,10 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             }
             val started = System.nanoTime()
             current.onDrawFrame()
-            if (!current.isFailed()) egl.swap()
+            if (!current.isFailed()) {
+                egl.swap()
+                synchronized(lock) { if (surfaceTexture === texture) drawnFrame = true }
+            }
             frameStartedNanos = started
             return DrawState(boundWindow, widthApplied, heightApplied, motionApplied, stop = current.isFailed())
         }
