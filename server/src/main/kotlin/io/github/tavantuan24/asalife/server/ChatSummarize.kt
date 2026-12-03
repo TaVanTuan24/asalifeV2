@@ -26,7 +26,6 @@ sealed interface SummarizeOutcome {
 
 internal const val SUMMARY_TURNS_MAX = 40
 internal const val SUMMARY_MEMORY_OPS_MAX = 5
-internal const val SUMMARY_MAX_TOKENS = 700
 
 class SummarizeHandler(
     private val limiter: RateLimiter,

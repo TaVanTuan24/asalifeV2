@@ -21,7 +21,6 @@ private val CATEGORIES = setOf("WORK", "STUDY", "HEALTH", "MEAL", "MEETING", "RE
 private val actionJson = Json { ignoreUnknownKeys = false; isLenient = false }
 
 internal const val ACTION_LABEL_MAX = 40
-internal const val ACTION_MAX_TOKENS = 400
 
 /**
  * Only the app's own alarms and schedule blocks are listed, as data; labels and titles are user

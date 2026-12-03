@@ -20,18 +20,17 @@ data class ServerConfig(
         const val DEFAULT_BIND_HOST = "127.0.0.1"
 
         /**
-         * WandB DeepSeek-V4.1-Flash context / documented max output: 1,048,576 tokens
-         * (official W&B model page: 1M context; models.dev / providers.dev: max output 1,048,576).
-         * A live POST with max_tokens=1048576 was rejected: prompt + max_tokens must fit
-         * in that window (HTTP 400 context_length, limit=1048576, actual=1048613).
-         * Reserve 128K for the prompt so chat/history/memory still fit.
+         * DeepSeek counts reasoning tokens against max_tokens. The old 256-400 caps were used up by
+         * reasoning, which left content null. 4096 leaves room for reasoning plus a long answer and
+         * still finishes inside PROVIDER_TIMEOUT_MILLIS. The hard limit bounds cost per call.
          */
-        const val PROVIDER_CONTEXT_WINDOW = 1_048_576
-        const val INPUT_TOKEN_RESERVE = 131_072
-        const val DEFAULT_MAX_TOKENS = PROVIDER_CONTEXT_WINDOW - INPUT_TOKEN_RESERVE
+        const val DEFAULT_MAX_TOKENS = 4_096
+        const val MAX_TOKENS_LIMIT = 16_384
 
-        fun resolvedMaxTokens(requested: Int): Int =
-            requested.coerceIn(1, PROVIDER_CONTEXT_WINDOW - INPUT_TOKEN_RESERVE)
+        /** Below the app's 60 s chat timeout, so the app gets a 502 instead of timing out first. */
+        const val PROVIDER_TIMEOUT_MILLIS = 55_000L
+
+        fun resolvedMaxTokens(requested: Int): Int = requested.coerceIn(1, MAX_TOKENS_LIMIT)
 
         fun fromEnv(env: Map<String, String> = System.getenv()): ServerConfig {
             val key = env["PROVIDER_API_KEY"]?.trim().orEmpty().ifBlank {

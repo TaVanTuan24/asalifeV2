@@ -20,11 +20,11 @@ class ServerConfigTest {
     }
 
     @Test
-    fun maxTokens_readsEnvAndCapsToContextWindowMinusReserve() {
+    fun maxTokens_readsEnvAndCapsAtLimit() {
         val fromEnv = ServerConfig.fromEnv(mapOf("ASALIFE_LLM_MAX_TOKENS" to " 8192 "))
         assertEquals(8192, fromEnv.maxTokens)
         val tooHigh = ServerConfig.fromEnv(mapOf("ASALIFE_LLM_MAX_TOKENS" to "1048576"))
-        assertEquals(ServerConfig.DEFAULT_MAX_TOKENS, tooHigh.maxTokens)
+        assertEquals(ServerConfig.MAX_TOKENS_LIMIT, tooHigh.maxTokens)
         val invalid = ServerConfig.fromEnv(mapOf("ASALIFE_LLM_MAX_TOKENS" to "0"))
         assertEquals(1, invalid.maxTokens)
     }

@@ -41,6 +41,20 @@ class LlmProviderTest {
     }
 
     @Test
+    fun truncatedReasoningIsNeverShown() {
+        val body =
+            """{"choices":[{"finish_reason":"length","message":{"content":null,"reasoning_content":"The user asks"}}]}"""
+        assertEquals("", completionTextFromProviderBody(body))
+    }
+
+    @Test
+    fun contentWinsOverReasoning() {
+        val body =
+            """{"choices":[{"finish_reason":"stop","message":{"content":"Chào bạn","reasoning_content":"The user greets"}}]}"""
+        assertEquals("Chào bạn", completionTextFromProviderBody(body))
+    }
+
+    @Test
     fun emptyWhenAllTextFieldsAreNull() {
         assertEquals("", completionTextFromProviderBody("""{"choices":[{"message":{"role":"assistant","content":null}}]}"""))
     }

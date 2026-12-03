@@ -84,9 +84,6 @@ private const val SCHEDULE_PROMPT =
 
 const val SCHEDULE_TEXT_MAX = 1000
 
-// A whole-week draft (up to 32 events) does not fit the 256-token chat cap.
-const val SCHEDULE_MAX_TOKENS = 2048
-
 internal sealed interface ResolvedSchedule {
     data class Ready(val response: ScheduleInterpretResponse) : ResolvedSchedule
 

@@ -63,11 +63,11 @@ class OpenAiCompatibleClient(
         } catch (error: Exception) {
             throw ProviderFailed(redact(error.message ?: "provider_body"))
         }
-        val finishReason = body.choices.firstOrNull()?.finishReason
-        if (finishReason == "length") {
-            log.warn("provider finish_reason=length; the reply may have been cut off")
-        }
         val text = completionText(body)
+        if (body.choices.firstOrNull()?.finishReason == "length") {
+            log.warn("provider finish_reason=length; the reply may have been cut off")
+            if (text.isEmpty()) throw ProviderFailed("truncated")
+        }
         if (text.isEmpty()) throw ProviderFailed("empty_completion")
         return text
     }
@@ -78,17 +78,14 @@ class OpenAiCompatibleClient(
     }
 
     companion object {
-        const val MAX_COMPLETION_TOKENS = ServerConfig.DEFAULT_MAX_TOKENS
-
         fun httpClient(): HttpClient = HttpClient(io.ktor.client.engine.cio.CIO) {
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true })
             }
             install(HttpTimeout) {
-                // Long answers (and reasoning tokens) can exceed the old 30s cap.
-                requestTimeoutMillis = 180_000
+                requestTimeoutMillis = ServerConfig.PROVIDER_TIMEOUT_MILLIS
                 connectTimeoutMillis = 10_000
-                socketTimeoutMillis = 180_000
+                socketTimeoutMillis = ServerConfig.PROVIDER_TIMEOUT_MILLIS
             }
             expectSuccess = false
         }
@@ -150,17 +147,23 @@ internal data class CompletionResponseMessage(
 
 internal val providerResponseJson = Json { ignoreUnknownKeys = true }
 
-/** Prefer message.content; if it is null or blank, use reasoning_content, then other text fields. */
+/**
+ * The answer is message.content (or the legacy text fields). reasoning_content is the model's draft
+ * thinking, so it is used only when the model finished normally and some providers put the whole
+ * answer there. On finish_reason=length it is half-done thinking and is never shown.
+ */
 internal fun completionText(response: CompletionResponse): String {
     val choice = response.choices.firstOrNull() ?: return ""
     val message = choice.message
-    val candidates = listOf(
-        message?.content,
-        message?.reasoningContent,
-        message?.reasoning,
-        message?.text,
-        choice.text,
-    )
+    val candidates = buildList {
+        add(message?.content)
+        add(message?.text)
+        add(choice.text)
+        if (choice.finishReason != "length") {
+            add(message?.reasoningContent)
+            add(message?.reasoning)
+        }
+    }
     return candidates.map { it?.trim().orEmpty() }.firstOrNull { it.isNotEmpty() }.orEmpty()
 }
 
