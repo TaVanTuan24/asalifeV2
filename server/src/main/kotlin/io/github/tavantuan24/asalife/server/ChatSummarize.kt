@@ -56,7 +56,7 @@ class SummarizeHandler(
             add(LlmTurn("user", transcript.joinToString("\n")))
         }
         val raw = try {
-            provider.complete(turns, SUMMARY_MAX_TOKENS)
+            provider.complete(turns, config.maxTokens)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: ProviderUnconfigured) {

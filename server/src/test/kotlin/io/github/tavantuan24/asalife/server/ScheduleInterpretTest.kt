@@ -78,7 +78,7 @@ class ScheduleInterpretTest {
         val database = tempDatabase()
         application { installChat(chatHandler(database, provider), providerConfigured = true, schedule = scheduleHandler(database, provider)) }
         postText("work Mon-Fri 8:30 to 11:30")
-        assertEquals(listOf(2048), provider.maxTokens)
+        assertEquals(listOf(testConfig().maxTokens), provider.maxTokens)
     }
 
     @Test

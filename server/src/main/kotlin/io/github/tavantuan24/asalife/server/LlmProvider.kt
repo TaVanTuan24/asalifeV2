@@ -16,6 +16,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+import org.slf4j.LoggerFactory
 
 data class LlmTurn(
     val role: String,
@@ -23,7 +24,7 @@ data class LlmTurn(
 )
 
 interface LlmProvider {
-    suspend fun complete(messages: List<LlmTurn>, maxTokens: Int = OpenAiCompatibleClient.MAX_COMPLETION_TOKENS): String
+    suspend fun complete(messages: List<LlmTurn>, maxTokens: Int = ServerConfig.DEFAULT_MAX_TOKENS): String
 }
 
 class ProviderUnconfigured : Exception("provider_unconfigured")
@@ -36,6 +37,8 @@ class OpenAiCompatibleClient(
     private val model: String,
     private val apiKey: String,
 ) : LlmProvider {
+    private val log = LoggerFactory.getLogger(OpenAiCompatibleClient::class.java)
+
     override suspend fun complete(messages: List<LlmTurn>, maxTokens: Int): String {
         if (apiKey.isBlank()) throw ProviderUnconfigured()
         val root = baseUrl.trim().trimEnd('/')
@@ -60,6 +63,10 @@ class OpenAiCompatibleClient(
         } catch (error: Exception) {
             throw ProviderFailed(redact(error.message ?: "provider_body"))
         }
+        val finishReason = body.choices.firstOrNull()?.finishReason
+        if (finishReason == "length") {
+            log.warn("provider finish_reason=length; the reply may have been cut off")
+        }
         val text = completionText(body)
         if (text.isEmpty()) throw ProviderFailed("empty_completion")
         return text
@@ -71,16 +78,17 @@ class OpenAiCompatibleClient(
     }
 
     companion object {
-        const val MAX_COMPLETION_TOKENS = 256
+        const val MAX_COMPLETION_TOKENS = ServerConfig.DEFAULT_MAX_TOKENS
 
         fun httpClient(): HttpClient = HttpClient(io.ktor.client.engine.cio.CIO) {
             install(ContentNegotiation) {
                 json(Json { ignoreUnknownKeys = true })
             }
             install(HttpTimeout) {
-                requestTimeoutMillis = 30_000
+                // Long answers (and reasoning tokens) can exceed the old 30s cap.
+                requestTimeoutMillis = 180_000
                 connectTimeoutMillis = 10_000
-                socketTimeoutMillis = 30_000
+                socketTimeoutMillis = 180_000
             }
             expectSuccess = false
         }
@@ -95,8 +103,12 @@ private fun completionRequest(model: String, messages: List<LlmTurn>, maxTokens:
         maxTokens = maxTokens,
     )
 
-internal fun completionRequestJson(model: String, messages: List<LlmTurn>): String =
-    Json.encodeToString(completionRequest(model, messages, OpenAiCompatibleClient.MAX_COMPLETION_TOKENS))
+internal fun completionRequestJson(
+    model: String,
+    messages: List<LlmTurn>,
+    maxTokens: Int = ServerConfig.DEFAULT_MAX_TOKENS,
+): String =
+    Json.encodeToString(completionRequest(model, messages, maxTokens))
 
 @Serializable
 private data class CompletionRequest(
@@ -122,6 +134,8 @@ internal data class CompletionResponse(
 internal data class CompletionChoice(
     val message: CompletionResponseMessage? = null,
     val text: String? = null,
+    @SerialName("finish_reason")
+    val finishReason: String? = null,
 )
 
 @Serializable
@@ -150,5 +164,8 @@ internal fun completionText(response: CompletionResponse): String {
     return candidates.map { it?.trim().orEmpty() }.firstOrNull { it.isNotEmpty() }.orEmpty()
 }
 
+internal fun decodeCompletionResponse(body: String): CompletionResponse =
+    providerResponseJson.decodeFromString(CompletionResponse.serializer(), body)
+
 internal fun completionTextFromProviderBody(body: String): String =
-    completionText(providerResponseJson.decodeFromString(CompletionResponse.serializer(), body))
+    completionText(decodeCompletionResponse(body))

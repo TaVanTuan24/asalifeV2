@@ -58,7 +58,7 @@ class ScheduleHandler(
                         LlmTurn("system", SCHEDULE_PROMPT),
                         LlmTurn("user", text),
                     ),
-                    maxTokens = SCHEDULE_MAX_TOKENS,
+                    maxTokens = config.maxTokens,
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled

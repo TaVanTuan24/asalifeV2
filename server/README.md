@@ -44,6 +44,7 @@ Copy `server/.env.example`. Never commit a real key.
 | `BIND_HOST` | Default `127.0.0.1`. Set `0.0.0.0` only behind a firewall. See the deploy blocker above |
 | `RATE_LIMIT_INSTALL_PER_DAY` | Default `500`. Abuse guard, not a spend cap |
 | `RATE_LIMIT_IP_PER_DAY` | Default `2000` |
+| `ASALIFE_LLM_MAX_TOKENS` | Max completion tokens sent as `max_tokens` on every provider call (chat, actions, summarize, schedule). Default `917504`. The WandB DeepSeek-V4.1-Flash context / documented max output is `1048576`, but a request with `max_tokens=1048576` is rejected (`HTTP 400 context_length`) because the prompt also counts toward that window. The default leaves a 128K-token reserve for the prompt. Values above that cap are clipped. |
 
 There is no token budget. A missing key still serves `/v1/health` and returns `503` from `/v1/chat` so the app can use its scripted replies.
 
@@ -73,7 +74,7 @@ nohup server/build/install/server/bin/server > logs/server.log 2>&1 &
 
 The process listens on `$BIND_HOST:$PORT`. With the default, that is `127.0.0.1:8080` only.
 
-`POST /v1/chat` and `DELETE /v1/chat/history` reject a body larger than 64 KiB with `413` before the JSON is parsed. A missing `Content-Length` is still capped at 64 KiB. The provider call sends `max_tokens` 256, or 400 when the request lists alarms, schedule blocks or memory.
+`POST /v1/chat` and `DELETE /v1/chat/history` reject a body larger than 64 KiB with `413` before the JSON is parsed. A missing `Content-Length` is still capped at 64 KiB. The provider call sends `max_tokens` from `ASALIFE_LLM_MAX_TOKENS` (default `917504`) for chat, action, summary, and schedule requests. If the provider returns `finish_reason=length`, the process logs a warning that the reply may have been cut off.
 
 A chat request that lists `alarms` or `schedule` lets Asa offer one change to what it listed (an alarm, or a weekly block: add, edit, delete, or skip one date). The model appends an `<asa-action>` block; the server checks it (known ref, valid time and days, no extra fields), removes it from the text and returns it as `action`. The app saves nothing until the user taps Lưu on the card.
 

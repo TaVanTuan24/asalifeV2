@@ -51,4 +51,13 @@ class LlmProviderTest {
             """{"id":"x","choices":[{"index":0,"message":{"role":"assistant","content":null,"reasoning_content":"Hi","tool_calls":null}}]}"""
         assertEquals("Hi", completionTextFromProviderBody(body))
     }
+
+    @Test
+    fun finishReasonLengthIsParsed() {
+        val body =
+            """{"choices":[{"finish_reason":"length","message":{"role":"assistant","content":"câu bị cắt"}}]}"""
+        val parsed = decodeCompletionResponse(body)
+        assertEquals("length", parsed.choices.first().finishReason)
+        assertEquals("câu bị cắt", completionText(parsed))
+    }
 }
