@@ -50,7 +50,12 @@ class MainActivity : ComponentActivity() {
         val container = app.appContainer
         (container.alarmPermissions as? AndroidAlarmPermissions)?.host = this
         val owned = app.realContainerOrNull()
-        (owned?.overlayPermissions as? AndroidOverlayPermissions)?.host = this
+        (owned?.overlayPermissions as? AndroidOverlayPermissions)?.let { overlay ->
+            overlay.host = this
+            overlay.settingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                overlay.onSettingsReturned()
+            }
+        }
         val consent = owned?.notificationConsent
         if (consent != null) {
             consent.launcher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -104,7 +109,10 @@ class MainActivity : ComponentActivity() {
         val permissions = app?.appContainer?.alarmPermissions as? AndroidAlarmPermissions
         if (permissions?.host === this) permissions.host = null
         val overlay = app?.realContainerOrNull()?.overlayPermissions as? AndroidOverlayPermissions
-        if (overlay?.host === this) overlay.host = null
+        if (overlay?.host === this) {
+            overlay.host = null
+            overlay.settingsLauncher = null
+        }
         scope.cancel()
         // The kept Home stage holds this Activity; a new Activity builds its own.
         Live2DStageCache.releaseFor(this)

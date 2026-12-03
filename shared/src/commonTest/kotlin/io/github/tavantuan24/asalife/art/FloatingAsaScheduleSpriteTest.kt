@@ -12,6 +12,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 class FloatingAsaScheduleSpriteTest {
     private data class Approved(
@@ -27,7 +33,7 @@ class FloatingAsaScheduleSpriteTest {
 
     private val approved = listOf(
         Approved(AsaOutfitId.PAJAMA, AsaStripState.SLEEPY, "chibi_pajama_sleepy_17f_384", 17, 201, 392, 20, 3_490),
-        Approved(AsaOutfitId.OFFICE, AsaStripState.TYPING, "chibi_office_typing_72f_384", 72, 384, 338, 72, 2_880),
+        Approved(AsaOutfitId.OFFICE, AsaStripState.TYPING, "chibi_office_typing_24f_384", 24, 384, 338, 24, 2_880),
         Approved(AsaOutfitId.OFFICE, AsaStripState.EATING, "chibi_office_eating_8f_384", 8, 266, 448, 11, 2_480),
         Approved(AsaOutfitId.OFFICE, AsaStripState.NAP, "chibi_office_nap_28f_384", 28, 384, 445, 28, 2_800),
         Approved(AsaOutfitId.DEFAULT, AsaStripState.DRINKING, "chibi_default_drinking_5f_384", 5, 214, 392, 16, 4_720),
@@ -116,11 +122,13 @@ class FloatingAsaScheduleSpriteTest {
         assertEquals(900L, AsaSpritePlayback.millisUntilNextCell(drink, 4_720L))
 
         val typing = AsaSpriteRegistry.strip(AsaOutfitId.OFFICE, AsaStripState.TYPING, beret = false)
-        assertTrue(typing.timelineMs.all { it == 40 })
-        assertEquals(25, AsaSpritePlayback.cellAt(typing, 25 * 40L + 39))
-        assertEquals(71, AsaSpritePlayback.cellAt(typing, 2_879L))
+        assertEquals(8, typing.columns)
+        assertTrue(typing.timelineMs.all { it == 120 })
+        assertEquals(0, AsaSpritePlayback.cellAt(typing, 119L))
+        assertEquals(1, AsaSpritePlayback.cellAt(typing, 120L))
+        assertEquals(23, AsaSpritePlayback.cellAt(typing, 2_879L))
         assertEquals(0, AsaSpritePlayback.cellAt(typing, 2_880L))
-        assertEquals(40L, AsaSpritePlayback.millisUntilNextCell(typing, 2_880L))
+        assertEquals(120L, AsaSpritePlayback.millisUntilNextCell(typing, 2_880L))
 
         val sleepy = AsaSpriteRegistry.strip(AsaOutfitId.PAJAMA, AsaStripState.SLEEPY, beret = false)
         // Wide yawn holds 820 ms, then the cover runs back down the same cells.
@@ -174,17 +182,17 @@ class FloatingAsaScheduleSpriteTest {
             assertEquals(listOf(0, 1, 2, 3, 4, 3, 2, 1, 0, 5, 6, 7, 6, 5), held.timelineCells, held.id)
             assertEquals(1_640L, AsaSpritePlayback.timelineMs(held), held.id)
             assertEquals(listOf(0, 1, 2, 3), land.timelineCells, land.id)
-            assertEquals(listOf(140, 100, 200, 700), land.timelineMs, land.id)
+            assertEquals(listOf(140, 100, 200, 300), land.timelineMs, land.id)
             assertTrue(held.glassesVisible.none { it } && land.glassesVisible.none { it }, held.id)
             // The landing holds its last cell, then hands back to the schedule motion.
             assertEquals(3, AsaSpritePlayback.cellAt(land, 5_000L), land.id)
-            assertEquals(AsaSpritePlayback.DEFAULT_TICK_MS, AsaSpritePlayback.millisUntilNextCell(land, 1_140L), land.id)
-            assertEquals(1L, AsaSpritePlayback.millisUntilNextCell(land, 1_139L), land.id)
+            assertEquals(AsaSpritePlayback.DEFAULT_TICK_MS, AsaSpritePlayback.millisUntilNextCell(land, 740L), land.id)
+            assertEquals(1L, AsaSpritePlayback.millisUntilNextCell(land, 739L), land.id)
             // The held loop wraps.
             assertEquals(0, AsaSpritePlayback.cellAt(held, 1_640L), held.id)
         }
-        assertFalse(floatingLandingDone(evening, 1_139L))
-        assertTrue(floatingLandingDone(evening, 1_140L))
+        assertFalse(floatingLandingDone(evening, 739L))
+        assertTrue(floatingLandingDone(evening, 740L))
         assertEquals(FloatingAsaDragPhase.LANDING, floatingDragReleased(motionAllowed = true))
         assertEquals(FloatingAsaDragPhase.NONE, floatingDragReleased(motionAllowed = false))
 
@@ -192,5 +200,53 @@ class FloatingAsaScheduleSpriteTest {
         val still = AsaSpritePlayback.scheduleLayout(AsaOutfitId.OFFICE, AsaStripState.DRAG, false, true, 900L, false)
         assertEquals(0, still.frameIndex)
         assertNull(still.overlay)
+    }
+
+    @Test
+    fun cachedLandingTargets_fadeOnlyForSeatedAndLyingClips() = runTest {
+        val office = AsaSpriteRegistry.strip(AsaOutfitId.OFFICE, AsaStripState.TYPING, false)
+        val standing = AsaSpriteRegistry.strip(AsaOutfitId.DEFAULT, AsaStripState.DRINKING, false)
+        val sleep = AsaSpriteRegistry.strip(AsaOutfitId.PAJAMA, AsaStripState.SLEEPING, false)
+        for ((motion, strip) in listOf(FloatingAsaMotion.TYPING to office, FloatingAsaMotion.SLEEPING to sleep)) {
+            assertEquals(FloatingLandingReturn.FADE, floatingLandingReturn(motion, strip, { true }) {
+                error("Cached atlas should not be loaded again")
+            })
+        }
+        assertEquals(FloatingLandingReturn.DIRECT, floatingLandingReturn(FloatingAsaMotion.DRINKING, standing, { true }) {
+            error("Cached atlas should not be loaded again")
+        })
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun uncachedLandingTarget_waitsForLoading_andReturnsDirectly() = runTest {
+        val target = AsaSpriteRegistry.strip(AsaOutfitId.OFFICE, AsaStripState.TYPING, false)
+        val loaded = CompletableDeferred<Unit>()
+        val returning = async {
+            floatingLandingReturn(FloatingAsaMotion.TYPING, target, { false }) { name ->
+                assertEquals(target.resourceName, name)
+                loaded.await()
+            }
+        }
+        runCurrent()
+        assertFalse(returning.isCompleted)
+        loaded.complete(Unit)
+        assertEquals(FloatingLandingReturn.DIRECT, returning.await())
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun failedLandingTarget_usesFallback_andNewGestureCanCancelAWait() = runTest {
+        val target = AsaSpriteRegistry.strip(AsaOutfitId.PAJAMA, AsaStripState.SLEEPING, false)
+        assertEquals(FloatingLandingReturn.FALLBACK, floatingLandingReturn(FloatingAsaMotion.SLEEPING, target, { false }) {
+            error("Missing sprite")
+        })
+        val returning = async {
+            floatingLandingReturn(FloatingAsaMotion.SLEEPING, target, { false }) { awaitCancellation() }
+        }
+        runCurrent()
+        returning.cancel()
+        returning.join()
+        assertTrue(returning.isCancelled)
     }
 }

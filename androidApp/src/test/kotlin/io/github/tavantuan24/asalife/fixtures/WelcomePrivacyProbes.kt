@@ -103,9 +103,9 @@ internal class RecordingOverlayPermissions(
 ) : OverlayPermissionMonitor {
     override fun current(): OverlayPermissionSnapshot = delegate.current()
 
-    override fun openOverlaySettings() {
+    override suspend fun requestOverlayPermission(): io.github.tavantuan24.asalife.platform.OverlayPermissionResult {
         calls += "overlay.openOverlaySettings"
-        delegate.openOverlaySettings()
+        return delegate.requestOverlayPermission()
     }
 
     override fun requestNotifications() {

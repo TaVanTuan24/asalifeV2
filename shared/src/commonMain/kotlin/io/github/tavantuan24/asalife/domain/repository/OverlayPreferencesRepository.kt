@@ -20,5 +20,6 @@ interface OverlayPreferencesRepository {
 
     suspend fun setEnabled(userId: String, enabled: Boolean)
 
-    suspend fun setPlacement(userId: String, size: BubbleSize, xFraction: Float, yFraction: Float)
+    suspend fun setSize(userId: String, size: BubbleSize)
+    suspend fun setPosition(userId: String, xFraction: Float, yFraction: Float)
 }

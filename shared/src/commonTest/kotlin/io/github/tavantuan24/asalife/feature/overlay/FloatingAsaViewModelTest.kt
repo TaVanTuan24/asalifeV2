@@ -2,7 +2,6 @@ package io.github.tavantuan24.asalife.feature.overlay
 
 import io.github.tavantuan24.asalife.domain.model.HomeSnapshot
 import io.github.tavantuan24.asalife.domain.model.UserProfile
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaState
@@ -11,6 +10,7 @@ import io.github.tavantuan24.asalife.domain.repository.OverlayPreferencesReposit
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.OverlayPermissionMonitor
+import io.github.tavantuan24.asalife.platform.OverlayPermissionResult
 import io.github.tavantuan24.asalife.platform.OverlayPermissionSnapshot
 import io.github.tavantuan24.asalife.platform.OverlayResult
 import kotlin.test.Test
@@ -44,13 +44,16 @@ class FloatingAsaViewModelTest {
             assertTrue(viewModel.state.value.awaitingConsent)
             assertFalse(viewModel.state.value.enabled)
             assertEquals(false, harness.preferences.enabled)
-            viewModel.onConsentLater()
+            viewModel.onConsentResult(OverlayPermissionResult.DENIED)
             advanceUntilIdle()
             assertFalse(viewModel.state.value.awaitingConsent)
             assertTrue(viewModel.state.value.missingPermission)
+            harness.canDraw = true
             viewModel.onResume()
             advanceUntilIdle()
             assertEquals(1, harness.consentOpens)
+            assertEquals(0, harness.overlay.enableCalls)
+            assertFalse(viewModel.state.value.enabled)
             assertEquals(0, harness.notificationRequests)
         } finally {
             Dispatchers.resetMain()
@@ -67,13 +70,17 @@ class FloatingAsaViewModelTest {
             viewModel.onToggle(true)
             advanceUntilIdle()
             harness.canDraw = true
-            viewModel.onResume()
+            viewModel.onConsentResult(OverlayPermissionResult.GRANTED)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.starting)
+            assertFalse(viewModel.state.value.enabled)
+            assertEquals(0, harness.notificationRequests)
+            harness.overlay.states.value = FloatingAsaState(phase = FloatingAsaPhase.HIDDEN)
             advanceUntilIdle()
             assertTrue(viewModel.state.value.enabled)
-            assertTrue(harness.preferences.enabled)
             assertEquals(1, harness.notificationRequests)
             assertTrue(viewModel.state.value.notificationsBlocked)
-            assertEquals(FloatingAsaPhase.SHOWN, harness.overlay.states.value.phase)
+            assertEquals(FloatingAsaPhase.HIDDEN, harness.overlay.states.value.phase)
             viewModel.onResume()
             advanceUntilIdle()
             assertEquals(1, harness.notificationRequests)
@@ -83,7 +90,7 @@ class FloatingAsaViewModelTest {
     }
 
     @Test
-    fun close_setsThePreferenceOff() = runTest {
+    fun close_resetsTheSessionAndSwitch() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val harness = Harness(canDraw = true, notifications = true)
@@ -91,9 +98,11 @@ class FloatingAsaViewModelTest {
             advanceUntilIdle()
             viewModel.onToggle(true)
             advanceUntilIdle()
+            harness.overlay.states.value = FloatingAsaState(phase = FloatingAsaPhase.HIDDEN)
+            advanceUntilIdle()
             viewModel.onToggle(false)
             advanceUntilIdle()
-            assertFalse(harness.preferences.enabled)
+            assertFalse(viewModel.state.value.enabled)
             assertEquals(FloatingAsaPhase.OFF, harness.overlay.states.value.phase)
         } finally {
             Dispatchers.resetMain()
@@ -123,20 +132,19 @@ private class Harness(
                 preferences = preferences.copy(enabled = enabled)
                 stored.value = preferences
             }
-            override suspend fun setPlacement(
-                userId: String,
-                size: BubbleSize,
-                xFraction: Float,
-                yFraction: Float,
-            ) {
-                preferences = preferences.copy(size = size, xFraction = xFraction, yFraction = yFraction)
+            override suspend fun setSize(userId: String, size: BubbleSize) {
+                preferences = preferences.copy(size = size)
+                stored.value = preferences
+            }
+            override suspend fun setPosition(userId: String, xFraction: Float, yFraction: Float) {
+                preferences = preferences.copy(xFraction = xFraction, yFraction = yFraction)
                 stored.value = preferences
             }
         },
         overlay = overlay.also { it.permitted = { canDraw } },
         permissions = object : OverlayPermissionMonitor {
             override fun current(): OverlayPermissionSnapshot = OverlayPermissionSnapshot(canDraw, notifications)
-            override fun openOverlaySettings() = Unit
+            override suspend fun requestOverlayPermission() = OverlayPermissionResult.DENIED
             override fun requestNotifications() {
                 notificationRequests += 1
             }
@@ -151,15 +159,14 @@ private class Harness(
 
 private class FakeOverlay : OverlayController {
     var permitted: () -> Boolean = { true }
+    var enableCalls = 0
     val states = MutableStateFlow(FloatingAsaState())
     override fun isAvailable(): Boolean = true
     override fun state(): Flow<FloatingAsaState> = states
     override suspend fun enable(): OverlayResult {
-        if (!permitted()) {
-            states.value = FloatingAsaState(phase = FloatingAsaPhase.NEEDS_CONSENT)
-            return OverlayResult.MissingConsent
-        }
-        states.value = FloatingAsaState(phase = FloatingAsaPhase.SHOWN)
+        enableCalls += 1
+        if (!permitted()) return OverlayResult.MissingConsent
+        states.value = FloatingAsaState(phase = FloatingAsaPhase.STARTING)
         return OverlayResult.Success
     }
     override suspend fun disable() {

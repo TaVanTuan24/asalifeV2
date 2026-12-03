@@ -24,3 +24,4 @@ STATE.md
 *.can3
 **/live2d/**/source/
 **/live2d/**/qa/
+androidApp/google-services.json

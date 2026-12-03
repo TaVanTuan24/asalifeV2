@@ -1,9 +1,8 @@
 package io.github.tavantuan24.asalife.overlay
 
 import android.content.Intent
-import android.os.Looper
-import io.github.tavantuan24.asalife.alarm.AlarmEventReceiver
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
+import io.github.tavantuan24.asalife.fixtures.deliverAlarmBroadcast
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -27,8 +26,7 @@ class NoBubbleAutoStartTest {
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
         ).forEach { action ->
-            AlarmEventReceiver().onReceive(app, Intent(action))
-            shadowOf(Looper.getMainLooper()).idle()
+            deliverAlarmBroadcast(app, action)
         }
         val started = generateSequence { shadow.nextStartedService }.toList()
         assertTrue(started.none { it.component?.className == FloatingAsaService::class.java.name })

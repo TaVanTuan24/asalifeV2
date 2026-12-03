@@ -19,10 +19,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
-import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaBubble
+import io.github.tavantuan24.asalife.feature.overlay.QuickActionsPanel
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaSettingsSection
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaUiState
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
@@ -103,20 +102,9 @@ class Wp7GoldenTest {
 
     @Test
     fun panel_360And411_lightDark_100And200() = matrix { v, d, s ->
-        render(v, d, s, "panel", "floating_asa_bubble") {
+        render(v, d, s, "panel", "quick_actions_panel") {
             Box(Modifier.padding(16.dp)) {
-                FloatingAsaBubble(
-                    size = BubbleSize.M,
-                    edge = BubbleEdge.RIGHT,
-                    panelOpen = true,
-                    line = DialogueLineId.TAP_1,
-                    motionAllowed = false,
-                    onTap = {},
-                    onDrag = { _, _ -> },
-                    onDragEnd = {},
-                    onAction = {},
-                    onGreetingFinished = {},
-                )
+                QuickActionsPanel(onAction = {}, greeting = DialogueLineId.TAP_1)
             }
         }
     }

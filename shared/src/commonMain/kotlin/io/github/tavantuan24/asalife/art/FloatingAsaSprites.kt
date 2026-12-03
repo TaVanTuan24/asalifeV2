@@ -3,6 +3,8 @@ package io.github.tavantuan24.asalife.art
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaAppearance
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaMotion
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaOutfit
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 fun FloatingAsaOutfit.toOutfitId(): AsaOutfitId = when (this) {
     FloatingAsaOutfit.DEFAULT -> AsaOutfitId.DEFAULT
@@ -56,6 +58,31 @@ fun floatingDragReleased(motionAllowed: Boolean): FloatingAsaDragPhase =
 fun floatingLandingDone(appearance: FloatingAsaAppearance?, elapsedMs: Long): Boolean {
     val land = floatingDragStrip(appearance, FloatingAsaDragPhase.LANDING) ?: return true
     return elapsedMs >= AsaSpritePlayback.timelineMs(land)
+}
+
+internal enum class FloatingLandingReturn { DIRECT, FADE, FALLBACK }
+
+internal suspend fun floatingLandingReturn(
+    motion: FloatingAsaMotion?,
+    target: SpriteStrip?,
+    isCached: (String) -> Boolean = { SpriteImageCache.peek(it) != null },
+    load: suspend (String) -> Unit = { SpriteImageCache.load(it) },
+): FloatingLandingReturn {
+    val name = target?.resourceName ?: return FloatingLandingReturn.DIRECT
+    if (!isCached(name)) {
+        return try {
+            load(name)
+            FloatingLandingReturn.DIRECT
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            FloatingLandingReturn.FALLBACK
+        }
+    }
+    return when (motion) {
+        FloatingAsaMotion.TYPING, FloatingAsaMotion.EATING, FloatingAsaMotion.NAP, FloatingAsaMotion.SLEEPING ->
+            FloatingLandingReturn.FADE
+        else -> FloatingLandingReturn.DIRECT
+    }
 }
 
 fun FloatingAsaOutfit.assetKey(): String = when (this) {

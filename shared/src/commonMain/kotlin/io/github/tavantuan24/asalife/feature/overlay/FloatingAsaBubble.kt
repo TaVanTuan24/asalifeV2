@@ -1,21 +1,24 @@
 package io.github.tavantuan24.asalife.feature.overlay
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -27,22 +30,20 @@ import io.github.tavantuan24.asalife.art.AsaSpritePlayback
 import io.github.tavantuan24.asalife.art.AsaSpriteRegistry
 import io.github.tavantuan24.asalife.art.AsaStripState
 import io.github.tavantuan24.asalife.art.FloatingAsaDragPhase
+import io.github.tavantuan24.asalife.art.FloatingLandingReturn
 import io.github.tavantuan24.asalife.art.SpriteImageCache
 import io.github.tavantuan24.asalife.art.floatingDragOutfit
 import io.github.tavantuan24.asalife.art.floatingDragReleased
 import io.github.tavantuan24.asalife.art.floatingDragStrip
 import io.github.tavantuan24.asalife.art.floatingLandingDone
+import io.github.tavantuan24.asalife.art.floatingLandingReturn
 import io.github.tavantuan24.asalife.art.stripState
 import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.art.floatingBubbleOutfitAssetKey
 import io.github.tavantuan24.asalife.art.toOutfitId
 import io.github.tavantuan24.asalife.art.toStripState
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaAppearance
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
-import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
-import io.github.tavantuan24.asalife.feature.home.DialogueBubble
-import io.github.tavantuan24.asalife.feature.home.DialogueLineId
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.overlay_bubble_description
 import io.github.tavantuan24.asalife.resources.wp7_bubble_open
@@ -54,54 +55,80 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun FloatingAsaBubble(
     size: BubbleSize,
-    edge: BubbleEdge,
-    panelOpen: Boolean,
-    line: DialogueLineId?,
     motionAllowed: Boolean,
     onTap: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
-    onAction: (BubbleQuickAction) -> Unit,
-    onGreetingFinished: () -> Unit,
     appearance: FloatingAsaAppearance? = null,
     modifier: Modifier = Modifier,
-    onClosePanel: () -> Unit = {},
+    onDragStart: () -> Unit = {},
+    onDragCancel: () -> Unit = {},
 ) {
     var elapsed by remember { mutableLongStateOf(0L) }
     var dragPhase by remember { mutableStateOf(FloatingAsaDragPhase.NONE) }
     var dragElapsed by remember { mutableLongStateOf(0L) }
+    var gesture by remember { mutableIntStateOf(0) }
+    // A new gesture invalidates any opacity from the previous release immediately.
+    var fadingGesture by remember { mutableIntStateOf(-1) }
+    val opacity = remember { Animatable(1f) }
+    var failedStrip by remember { mutableStateOf<String?>(null) }
     val scheduleStrip = appearance?.let {
         AsaSpriteRegistry.strip(it.outfit.toOutfitId(), it.motion.toStripState(), it.wearBeret)
     }
+    val useFallback = failedStrip != null && scheduleStrip?.resourceName == failedStrip
+    val displayedStrip = if (useFallback) null else scheduleStrip
     val resting = dragPhase == FloatingAsaDragPhase.NONE
+    fun changeDragPhase(next: FloatingAsaDragPhase) {
+        gesture += 1
+        dragPhase = next
+    }
     // The schedule clock restarts after a landing, so its motion begins again from the first cell.
-    LaunchedEffect(motionAllowed, scheduleStrip, resting) {
+    LaunchedEffect(motionAllowed, displayedStrip, resting) {
         elapsed = 0L
         if (!motionAllowed || !resting) return@LaunchedEffect
         val started = TimeSource.Monotonic.markNow()
         while (isActive) {
             elapsed = started.elapsedNow().inWholeMilliseconds
-            val wait = scheduleStrip?.let { AsaSpritePlayback.millisUntilNextCell(it, elapsed) }
+            val wait = displayedStrip?.let { AsaSpritePlayback.millisUntilNextCell(it, elapsed) }
                 ?: AsaSpritePlayback.DEFAULT_TICK_MS
             delay(wait)
         }
     }
     val dragOutfit = floatingDragOutfit(appearance)
-    LaunchedEffect(dragOutfit) {
+    LaunchedEffect(dragOutfit, motionAllowed) {
+        if (!motionAllowed) return@LaunchedEffect
         // Warm both drag sheets so picking Asa up does not wait on a decode.
         listOf(AsaStripState.DRAG, AsaStripState.LAND).forEach { state ->
             SpriteImageCache.preload(AsaSpriteRegistry.strip(dragOutfit, state, beret = false).resourceName)
         }
     }
-    LaunchedEffect(dragPhase, motionAllowed, dragOutfit) {
+    LaunchedEffect(gesture, motionAllowed, dragOutfit, scheduleStrip) {
+        val currentGesture = gesture
+        fadingGesture = -1
+        opacity.snapTo(1f)
         dragElapsed = 0L
+        if (!motionAllowed) {
+            dragPhase = FloatingAsaDragPhase.NONE
+            return@LaunchedEffect
+        }
         val strip = floatingDragStrip(appearance, dragPhase) ?: return@LaunchedEffect
-        if (!motionAllowed) return@LaunchedEffect
         val started = TimeSource.Monotonic.markNow()
         while (isActive) {
             dragElapsed = started.elapsedNow().inWholeMilliseconds
             if (dragPhase == FloatingAsaDragPhase.LANDING && floatingLandingDone(appearance, dragElapsed)) {
+                val next = floatingLandingReturn(appearance?.motion, scheduleStrip)
+                failedStrip = if (next == FloatingLandingReturn.FALLBACK) scheduleStrip?.resourceName else null
+                val fade = next == FloatingLandingReturn.FADE
+                if (fade) {
+                    fadingGesture = currentGesture
+                    opacity.animateTo(0f, tween(60, easing = LinearEasing))
+                }
+                elapsed = 0L
                 dragPhase = FloatingAsaDragPhase.NONE
+                if (fade) {
+                    opacity.animateTo(1f, tween(90, easing = LinearEasing))
+                    fadingGesture = -1
+                }
                 break
             }
             val remaining = AsaSpritePlayback.timelineMs(strip) - dragElapsed
@@ -109,46 +136,30 @@ fun FloatingAsaBubble(
             delay(if (strip.loop) next else next.coerceAtMost(remaining.coerceAtLeast(1L)))
         }
     }
-    // The greeting stays while the shortcuts are open: dropping it would shift the panel under the finger.
-    if (line != null && !panelOpen) {
-        LaunchedEffect(line) {
-            delay(3_000)
-            onGreetingFinished()
-        }
-    }
-    // Hug the anchored edge: a wide greeting must not pull Asa away from it.
-    Column(
-        modifier.testTag("floating_asa_bubble"),
-        horizontalAlignment = if (edge == BubbleEdge.RIGHT) Alignment.End else Alignment.Start,
-    ) {
-        if (line != null) {
-            DialogueBubble(line)
-        }
-        // The bubble is measured first so a wide panel on a narrow screen never shrinks Asa.
-        Row {
-            if (panelOpen && edge == BubbleEdge.RIGHT) {
-                QuickActionsPanel(onAction, Modifier.weight(1f, fill = false), onClose = onClosePanel)
-            }
-            BubbleBody(
-                size = size,
-                motionAllowed = motionAllowed,
-                elapsed = elapsed,
-                appearance = appearance,
-                dragPhase = dragPhase,
-                dragElapsed = dragElapsed,
-                onHold = { dragPhase = FloatingAsaDragPhase.HELD },
-                onRelease = { dragged ->
-                    dragPhase = if (dragged) floatingDragReleased(motionAllowed) else FloatingAsaDragPhase.NONE
-                },
-                onTap = onTap,
-                onDrag = onDrag,
-                onDragEnd = onDragEnd,
-            )
-            if (panelOpen && edge == BubbleEdge.LEFT) {
-                QuickActionsPanel(onAction, Modifier.weight(1f, fill = false), onClose = onClosePanel)
-            }
-        }
-    }
+    BubbleBody(
+        size = size,
+        motionAllowed = motionAllowed,
+        elapsed = elapsed,
+        appearance = if (resting && useFallback) null else appearance,
+        dragPhase = dragPhase,
+        dragElapsed = dragElapsed,
+        onHold = {
+            if (motionAllowed) changeDragPhase(FloatingAsaDragPhase.HELD)
+            onDragStart()
+        },
+        onRelease = { changeDragPhase(floatingDragReleased(motionAllowed)) },
+        onTap = onTap,
+        onDrag = onDrag,
+        onDragEnd = onDragEnd,
+        onCancel = {
+            changeDragPhase(FloatingAsaDragPhase.NONE)
+            onDragCancel()
+        },
+        modifier = modifier,
+        spriteModifier = Modifier.graphicsLayer {
+            alpha = if (motionAllowed && fadingGesture == gesture) opacity.value else 1f
+        },
+    )
 }
 
 @Composable
@@ -160,31 +171,39 @@ private fun BubbleBody(
     dragPhase: FloatingAsaDragPhase,
     dragElapsed: Long,
     onHold: () -> Unit,
-    onRelease: (dragged: Boolean) -> Unit,
+    onRelease: () -> Unit,
     onTap: () -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier,
+    spriteModifier: Modifier,
 ) {
+    val hold by rememberUpdatedState(onHold)
+    val release by rememberUpdatedState(onRelease)
+    val move by rememberUpdatedState(onDrag)
+    val finish by rememberUpdatedState(onDragEnd)
+    val cancel by rememberUpdatedState(onCancel)
     val description = stringResource(Res.string.overlay_bubble_description)
     val dragState = dragPhase.stripState()
     val openLabel = stringResource(Res.string.wp7_bubble_open)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size.dp.dp)
             .testTag("floating_asa_character")
             // A drag only starts past touch slop, so taps need their own handler (and TalkBack gets a click action).
             // Asa is picked up once the drag starts and lands when it ends or is cancelled.
-            .pointerInput(onDrag, onDragEnd, onHold, onRelease) {
+            .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { onHold() },
+                    onDragStart = { hold() },
                     onDragEnd = {
-                        onRelease(true)
-                        onDragEnd()
+                        release()
+                        finish()
                     },
-                    onDragCancel = { onRelease(true) },
+                    onDragCancel = { cancel() },
                     onDrag = { change, drag ->
                         change.consume()
-                        onDrag(drag.x, drag.y)
+                        move(drag.x, drag.y)
                     },
                 )
             }
@@ -198,7 +217,7 @@ private fun BubbleBody(
     ) {
         AsaCharacter(
             expression = AsaExpression.IDLE,
-            modifier = Modifier.size(size.dp.dp),
+            modifier = spriteModifier.size(size.dp.dp),
             outfitAssetKey = if (appearance != null) {
                 floatingBubbleOutfitAssetKey(shopOutfitAssetKey = null, appearance)
             } else {

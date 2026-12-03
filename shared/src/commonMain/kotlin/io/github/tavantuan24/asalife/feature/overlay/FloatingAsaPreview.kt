@@ -24,6 +24,8 @@ import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
+import io.github.tavantuan24.asalife.art.AsaOutfitId
+import io.github.tavantuan24.asalife.art.AsaStripState
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.overlay_size_l
@@ -79,6 +81,9 @@ fun FloatingAsaPreview(size: BubbleSize, modifier: Modifier = Modifier) {
                     .testTag("floating_asa_preview_${size.name.lowercase()}"),
                 contentDescription = "",
                 decorative = true,
+                motionAllowed = false,
+                scheduleOutfit = AsaOutfitId.DEFAULT,
+                scheduleState = AsaStripState.DRINKING,
             )
         }
     }

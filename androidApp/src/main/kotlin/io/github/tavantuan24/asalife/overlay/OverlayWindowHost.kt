@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.overlay
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -9,35 +10,35 @@ import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.FrameLayout
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.tavantuan24.asalife.R
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleFreePosition
 import io.github.tavantuan24.asalife.domain.overlay.BubbleInsets
 import io.github.tavantuan24.asalife.domain.overlay.BubblePosition
+import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.BubbleScreen
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaAppearance
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
+import io.github.tavantuan24.asalife.feature.onboarding.rememberReducedMotion
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaBubble
+import io.github.tavantuan24.asalife.feature.overlay.QuickActionsPanel
 import kotlin.math.roundToInt
 
 class BubbleUiController {
     var size by mutableStateOf(BubbleSize.M)
-    var edge by mutableStateOf(BubbleEdge.RIGHT)
-    var panelOpen by mutableStateOf(false)
-    var line by mutableStateOf<DialogueLineId?>(null)
-    var motionAllowed by mutableStateOf(true)
     var appearance by mutableStateOf<FloatingAsaAppearance?>(null)
 }
 
@@ -45,87 +46,67 @@ class OverlayWindowHost(
     private val context: Context,
     private val windowManager: WindowManager,
     private val lifecycleOwner: OverlayLifecycleOwner,
-    private val onRevoked: () -> Unit,
     private val onPlaced: (BubbleFreePosition) -> Unit,
     private val onTap: () -> Unit,
-    private val onAction: (io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction) -> Unit,
+    private val onAction: (BubbleQuickAction) -> Unit,
+    private val onWindowFailure: () -> Unit = {},
 ) {
     val ui = BubbleUiController()
-    var freePosition: BubbleFreePosition = BubbleFreePosition(
-        BubblePosition.legacyXFraction(BubbleEdge.RIGHT),
-        BubblePosition.DEFAULT_Y_FRACTION,
-    )
-    private var view: View? = null
-    private var params: WindowManager.LayoutParams? = null
-    private var framePosted = false
-    private var pendingDx = 0
-    private var pendingDy = 0
+    var freePosition = BubbleFreePosition(1f, BubblePosition.DEFAULT_Y_FRACTION)
+
+    private var bubbleView: View? = null
+    private var panelView: View? = null
+    private var panelHeightLimit by mutableStateOf(0.dp)
     private var destroyed = false
-    private var lastContentWidth = 0
-    private var lastContentHeight = 0
-    private var contentExpanded = false
-    private var anchorX = 0
-    private var anchorY = 0
-    private var anchorReady = false
-    private val frameCallback = Choreographer.FrameCallback {
-        framePosted = false
-        val appliedX = pendingDx
-        val appliedY = pendingDy
-        pendingDx = 0
-        pendingDy = 0
-        moveBy(appliedX, appliedY)
-    }
+    private var dragging = false
+    private var pendingDx = 0f
+    private var pendingDy = 0f
+    private var framePosted = false
+    private val frameCallback = Choreographer.FrameCallback { applyPendingDrag() }
 
-    fun showRemembered() {
-        if (destroyed) return
-        if (!Settings.canDrawOverlays(context)) {
-            onRevoked()
-            return
-        }
+    fun showRemembered(): Boolean {
         val point = BubblePosition.restoreFree(freePosition, bubblePx(), readScreen())
-        ui.motionAllowed = true
-        ui.edge = edgeFor(freePosition.xFraction)
-        show(point.x, point.y)
+        return show(point.x, point.y)
     }
 
-    fun show(x: Int, y: Int) {
-        if (destroyed) return
-        if (!Settings.canDrawOverlays(context)) {
-            onRevoked()
-            return
-        }
-        val layout = params ?: layoutParams(x, y)
-        layout.x = x
-        layout.y = y
-        if (!contentExpanded) {
-            anchorX = x
-            anchorY = y
-            anchorReady = true
-        }
-        val existing = view
+    internal fun show(x: Int, y: Int): Boolean {
+        if (destroyed || !Settings.canDrawOverlays(context)) return false
+        val existing = bubbleView
         if (existing != null) {
-            runWindow { windowManager.updateViewLayout(existing, layout) }
-            params = layout
-            return
+            val params = currentParams() ?: return false
+            params.x = x
+            params.y = y
+            return runWindow { windowManager.updateViewLayout(existing, params) }
         }
         lifecycleOwner.create()
-        val created = createView()
-        val added = runWindow { windowManager.addView(created, layout) }
-        if (!added) return
-        view = created
-        params = layout
+        val created = createView {
+            AsaV2Theme {
+                FloatingAsaBubble(
+                    size = ui.size,
+                    motionAllowed = !rememberReducedMotion(),
+                    onTap = onTap,
+                    onDragStart = ::startDrag,
+                    onDrag = ::queueDrag,
+                    onDragEnd = ::finishDrag,
+                    onDragCancel = ::cancelDrag,
+                    appearance = ui.appearance,
+                )
+            }
+        }
+        if (!runWindow { windowManager.addView(created, layoutParams(x, y)) }) {
+            created.disposeComposition()
+            return false
+        }
+        bubbleView = created
+        return true
     }
 
     fun hide() {
-        removeFrameCallback()
-        ui.motionAllowed = false
-        ui.panelOpen = false
-        lastContentWidth = 0
-        lastContentHeight = 0
-        contentExpanded = false
-        val current = view ?: return
+        closePanel()
+        resetDrag()
+        val current = bubbleView ?: return
+        bubbleView = null
         runWindow { windowManager.removeView(current) }
-        view = null
     }
 
     fun destroy() {
@@ -134,176 +115,138 @@ class OverlayWindowHost(
         lifecycleOwner.destroy()
     }
 
-    fun relayout() {
-        if (destroyed || view == null) return
-        if (!Settings.canDrawOverlays(context)) {
-            onRevoked()
-            return
-        }
-        val bubble = bubblePx()
-        val screen = readScreen()
-        val point = BubblePosition.restoreFree(freePosition, bubble, screen)
-        anchorX = point.x
-        anchorY = point.y
-        anchorReady = true
-        if (!contentExpanded) {
-            show(point.x, point.y)
-            return
-        }
-        val window = BubblePosition.clampExpanded(point.x, point.y, bubble, contentWidth(), contentHeight(), screen)
-        show(window.x, window.y)
+    fun relayout(): Boolean {
+        if (bubbleView == null) return true
+        resetDrag()
+        if (!showRemembered()) return false
+        layoutPanel()
+        return true
+    }
+
+    private fun startDrag() {
+        if (bubbleView == null) return
+        dragging = true
+        closePanel()
     }
 
     fun queueDrag(dx: Float, dy: Float) {
-        if (destroyed || view == null) return
-        pendingDx += dx.roundToInt()
-        pendingDy += dy.roundToInt()
+        if (bubbleView == null) return
+        if (!dragging) startDrag()
+        pendingDx += dx
+        pendingDy += dy
         if (framePosted) return
         framePosted = true
         Choreographer.getInstance().postFrameCallback(frameCallback)
     }
 
     fun finishDrag() {
-        if (destroyed || view == null) return
-        val layout = params ?: return
-        val screen = readScreen()
-        // Save the bubble anchor, not the expanded window. Opening the greeting
-        // or quick actions must not call onPlaced or move the stored fraction.
-        val size = bubblePx()
-        val anchor = if (contentExpanded && anchorReady) {
-            val window = BubblePosition.clampExpanded(layout.x, layout.y, size, contentWidth(), contentHeight(), screen)
-            show(window.x, window.y)
-            BubblePosition.clamp(anchorX, anchorY, size, screen)
-        } else {
-            val point = BubblePosition.clamp(layout.x, layout.y, size, screen)
-            show(point.x, point.y)
-            point
-        }
-        freePosition = BubblePosition.toFree(anchor.x, anchor.y, size, screen)
-        ui.edge = edgeFor(freePosition.xFraction)
+        if (!dragging) return
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        applyPendingDrag()
+        val layout = currentParams()
+        resetDrag()
+        if (layout == null) return
+        freePosition = BubblePosition.toFree(layout.x, layout.y, bubblePx(), readScreen())
         onPlaced(freePosition)
     }
 
-    fun isAttached(): Boolean = view != null
-
-    fun currentParams(): WindowManager.LayoutParams? = params
-
-    private fun moveBy(dx: Int, dy: Int) {
-        if (destroyed || view == null) return
-        val layout = params ?: return
-        val screen = readScreen()
-        val bubble = bubblePx()
-        val beforeX = layout.x
-        val beforeY = layout.y
-        val point = BubblePosition.clampExpanded(
-            layout.x + dx,
-            layout.y + dy,
-            bubble,
-            contentWidth(),
-            contentHeight(),
-            screen,
-        )
-        show(point.x, point.y)
-        if (contentExpanded && anchorReady) {
-            anchorX += point.x - beforeX
-            anchorY += point.y - beforeY
-        }
+    internal fun cancelDrag() {
+        if (!dragging) return
+        resetDrag()
+        if (bubbleView != null && !showRemembered()) onWindowFailure()
     }
 
-    /**
-     * Measured size of the overlay, including the greeting and quick actions.
-     * Opening or closing that content repositions the window and does not save.
-     */
-    internal fun noteMeasuredContent(width: Int, height: Int) {
-        if (destroyed || width <= 0 || height <= 0) return
-        val bubble = bubblePx()
-        val expanded = width > bubble + expansionSlop() || height > bubble + expansionSlop()
-        if (width == lastContentWidth && height == lastContentHeight && expanded == contentExpanded) return
-        val wasExpanded = contentExpanded
-        lastContentWidth = width
-        lastContentHeight = height
-        contentExpanded = expanded
-        if (!wasExpanded && !expanded) return
-        val layout = params ?: return
-        if (view == null) return
-        val screen = readScreen()
-        if (!expanded) {
-            val point = BubblePosition.restoreFree(freePosition, bubble, screen)
-            if (layout.x != point.x || layout.y != point.y) show(point.x, point.y)
-            return
-        }
-        if (!anchorReady) {
-            anchorX = layout.x
-            anchorY = layout.y
-            anchorReady = true
-        }
-        val window = BubblePosition.clampExpanded(layout.x, layout.y, bubble, width, height, screen)
-        if (window.x != layout.x || window.y != layout.y) show(window.x, window.y)
+    private fun applyPendingDrag() {
+        framePosted = false
+        val dx = pendingDx.roundToInt()
+        val dy = pendingDy.roundToInt()
+        pendingDx -= dx
+        pendingDy -= dy
+        val params = currentParams() ?: return
+        if (dx == 0 && dy == 0) return
+        val point = BubblePosition.clamp(params.x + dx, params.y + dy, bubblePx(), readScreen())
+        if (!show(point.x, point.y)) onWindowFailure()
     }
 
-    private fun contentWidth(): Int = lastContentWidth.coerceAtLeast(bubblePx())
-
-    private fun contentHeight(): Int = lastContentHeight.coerceAtLeast(bubblePx())
-
-    private fun expansionSlop(): Int {
-        val density = context.resources.displayMetrics.density
-        return (4f * density).roundToInt().coerceAtLeast(2)
-    }
-
-    private fun removeFrameCallback() {
+    private fun resetDrag() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         framePosted = false
-        pendingDx = 0
-        pendingDy = 0
+        dragging = false
+        pendingDx = 0f
+        pendingDy = 0f
     }
 
-    private fun createView(): View {
-        val themed = android.view.ContextThemeWrapper(context, R.style.Theme_AsaLife)
-        return ComposeView(themed).apply {
+    fun isAttached(): Boolean = bubbleView != null
+    fun isPanelOpen(): Boolean = panelView != null
+    fun currentParams(): WindowManager.LayoutParams? = bubbleView?.layoutParams as? WindowManager.LayoutParams
+    internal fun panelParams(): WindowManager.LayoutParams? = panelView?.layoutParams as? WindowManager.LayoutParams
+
+    fun openPanel(line: DialogueLineId) {
+        val bounds = availablePanelBounds() ?: return
+        if (isPanelOpen() || dragging) return
+        val params = layoutParams(bounds.left, bounds.top).also { placePanel(it, bounds) }
+        val created = createView {
+            AsaV2Theme {
+                QuickActionsPanel(
+                    onAction = onAction,
+                    modifier = Modifier.heightIn(max = panelHeightLimit),
+                    onClose = ::closePanel,
+                    greeting = line,
+                )
+            }
+        }
+        if (runWindow { windowManager.addView(created, params) }) {
+            panelView = created
+        } else {
+            created.disposeComposition()
+        }
+    }
+
+    fun closePanel() {
+        val panel = panelView ?: return
+        panelView = null
+        runWindow { windowManager.removeView(panel) }
+    }
+
+    private fun layoutPanel() {
+        val panel = panelView ?: return
+        val params = panelParams() ?: return
+        val bounds = availablePanelBounds()
+        if (bounds == null) {
+            closePanel()
+            return
+        }
+        placePanel(params, bounds)
+        if (!runWindow { windowManager.updateViewLayout(panel, params) }) closePanel()
+    }
+
+    private fun placePanel(params: WindowManager.LayoutParams, bounds: Rect) {
+        // Reserve space before drawing so the targets stay put as text is measured.
+        val height = bounds.height().coerceAtMost((280 * density()).roundToInt())
+        val bubbleY = currentParams()?.y ?: bounds.top
+        panelHeightLimit = (height / density()).dp
+        params.x = bounds.left
+        params.y = bubbleY.coerceIn(bounds.top, bounds.bottom - height)
+        params.width = bounds.width()
+    }
+
+    private fun availablePanelBounds(): Rect? {
+        val params = currentParams() ?: return null
+        return floatingPanelBounds(readScreen(), params.x, params.y, bubblePx(), density())
+    }
+
+    private fun createView(content: @Composable () -> Unit): ComposeView =
+        ComposeView(android.view.ContextThemeWrapper(context, R.style.Theme_AsaLife)).apply {
+            id = View.generateViewId()
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-            )
-            setContent { overlayContent() }
-            addOnLayoutChangeListener { v, _, _, _, _, oldLeft, oldTop, oldRight, oldBottom ->
-                val width = v.width
-                val height = v.height
-                if (width == oldRight - oldLeft && height == oldBottom - oldTop) return@addOnLayoutChangeListener
-                v.post { noteMeasuredContent(width, height) }
-            }
+            setContent(content)
         }
-    }
 
-    @Composable
-    private fun overlayContent() {
-        // Follows the system light/dark setting; the in-app theme choice is not read outside the app.
-        AsaV2Theme {
-            FloatingAsaBubble(
-                size = ui.size,
-                edge = ui.edge,
-                panelOpen = ui.panelOpen,
-                line = ui.line,
-                motionAllowed = ui.motionAllowed,
-                onTap = onTap,
-                onDrag = ::queueDrag,
-                onDragEnd = ::finishDrag,
-                onAction = onAction,
-                onGreetingFinished = { ui.line = null },
-                appearance = ui.appearance,
-                onClosePanel = { ui.panelOpen = false },
-            )
-        }
-    }
-
-    private fun bubblePx(): Int {
-        val density = context.resources.displayMetrics.density
-        return (ui.size.dp * density).roundToInt().coerceAtLeast(1)
-    }
-
+    private fun density(): Float = context.resources.displayMetrics.density
+    private fun bubblePx(): Int = (ui.size.dp * density()).roundToInt().coerceAtLeast(1)
     private fun readScreen(): BubbleScreen = readBubbleScreen(windowManager, context.resources)
 
     private fun layoutParams(x: Int, y: Int): WindowManager.LayoutParams =
@@ -314,30 +257,61 @@ class OverlayWindowHost(
             OVERLAY_FLAGS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = Gravity.TOP or Gravity.LEFT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // The positions already account for system bars and cutouts.
+                flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                setFitInsetsTypes(0)
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
             this.x = x
             this.y = y
         }
 
-    private inline fun runWindow(block: () -> Unit): Boolean {
-        val result = runCatching(block)
-        val error = result.exceptionOrNull() ?: return true
-        if (error is WindowManager.BadTokenException || error is IllegalArgumentException || error is SecurityException) {
-            Log.i(FloatingAsaHub.TAG, "window operation skipped: ${error.javaClass.simpleName}")
-            return false
-        }
-        Log.i(FloatingAsaHub.TAG, "window operation failed: ${error.javaClass.simpleName}")
-        return false
+    private inline fun runWindow(block: () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (error: RuntimeException) {
+        Log.i(FloatingAsaHub.TAG, "Window operation failed", error)
+        false
     }
-
-    private fun edgeFor(xFraction: Float): BubbleEdge =
-        if (xFraction >= 0.5f) BubbleEdge.RIGHT else BubbleEdge.LEFT
 
     companion object {
         const val OVERLAY_FLAGS: Int =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
     }
+}
+
+internal fun floatingPanelBounds(screen: BubbleScreen, bubbleX: Int, bubbleY: Int, bubble: Int, density: Float): Rect? {
+    val safe = Rect(
+        screen.insets.left,
+        screen.insets.top,
+        screen.widthPx - screen.insets.right,
+        screen.heightPx - screen.insets.bottom,
+    )
+    val gap = (4 * density).roundToInt()
+    val preferred = (220 * density).roundToInt()
+    val maxWidth = (280 * density).roundToInt()
+    val left = Rect(safe.left, safe.top, (bubbleX - gap).coerceAtLeast(safe.left), safe.bottom)
+    val right = Rect((bubbleX + bubble + gap).coerceAtMost(safe.right), safe.top, safe.right, safe.bottom)
+    val above = Rect(safe.left, safe.top, safe.right, (bubbleY - gap).coerceAtLeast(safe.top))
+    val below = Rect(safe.left, (bubbleY + bubble + gap).coerceAtMost(safe.bottom), safe.right, safe.bottom)
+    val side = if (left.width() >= right.width()) left else right
+    val vertical = if (above.height() >= below.height()) above else below
+    val area = when {
+        side.width() >= preferred -> side
+        vertical.height() >= (144 * density).roundToInt() -> vertical
+        else -> if (side.width() * side.height() >= vertical.width() * vertical.height()) side else vertical
+    }
+    if (area.width() < (96 * density).roundToInt() || area.height() < (48 * density).roundToInt()) return null
+    val width = area.width().coerceAtMost(maxWidth)
+    val x = when (area) {
+        left -> area.right - width
+        right -> area.left
+        else -> (bubbleX + (bubble - width) / 2).coerceIn(area.left, area.right - width)
+    }
+    return Rect(x, area.top, x + width, area.bottom)
 }
 
 internal fun readBubbleScreen(windowManager: WindowManager, resources: android.content.res.Resources): BubbleScreen {

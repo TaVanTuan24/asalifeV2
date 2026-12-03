@@ -214,6 +214,16 @@ Daily quests use the user's local calendar date from an injectable `TimeEnvironm
 
 Release signing is attached only when `key.properties` exists at the repo root, with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. A relative `storeFile` is resolved from the repo root. If the file is absent, release stays unsigned. Do not commit `key.properties`, `keys/`, or `*.jks`.
 
+## Firebase for the Android release
+
+The team's Firebase project registers Android package `io.github.tavantuan24.asalife`. `androidApp/google-services.json` is the Android client config. It is git-ignored: download it from Firebase Project settings and place it locally. Without it the build skips the Firebase Gradle plugins, so CI and fresh checkouts still build, but the release has no working Analytics or Crashlytics.
+
+Crashlytics and Analytics collect data automatically in `release`. Advertising ID collection is disabled. `debug` excludes both SDKs.
+
+On a test device, check automatic Analytics events in [DebugView](https://firebase.google.com/docs/analytics/debugview) and confirm a [test crash](https://firebase.google.com/docs/crashlytics/android/get-started) appears in Crashlytics after reopening the app. After publishing the signed AAB to Internal testing, link the app under Firebase **Project settings → Integrations → Google Play**. See the [required roles and steps](https://support.google.com/firebase/answer/6392038?hl=en).
+
+Before the Play submission, update the privacy policy and Data safety disclosure. Analytics records automatic app interaction events, app-instance and device information, and approximate location derived from IP addresses. Crashlytics sends crash reports with stack traces, app state, device metadata, installation identifiers and Analytics breadcrumbs. Include the rest of the release's data flows in the disclosure. [Analytics data disclosure](https://support.google.com/analytics/answer/11582702) · [Crashlytics data disclosure](https://firebase.google.com/docs/android/play-data-disclosure#crashlytics)
+
 ## Tests
 
 Every Test task reads `-PtestTz=<zone>` (default UTC), sets `user.timezone` and `asalife.expectedTestTz`, and records the zone as a task input.

@@ -48,7 +48,9 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.feature.alarm.AlarmStatusButton
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsRoute
 import io.github.tavantuan24.asalife.feature.home.ChatActionCallbacks
+import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaConsentViewModel
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaViewModel
+import io.github.tavantuan24.asalife.platform.OverlayPermissionResult
 import io.github.tavantuan24.asalife.feature.overlay.OverlayConsentScreen
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.feature.chat.HomeChatViewModelKey
@@ -626,7 +628,7 @@ fun AppNavGraph(
                 }
                 }
             }
-            composable<OverlayConsent> {
+            composable<OverlayConsent> { entry ->
                 TabContent(innerPadding) {
                 val preferences = container.overlayPreferences
                 val settingsEntry = runCatching { navController.getBackStackEntry<Settings>() }.getOrNull()
@@ -642,26 +644,24 @@ fun AppNavGraph(
                         )
                     }
                 }
-                val consentLifecycle = LocalLifecycleOwner.current
-                DisposableEffect(consentLifecycle, floatingViewModel) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            returnFromOverlaySettings(container, navController, floatingViewModel)
+                val consent = viewModel(viewModelStoreOwner = entry) {
+                    FloatingAsaConsentViewModel(container.overlayPermissions)
+                }
+                LaunchedEffect(consent) {
+                    consent.result.collect { result ->
+                        if (result != null && navController.currentBackStackEntry == entry) {
+                            floatingViewModel?.onConsentResult(result)
+                            navController.popBackStack()
                         }
                     }
-                    consentLifecycle.lifecycle.addObserver(observer)
-                    if (consentLifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        returnFromOverlaySettings(container, navController, floatingViewModel)
-                    }
-                    onDispose { consentLifecycle.lifecycle.removeObserver(observer) }
                 }
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                     val chosenSize = floatingViewModel?.state?.collectAsStateWithLifecycle()?.value?.size
                     OverlayConsentScreen(
                         size = chosenSize ?: io.github.tavantuan24.asalife.domain.overlay.BubbleSize.M,
-                        onAllow = { container.overlayPermissions.openOverlaySettings() },
+                        onAllow = consent::requestPermission,
                         onLater = {
-                            floatingViewModel?.onConsentLater()
+                            floatingViewModel?.onConsentResult(OverlayPermissionResult.DENIED)
                             navController.popBackStack()
                         },
                         onBack = { navController.popBackStack() },
@@ -802,16 +802,6 @@ private fun TabContent(
     ) {
         content()
     }
-}
-
-private fun returnFromOverlaySettings(
-    container: AppContainer,
-    navController: NavHostController,
-    floatingViewModel: FloatingAsaViewModel?,
-) {
-    if (!container.overlayPermissions.current().canDrawOverlays) return
-    navController.popBackStack()
-    floatingViewModel?.onResume()
 }
 
 /**

@@ -10,6 +10,12 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+// google-services.json is kept out of git; without it the build (and CI) skips Firebase instead of failing.
+if (file("google-services.json").exists()) {
+    pluginManager.apply(libs.plugins.googleServices.get().pluginId)
+    pluginManager.apply(libs.plugins.firebaseCrashlytics.get().pluginId)
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
@@ -147,6 +153,11 @@ android {
 val live2dCoreAar = rootProject.file("third_party/live2d/CubismSdkForJava-5-r.5/Core/android/Live2DCubismCore.aar")
 
 dependencies {
+    releaseImplementation(platform(libs.firebase.bom))
+    releaseImplementation(libs.firebase.analytics)
+    releaseImplementation(libs.firebase.crashlytics)
+    // Play services requests Fragment 1.1.0, which is incompatible with the Activity Result APIs.
+    releaseImplementation(libs.fragment)
     implementation(project(":shared"))
     implementation(project(":live2d-framework"))
     implementation(files(live2dCoreAar))

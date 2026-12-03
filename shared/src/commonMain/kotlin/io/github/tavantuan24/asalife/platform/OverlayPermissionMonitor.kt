@@ -5,10 +5,12 @@ data class OverlayPermissionSnapshot(
     val notificationsEnabled: Boolean = false,
 )
 
+enum class OverlayPermissionResult { GRANTED, DENIED, UNAVAILABLE }
+
 interface OverlayPermissionMonitor {
     fun current(): OverlayPermissionSnapshot
 
-    fun openOverlaySettings()
+    suspend fun requestOverlayPermission(): OverlayPermissionResult
 
     fun requestNotifications()
 }
@@ -16,7 +18,7 @@ interface OverlayPermissionMonitor {
 object UnavailableOverlayPermissionMonitor : OverlayPermissionMonitor {
     override fun current(): OverlayPermissionSnapshot = OverlayPermissionSnapshot()
 
-    override fun openOverlaySettings() = Unit
+    override suspend fun requestOverlayPermission() = OverlayPermissionResult.UNAVAILABLE
 
     override fun requestNotifications() = Unit
 }

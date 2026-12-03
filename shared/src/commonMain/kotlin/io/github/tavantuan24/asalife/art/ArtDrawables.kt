@@ -34,7 +34,7 @@ fun artDrawable(name: String): DrawableResource = when (name) {
     "chibi_office_nap_28f_384" -> Res.drawable.chibi_office_nap_28f_384
     "chibi_office_talking_6f_384" -> Res.drawable.chibi_office_talking_6f_384
     "chibi_office_talking_beret_6f_384" -> Res.drawable.chibi_office_talking_beret_6f_384
-    "chibi_office_typing_72f_384" -> Res.drawable.chibi_office_typing_72f_384
+    "chibi_office_typing_24f_384" -> Res.drawable.chibi_office_typing_24f_384
     "chibi_office_walk_8f_384" -> Res.drawable.chibi_office_walk_8f_384
     "chibi_office_walk_beret_8f_384" -> Res.drawable.chibi_office_walk_beret_8f_384
     "chibi_office_wave_6f_384" -> Res.drawable.chibi_office_wave_6f_384

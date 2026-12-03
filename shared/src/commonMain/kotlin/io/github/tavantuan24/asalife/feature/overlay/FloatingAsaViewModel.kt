@@ -3,12 +3,12 @@ package io.github.tavantuan24.asalife.feature.overlay
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
-import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaBanner
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
 import io.github.tavantuan24.asalife.domain.repository.OverlayPreferencesRepository
 import io.github.tavantuan24.asalife.domain.repository.ProfileRepository
 import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.OverlayPermissionMonitor
+import io.github.tavantuan24.asalife.platform.OverlayPermissionResult
 import io.github.tavantuan24.asalife.platform.OverlayResult
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +27,7 @@ data class FloatingAsaUiState(
     val notificationsBlocked: Boolean = false,
     val startFailed: Boolean = false,
     val awaitingConsent: Boolean = false,
+    val starting: Boolean = false,
 )
 
 class FloatingAsaViewModel(
@@ -40,7 +41,7 @@ class FloatingAsaViewModel(
     private val consentRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val openConsent: SharedFlow<Unit> = consentRequests.asSharedFlow()
     private var userId: String? = null
-    private var askedNotifications = false
+    private var askNotificationsOnStart = false
 
     init {
         viewModelScope.launch {
@@ -48,154 +49,109 @@ class FloatingAsaViewModel(
             userId = profile.id
             launch {
                 preferences.observe(profile.id).collect { prefs ->
-                    _state.update { current ->
-                        current.copy(
-                            size = prefs.size,
-                            enabled = prefs.enabled && current.revoked.not() && current.startFailed.not(),
-                        )
-                    }
+                    _state.update { it.copy(size = prefs.size) }
                 }
             }
-            launch {
-                overlay.state().collect { session ->
-                    when {
-                        session.phase == FloatingAsaPhase.REVOKED || session.banner == FloatingAsaBanner.REVOKED -> {
-                            preferences.setEnabled(profile.id, false)
-                            _state.update {
-                                it.copy(enabled = false, revoked = true, awaitingConsent = false, missingPermission = false)
-                            }
-                        }
-                        session.phase == FloatingAsaPhase.FAILED || session.banner == FloatingAsaBanner.START_FAILED -> {
-                            preferences.setEnabled(profile.id, false)
-                            _state.update { it.copy(enabled = false, startFailed = true, awaitingConsent = false) }
-                        }
-                        session.banner == FloatingAsaBanner.MISSING_PERMISSION && session.phase == FloatingAsaPhase.OFF -> {
-                            _state.update { it.copy(enabled = false, missingPermission = true, awaitingConsent = false) }
-                        }
-                        session.phase == FloatingAsaPhase.SHOWN ||
-                            session.phase == FloatingAsaPhase.HIDDEN ||
-                            session.phase == FloatingAsaPhase.STARTING -> {
-                            maybeAskForNotifications()
-                            _state.update {
-                                it.copy(
-                                    enabled = true,
-                                    revoked = false,
-                                    startFailed = false,
-                                    missingPermission = false,
-                                    awaitingConsent = false,
-                                    notificationsBlocked = permissions.current().notificationsEnabled.not(),
-                                )
-                            }
-                        }
-                    }
+        }
+        viewModelScope.launch {
+            overlay.state().collect { session ->
+                val enabled = session.phase == FloatingAsaPhase.SHOWN || session.phase == FloatingAsaPhase.HIDDEN
+                val starting = session.phase == FloatingAsaPhase.STARTING
+                val revoked = session.phase == FloatingAsaPhase.REVOKED
+                val failed = session.phase == FloatingAsaPhase.FAILED
+                _state.update {
+                    it.copy(
+                        enabled = enabled,
+                        starting = starting,
+                        revoked = revoked,
+                        startFailed = failed,
+                        awaitingConsent = it.awaitingConsent && !enabled && !starting && !revoked && !failed,
+                        notificationsBlocked = enabled && !permissions.current().notificationsEnabled,
+                    )
+                }
+                if (enabled && askNotificationsOnStart) {
+                    askNotificationsOnStart = false
+                    if (!permissions.current().notificationsEnabled) permissions.requestNotifications()
                 }
             }
         }
     }
 
     fun onToggle(enabled: Boolean) {
-        if (!enabled) {
-            viewModelScope.launch {
+        if (enabled && (_state.value.starting || _state.value.awaitingConsent || _state.value.enabled)) return
+        viewModelScope.launch {
+            if (enabled) {
+                requestEnable()
+            } else {
+                askNotificationsOnStart = false
                 overlay.disable()
-                userId?.let { preferences.setEnabled(it, false) }
-                askedNotifications = false
-                _state.update {
-                    it.copy(enabled = false, awaitingConsent = false, startFailed = false, notificationsBlocked = false)
-                }
             }
-            return
         }
-        askedNotifications = false
-        viewModelScope.launch { requestEnable() }
     }
 
-    fun onConsentLater() {
-        viewModelScope.launch {
-            _state.update { it.copy(enabled = false, awaitingConsent = false, missingPermission = true) }
+    fun onConsentResult(result: OverlayPermissionResult) {
+        _state.update {
+            it.copy(
+                awaitingConsent = false,
+                missingPermission = result == OverlayPermissionResult.DENIED,
+                startFailed = result == OverlayPermissionResult.UNAVAILABLE,
+            )
         }
+        if (result == OverlayPermissionResult.GRANTED) viewModelScope.launch { requestEnable() }
     }
 
     fun onResume() {
-        viewModelScope.launch {
-            val snapshot = permissions.current()
-            val waiting = _state.value.awaitingConsent
-            val turnedOn = _state.value.enabled
-            if (snapshot.canDrawOverlays && waiting) {
-                grant()
-                return@launch
-            }
-            if (!snapshot.canDrawOverlays && (waiting || turnedOn)) {
-                userId?.let { preferences.setEnabled(it, false) }
-                if (turnedOn) overlay.disable()
-                _state.update {
-                    it.copy(
-                        enabled = false,
-                        awaitingConsent = false,
-                        missingPermission = waiting || it.missingPermission,
-                        revoked = turnedOn || it.revoked,
-                    )
-                }
-                return@launch
-            }
-            if (turnedOn) maybeAskForNotifications()
-            _state.update { it.copy(notificationsBlocked = it.enabled && snapshot.notificationsEnabled.not()) }
+        _state.update {
+            it.copy(
+                awaitingConsent = false,
+                notificationsBlocked = it.enabled && !permissions.current().notificationsEnabled,
+            )
         }
     }
 
     fun setSize(size: BubbleSize) {
         viewModelScope.launch {
             val id = userId ?: return@launch
-            val current = preferences.read(id)
-            preferences.setPlacement(id, size, current.xFraction, current.yFraction)
-            _state.update { it.copy(size = size) }
+            preferences.setSize(id, size)
         }
     }
 
     private suspend fun requestEnable() {
         if (!permissions.current().canDrawOverlays) {
-            overlay.enable()
-            _state.update {
-                it.copy(enabled = false, awaitingConsent = true, missingPermission = false, revoked = false, startFailed = false)
-            }
-            consentRequests.tryEmit(Unit)
+            showConsent()
             return
         }
-        grant()
-    }
-
-    private suspend fun grant() {
-        val id = userId ?: return
-        preferences.setEnabled(id, true)
-        when (val result = overlay.enable()) {
+        askNotificationsOnStart = true
+        _state.update { it.copy(starting = true, missingPermission = false, revoked = false, startFailed = false) }
+        when (overlay.enable()) {
             OverlayResult.MissingConsent -> {
-                preferences.setEnabled(id, false)
-                _state.update { it.copy(enabled = false, awaitingConsent = true) }
-                consentRequests.tryEmit(Unit)
+                askNotificationsOnStart = false
+                showConsent()
             }
             is OverlayResult.Failure, is OverlayResult.Unsupported -> {
-                preferences.setEnabled(id, false)
-                _state.update { it.copy(enabled = false, startFailed = true, awaitingConsent = false) }
+                askNotificationsOnStart = false
+                _state.update { it.copy(starting = false, startFailed = true) }
             }
-            OverlayResult.Success -> {
-                maybeAskForNotifications()
-                _state.update {
-                    it.copy(
-                        enabled = true,
-                        awaitingConsent = false,
-                        missingPermission = false,
-                        revoked = false,
-                        startFailed = false,
-                        notificationsBlocked = permissions.current().notificationsEnabled.not(),
-                    )
-                }
-            }
+            OverlayResult.Success -> Unit
         }
     }
 
-    private fun maybeAskForNotifications() {
-        if (askedNotifications) return
-        if (permissions.current().notificationsEnabled) return
-        askedNotifications = true
-        permissions.requestNotifications()
+    private fun showConsent() {
+        _state.update {
+            it.copy(starting = false, awaitingConsent = true, missingPermission = false, revoked = false, startFailed = false)
+        }
+        consentRequests.tryEmit(Unit)
+    }
+}
+
+class FloatingAsaConsentViewModel(private val permissions: OverlayPermissionMonitor) : ViewModel() {
+    private val _result = MutableStateFlow<OverlayPermissionResult?>(null)
+    val result: StateFlow<OverlayPermissionResult?> = _result.asStateFlow()
+    private var requesting = false
+
+    fun requestPermission() {
+        if (requesting || _result.value != null) return
+        requesting = true
+        viewModelScope.launch { _result.value = permissions.requestOverlayPermission() }
     }
 }

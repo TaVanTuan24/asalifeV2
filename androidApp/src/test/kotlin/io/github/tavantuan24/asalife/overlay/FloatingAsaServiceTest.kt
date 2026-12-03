@@ -4,14 +4,22 @@ import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
 import android.view.WindowManager
+import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaEvent
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -35,7 +43,7 @@ class FloatingAsaServiceTest {
         val controller = Robolectric.buildService(FloatingAsaService::class.java, Intent(app, FloatingAsaService::class.java))
             .create()
         controller.startCommand(0, 1)
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitMain { app.floatingAsaHub.state.value.phase == FloatingAsaPhase.SHOWN }
         val windowManager = app.getSystemService(WindowManager::class.java)
         val views = (shadowOf(windowManager) as ShadowWindowManagerImpl).getViews()
         assertTrue(views.isNotEmpty(), "overlay view was not added")
@@ -81,7 +89,6 @@ class FloatingAsaServiceTest {
                 }
             },
             lifecycleOwner = OverlayLifecycleOwner(),
-            onRevoked = {},
             onPlaced = {},
             onTap = {},
             onAction = {},
@@ -99,7 +106,6 @@ class FloatingAsaServiceTest {
             context = app,
             windowManager = windowManager,
             lifecycleOwner = OverlayLifecycleOwner(),
-            onRevoked = {},
             onPlaced = {},
             onTap = {},
             onAction = {},
@@ -119,7 +125,7 @@ class FloatingAsaServiceTest {
     }
 
     @Test
-    fun tapTogglesPanel_greetingOnlyOnOpen() {
+    fun tapTogglesTheIndependentPanel() {
         ShadowSettings.setCanDrawOverlays(true)
         val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
         app.floatingAsaHub.reset()
@@ -128,18 +134,61 @@ class FloatingAsaServiceTest {
         val controller = Robolectric.buildService(FloatingAsaService::class.java, Intent(app, FloatingAsaService::class.java))
             .create()
         controller.startCommand(0, 1)
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitMain { app.floatingAsaHub.state.value.phase == FloatingAsaPhase.SHOWN }
         val service = controller.get()
         service.onBubbleTap()
-        assertTrue(service.host.ui.panelOpen)
-        assertNotNull(service.host.ui.line, "opening greets")
-        service.host.ui.line = null
+        assertTrue(service.host.isPanelOpen())
         service.onBubbleTap()
-        assertFalse(service.host.ui.panelOpen, "a second tap closes the shortcuts")
-        assertNull(service.host.ui.line, "closing does not greet")
+        assertFalse(service.host.isPanelOpen(), "a second tap closes the shortcuts")
         service.onBubbleTap()
-        assertTrue(service.host.ui.panelOpen)
-        assertNotNull(service.host.ui.line)
+        assertTrue(service.host.isPanelOpen())
+        val firstMonitor = assertNotNull(service.appearanceJob)
+        service.onQuickAction(BubbleQuickAction.HIDE)
+        assertFalse(service.host.isPanelOpen())
+        assertFalse(service.host.isAttached())
+        assertTrue(firstMonitor.isCancelled)
+        assertNull(service.appearanceJob)
+        service.onStartCommand(Intent().setAction(OverlayIntents.ACTION_SHOW), 0, 2)
+        assertTrue(service.host.isAttached())
+        assertNotSame(firstMonitor, assertNotNull(service.appearanceJob))
         controller.destroy()
+    }
+
+    @Test
+    fun stopFromThePanel_isPersistedBeforeRestoreCanStartTheServiceAgain() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val app = RuntimeEnvironment.getApplication() as TestAsaLifeApplication
+        app.floatingAsaHub.reset()
+        app.floatingAsaHub.reduce(FloatingAsaEvent.UserEnable)
+        app.floatingAsaHub.reduce(FloatingAsaEvent.ConsentGranted)
+        val controller = Robolectric.buildService(FloatingAsaService::class.java).create()
+        controller.startCommand(0, 1)
+        awaitMain { app.floatingAsaHub.state.value.phase == FloatingAsaPhase.SHOWN }
+        controller.get().onQuickAction(BubbleQuickAction.STOP)
+
+        val stillEnabled = CompletableDeferred<Boolean>()
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            val container = app.ownedContainer
+            container.overlayController.restore()
+            stillEnabled.complete(container.overlayPreferences.read(container.profileRepository.initialize().id).enabled)
+        }
+        awaitMain { stillEnabled.isCompleted }
+        assertFalse(runBlocking { stillEnabled.await() })
+        assertEquals(FloatingAsaPhase.OFF, app.floatingAsaHub.state.value.phase)
+        assertFalse(controller.get().host.isAttached())
+        app.floatingAsaHub.reduce(FloatingAsaEvent.UserEnable)
+        app.floatingAsaHub.reduce(FloatingAsaEvent.ConsentGranted)
+        controller.destroy()
+        assertEquals(FloatingAsaPhase.STARTING, app.floatingAsaHub.state.value.phase)
+    }
+
+    private fun awaitMain(condition: () -> Boolean) {
+        val looper = shadowOf(Looper.getMainLooper())
+        val end = System.nanoTime() + 5_000_000_000L
+        while (!condition() && System.nanoTime() < end) {
+            looper.idle()
+            Thread.sleep(5)
+        }
+        assertTrue(condition(), "overlay did not finish starting")
     }
 }

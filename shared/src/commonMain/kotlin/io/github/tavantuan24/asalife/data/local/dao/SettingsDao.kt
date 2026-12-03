@@ -182,14 +182,11 @@ interface SettingsDao {
     @Query("UPDATE app_settings SET floatingAsaEnabled = :enabled WHERE userId = :userId")
     suspend fun setFloatingAsaEnabled(userId: String, enabled: Boolean)
 
-    @Query(
-        """
-        UPDATE app_settings
-        SET bubbleSize = :size, bubbleXFraction = :xFraction, bubbleYFraction = :yFraction
-        WHERE userId = :userId
-        """,
-    )
-    suspend fun setBubblePlacement(userId: String, size: String, xFraction: Double, yFraction: Double)
+    @Query("UPDATE app_settings SET bubbleSize = :size WHERE userId = :userId")
+    suspend fun setBubbleSize(userId: String, size: String)
+
+    @Query("UPDATE app_settings SET bubbleXFraction = :xFraction, bubbleYFraction = :yFraction WHERE userId = :userId")
+    suspend fun setBubblePosition(userId: String, xFraction: Double, yFraction: Double)
 }
 
 data class FocusRow(
