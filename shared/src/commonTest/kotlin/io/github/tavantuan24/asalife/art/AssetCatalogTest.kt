@@ -62,7 +62,7 @@ class AssetCatalogTest {
         assertEquals(20, items.size)
         assertEquals(items.map { it.id }.toSet().size, 20)
         assertEquals(items.map { it.assetKey }.toSet().size, 20)
-        assertTrue(items.all { it.enabled })
+        assertEquals(setOf("outfit_xanhsm"), items.filter { !it.enabled }.map { it.id }.toSet())
         assertEquals(12, items.count { it.type == ItemType.OUTFIT || it.type == ItemType.ACCESSORY })
         assertEquals(3, items.count { it.type == ItemType.FOOD })
         assertEquals(5, items.count { it.type == ItemType.DECORATION })

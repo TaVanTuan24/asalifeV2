@@ -44,11 +44,11 @@ class CoreSeedTest {
         assertEquals(1, database.walletDao().count())
         assertEquals(4, database.questDao().definitionCount())
         assertEquals(ShopSeeds.all.size, database.shopDao().itemCount())
-        assertEquals(ShopSeeds.all.size, database.shopDao().enabledItemCount())
+        assertEquals(ShopSeeds.all.count { it.enabled }, database.shopDao().enabledItemCount())
         assertEquals(1, database.settingsDao().count())
         assertEquals(1, database.companionDao().count())
         val enabled = database.shopDao().allItems().filter { it.enabled }.map { it.id }.toSet()
-        assertEquals(ShopSeeds.all.size, enabled.size)
+        assertEquals(ShopSeeds.all.count { it.enabled }, enabled.size)
         assertEquals(50L, database.walletDao().balance(profiles.first().id))
     }
 
