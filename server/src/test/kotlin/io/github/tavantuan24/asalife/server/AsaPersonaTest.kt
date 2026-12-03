@@ -65,4 +65,18 @@ class AsaPersonaTest {
         val replaced = moderateAssistantReply("Mình đã cộng xu cho bạn")
         assertTrue(replaced.contains("không cộng xu"))
     }
+
+    @Test
+    fun systemPrompt_allowsLongAnswersWhenAsked() {
+        assertFalse(AsaPersona.system.contains("2 đến 4 câu"))
+        assertTrue(AsaPersona.system.contains("Trả lời bằng tiếng Việt"))
+        assertTrue(AsaPersona.system.contains("xã giao, chào hỏi thì trả lời ngắn"))
+        assertTrue(AsaPersona.system.contains("vài đoạn hoặc danh sách"))
+        assertTrue(AsaPersona.system.contains("800 chữ"))
+        val tone = AsaPersona.toneSystem("GENTLE", null)!!
+        assertFalse(tone.contains("2 đến 4 câu"))
+        assertTrue(tone.contains("Mọi quy tắc về an toàn"))
+        assertTrue(tone.contains("ngắn khi xã giao, đủ ý khi người dùng hỏi dài"))
+    }
+
 }

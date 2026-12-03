@@ -26,7 +26,6 @@ sealed interface SummarizeOutcome {
 
 internal const val SUMMARY_TURNS_MAX = 40
 internal const val SUMMARY_MEMORY_OPS_MAX = 5
-internal const val SUMMARY_MAX_TOKENS = 700
 
 class SummarizeHandler(
     private val limiter: RateLimiter,
@@ -56,7 +55,7 @@ class SummarizeHandler(
             add(LlmTurn("user", transcript.joinToString("\n")))
         }
         val raw = try {
-            provider.complete(turns, SUMMARY_MAX_TOKENS)
+            provider.complete(turns, config.maxTokens)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: ProviderUnconfigured) {

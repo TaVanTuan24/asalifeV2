@@ -58,7 +58,7 @@ class ScheduleHandler(
                         LlmTurn("system", SCHEDULE_PROMPT),
                         LlmTurn("user", text),
                     ),
-                    maxTokens = SCHEDULE_MAX_TOKENS,
+                    maxTokens = config.maxTokens,
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -83,9 +83,6 @@ private const val SCHEDULE_PROMPT =
         "Merge blocks with the same title and times on several days into one event listing all those weekdays."
 
 const val SCHEDULE_TEXT_MAX = 1000
-
-// A whole-week draft (up to 32 events) does not fit the 256-token chat cap.
-const val SCHEDULE_MAX_TOKENS = 2048
 
 internal sealed interface ResolvedSchedule {
     data class Ready(val response: ScheduleInterpretResponse) : ResolvedSchedule
