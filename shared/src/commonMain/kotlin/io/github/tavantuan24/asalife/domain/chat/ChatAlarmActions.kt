@@ -97,8 +97,40 @@ fun resolveChatAlarmAction(
 private fun ChatAlarmAction.Update.changes(): Boolean =
     label != target.label || hour != target.hour || minute != target.minute || weekdays != target.weekdays || enabled != target.enabled
 
-/** The card's text, written by the app from exactly what will be saved. */
-data class ChatActionCard(val title: String, val detail: String)
+/**
+ * The card's text, written by the app from exactly what will be saved. [detail] is the whole
+ * change in one line (read aloud by TalkBack); [time], [previousTime] and [meta] lay it out.
+ */
+data class ChatActionCard(
+    val title: String,
+    val detail: String,
+    val time: String = "",
+    val previousTime: String? = null,
+    val meta: String = "",
+    val kind: Kind = Kind.ALARM,
+    val destructive: Boolean = false,
+) {
+    enum class Kind { ALARM, SCHEDULE }
+}
+
+/** Card parts for one side of a change: the big time and the rest of the line. */
+internal data class CardSide(val time: String, val meta: String) {
+    val line: String get() = "$time · $meta"
+}
+
+/** A before → after card: the old time only when it moved, the old meta only when the time did not. */
+internal fun changeCard(title: String, before: CardSide, after: CardSide, kind: ChatActionCard.Kind): ChatActionCard =
+    ChatActionCard(
+        title = title,
+        detail = "${before.line} → ${after.line}",
+        time = after.time,
+        previousTime = before.time.takeIf { it != after.time },
+        meta = if (before.time == after.time && before.meta != after.meta) "${before.meta} → ${after.meta}" else after.meta,
+        kind = kind,
+    )
+
+internal fun sideCard(title: String, side: CardSide, kind: ChatActionCard.Kind, destructive: Boolean = false): ChatActionCard =
+    ChatActionCard(title, side.line, side.time, null, side.meta, kind, destructive)
 
 fun chatActionCard(action: ChatAction): ChatActionCard = when (action) {
     is ChatAlarmAction -> chatAlarmCard(action)
@@ -106,23 +138,25 @@ fun chatActionCard(action: ChatAction): ChatActionCard = when (action) {
 }
 
 fun chatAlarmCard(action: ChatAlarmAction): ChatActionCard = when (action) {
-    is ChatAlarmAction.Create -> ChatActionCard("Báo thức mới", alarmLine(action.hour, action.minute, action.weekdays, action.label))
+    is ChatAlarmAction.Create -> sideCard("Báo thức mới", alarmSide(action.hour, action.minute, action.weekdays, action.label), ChatActionCard.Kind.ALARM)
     is ChatAlarmAction.Update -> {
         val before = action.target
-        val after = alarmLine(action.hour, action.minute, action.weekdays, action.label)
+        val after = alarmSide(action.hour, action.minute, action.weekdays, action.label)
         val onlySwitch = action.label == before.label && action.hour == before.hour &&
             action.minute == before.minute && action.weekdays == before.weekdays
         when {
-            onlySwitch && action.enabled -> ChatActionCard("Bật báo thức", after)
-            onlySwitch -> ChatActionCard("Tắt báo thức", after)
-            else -> ChatActionCard("Sửa báo thức", "${alarmLine(before.hour, before.minute, before.weekdays, before.label)} → $after")
+            onlySwitch && action.enabled -> sideCard("Bật báo thức", after, ChatActionCard.Kind.ALARM)
+            onlySwitch -> sideCard("Tắt báo thức", after, ChatActionCard.Kind.ALARM)
+            else -> changeCard("Sửa báo thức", alarmSide(before.hour, before.minute, before.weekdays, before.label), after, ChatActionCard.Kind.ALARM)
         }
     }
-    is ChatAlarmAction.Delete -> with(action.target) { ChatActionCard("Xoá báo thức", alarmLine(hour, minute, weekdays, label)) }
+    is ChatAlarmAction.Delete -> with(action.target) {
+        sideCard("Xoá báo thức", alarmSide(hour, minute, weekdays, label), ChatActionCard.Kind.ALARM, destructive = true)
+    }
 }
 
-private fun alarmLine(hour: Int, minute: Int, weekdays: Int, label: String): String =
-    "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} · ${WeekdayMask.shortLabel(weekdays)} · $label"
+private fun alarmSide(hour: Int, minute: Int, weekdays: Int, label: String): CardSide =
+    CardSide("${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}", "${WeekdayMask.shortLabel(weekdays)} · $label")
 
 enum class ChatActionOutcome { SAVED, NEEDS_EXACT_ALARM, LIMIT, GONE, FAILED }
 

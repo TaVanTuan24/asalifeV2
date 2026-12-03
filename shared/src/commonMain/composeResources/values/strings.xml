@@ -617,7 +617,7 @@
     <string name="chat_action_edit">Sửa</string>
     <string name="chat_action_dismiss">Bỏ</string>
     <string name="chat_action_saving">Đang lưu…</string>
-    <string name="chat_action_saved">Đã lưu ✓</string>
+    <string name="chat_action_saved">Đã lưu</string>
     <string name="chat_action_needs_exact">Cần cho phép báo thức đúng giờ trước. Bấm Sửa để mở màn Báo thức nha.</string>
     <string name="chat_action_limit">Đã đủ 10 báo thức rồi. Xoá bớt một cái rồi thử lại nha.</string>
     <string name="chat_action_gone">Báo thức này không còn nữa.</string>
@@ -632,6 +632,9 @@
     <string name="chat_report_hidden">Câu trả lời này đã được ẩn vì bạn đã báo cáo.</string>
     <string name="chat_reported">Đã gửi báo cáo. Cảm ơn bạn!</string>
     <string name="chat_report_failed">Chưa gửi được báo cáo, bạn thử lại nhé.</string>
+    <string name="settings_report_title">Báo cáo câu trả lời của Asa</string>
+    <string name="settings_report_body">Thấy câu trả lời nào không phù hợp, bạn bấm Báo cáo. Câu đó được gửi cho nhà phát triển xem xét và bị ẩn khỏi cuộc trò chuyện.</string>
+    <string name="settings_report_empty">Chưa có câu trả lời nào để báo cáo.</string>
     <string name="chat_memory_undone">Đã bỏ</string>
     <string name="chat_memory_changed">Đã đổi trong Cài đặt</string>
     <string name="asa_memory_title">Asa nhớ gì về bạn</string>
@@ -687,7 +690,7 @@
     <string name="settings_sum_reminder">Nhắc trước: %1$s</string>
     <string name="settings_sum_nudges">Lời nhắn %1$s</string>
     <string name="settings_sum_lock">Hình nền Asa trên màn khóa</string>
-    <string name="settings_sum_data">Asa nhớ gì về bạn, lịch sử trò chuyện</string>
+    <string name="settings_sum_data">Asa nhớ gì về bạn, lịch sử, báo cáo</string>
     <string name="wp6_group_you">Về bạn</string>
     <string name="wp6_group_look">Giao diện</string>
     <string name="wp6_group_asa">Asa</string>
