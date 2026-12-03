@@ -356,6 +356,7 @@ fun AppNavGraph(
                         onConfirm = chatViewModel::confirmAction,
                         onDismiss = chatViewModel::dismissAction,
                         onUndoMemory = chatViewModel::undoMemory,
+                        onReport = chatViewModel::report,
                         onEdit = { id ->
                             when (val action = chatState.lines.firstOrNull { it.id == id }?.action) {
                                 is io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction -> {

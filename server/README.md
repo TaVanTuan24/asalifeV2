@@ -44,6 +44,8 @@ Copy `server/.env.example`. Never commit a real key.
 | `BIND_HOST` | Default `127.0.0.1`. Set `0.0.0.0` only behind a firewall. See the deploy blocker above |
 | `RATE_LIMIT_INSTALL_PER_DAY` | Default `500`. Abuse guard, not a spend cap |
 | `RATE_LIMIT_IP_PER_DAY` | Default `2000` |
+| `ASALIFE_APP_KEY` | Blank by default (no check). When set, every route but `/v1/health` needs it in `X-Asa-Key`, else `401` |
+| `TRUST_PROXY` | `true` behind the local Caddy: the rate limit uses the last `X-Forwarded-For` entry of loopback requests |
 | `ASALIFE_LLM_MAX_TOKENS` | `max_tokens` on every provider call (chat, actions, summarize, schedule). Default `4096`, clipped to `16384`. DeepSeek counts reasoning tokens in it: the old 256-400 caps were used up by reasoning and left `content` null |
 
 There is no token budget. A missing key still serves `/v1/health` and returns `503` from `/v1/chat` so the app can use its scripted replies.
@@ -120,4 +122,27 @@ A gitignored `local.properties` entry overrides that for the emulator:
 asalife.chat.backendUrl=http://10.0.2.2:8080
 ```
 
-`10.0.2.2` is the emulator alias of the host machine. Debug cleartext allows that host and `16.178.123.60`. Release sets the URL empty and blocks cleartext, so release builds stay on the scripted replies until an HTTPS URL exists.
+`10.0.2.2` is the emulator alias of the host machine. Debug cleartext allows that host and `16.178.123.60`.
+
+## Release (Google Play)
+
+Release builds call `https://16-178-123-60.sslip.io` (override with `asalife.chat.releaseUrl`, which must be `https://`). On the EC2 box, Caddy terminates TLS with an automatic Let's Encrypt certificate and proxies to the server on loopback:
+
+```
+# /etc/caddy/Caddyfile
+16-178-123-60.sslip.io {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+The security group must allow TCP 80 and 443. sslip.io resolves the name to the IP in it, so the instance needs an Elastic IP. In `/etc/asalife/chat.env` set `TRUST_PROXY=true` (Caddy writes the real client as the last `X-Forwarded-For` entry; only loopback peers are trusted) and `ASALIFE_APP_KEY`.
+
+`ASALIFE_APP_KEY` must match `asalife.chat.appKey`, which the app build reads from `local.properties` or `-P` (the repo is public, so the key is never committed). The app sends it as `X-Asa-Key`. A build without it gets `401` from a server that has one. The key ships in the APK, so it only stops casual scans of the port; keep the daily limits low.
+
+Reported replies (`POST /v1/chat/report`) are kept in the `chat_reports` table of `DATABASE_PATH` (`/var/lib/asalife/chat.db` on the box). Read them with (`sudo apt install sqlite3` once):
+
+```bash
+sudo sqlite3 /var/lib/asalife/chat.db "SELECT datetime(created_at/1000,'unixepoch'), install_id, reason, content FROM chat_reports ORDER BY id DESC LIMIT 20"
+```
+
+The privacy policy promises deletion within 12 months: `DELETE FROM chat_reports WHERE created_at < (strftime('%s','now','-12 months')*1000)`.

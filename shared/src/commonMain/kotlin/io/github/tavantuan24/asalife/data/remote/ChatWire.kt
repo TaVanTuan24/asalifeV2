@@ -128,6 +128,12 @@ data class DeleteHistoryRequestDto(
     val installId: String,
 )
 
+@Serializable
+data class ReportRequestDto(
+    val installId: String,
+    val content: String,
+)
+
 fun CompanionContext.toDto(): CompanionContextDto = CompanionContextDto(
     displayName = displayName,
     coinBalance = coinBalance,

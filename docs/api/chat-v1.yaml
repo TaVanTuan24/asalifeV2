@@ -12,9 +12,12 @@ info:
     Profile fields are omitted when the user has not filled them. There is no separate profile API.
     Responses are a single JSON body. This API does not stream.
     Request bodies over 64 KiB are rejected with 413 and are not parsed.
-    Do not expose this process to the internet. There is no authentication.
-    Bind loopback, or put a firewall in front, until a later sprint adds auth and TLS.
+    When the server has ASALIFE_APP_KEY set, every route except /v1/health needs the same value in
+    the X-Asa-Key header, or it answers 401 {"error":"unauthorized"}. The key ships in the APK, so it
+    stops casual scans, not a determined caller; rate limits still apply.
 servers:
+  - url: https://16-178-123-60.sslip.io
+    description: Project VPS behind Caddy (TLS); release builds
   - url: http://16.178.123.60:8080
     description: Project VPS (cleartext, debug clients only)
 paths:
@@ -116,6 +119,35 @@ paths:
                 $ref: "#/components/schemas/Error"
         "503":
           description: Provider is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/chat/report:
+    post:
+      operationId: reportReply
+      summary: Save an Asa reply the user reported (Google Play AI-generated content policy)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+      responses:
+        "200":
+          description: Saved for the developer to review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportResponse"
+        "400":
+          description: installId or content is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Daily IP or installId guard
           content:
             application/json:
               schema:
@@ -439,6 +471,24 @@ components:
       properties:
         installId:
           type: string
+    ReportRequest:
+      type: object
+      required: [installId, content]
+      properties:
+        installId:
+          type: string
+        content:
+          type: string
+          description: The reported reply; the server keeps the first 8000 characters
+        reason:
+          type: string
+          maxLength: 200
+    ReportResponse:
+      type: object
+      required: [reported]
+      properties:
+        reported:
+          type: boolean
     DeleteHistoryResponse:
       type: object
       required: [deleted]

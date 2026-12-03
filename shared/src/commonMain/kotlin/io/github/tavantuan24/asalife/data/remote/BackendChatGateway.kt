@@ -56,6 +56,22 @@ class BackendChatGateway(
         }
     }
 
+    /** Sends a reply the user reported (Play AI-content policy); true once the server saved it. */
+    suspend fun report(content: String): Boolean {
+        if (root.isEmpty() || content.isBlank()) return false
+        return try {
+            val response = clientProvider().post("$root/v1/chat/report") {
+                contentType(ContentType.Application.Json)
+                setBody(ReportRequestDto(installId(), content))
+            }
+            response.status.value in 200..299
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun deleteHistory(id: String): Boolean {
         if (root.isEmpty() || id.isBlank()) return false
         return try {

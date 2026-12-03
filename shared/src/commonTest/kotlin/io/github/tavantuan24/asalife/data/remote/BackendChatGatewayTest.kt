@@ -45,6 +45,32 @@ class BackendChatGatewayTest {
     }
 
     @Test
+    fun report_postsReplyWithAppKey() = runTest {
+        var path = ""
+        var key: String? = null
+        var body = ""
+        val client = HttpClient(
+            MockEngine { request ->
+                path = request.url.encodedPath
+                key = request.headers[CHAT_APP_KEY_HEADER]
+                body = (request.body as io.ktor.http.content.TextContent).text
+                respond("""{"reported":true}""", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+            },
+        ) { installChatDefaults(appKey = "k-123") }
+        val gateway = BackendChatGateway(
+            clientProvider = { client },
+            baseUrl = "https://example.test",
+            fallback = ScriptedCompanionChatGateway(ids = { "local" }, clock = { 2L }),
+            installId = { "install-0001" },
+        )
+        assertTrue(gateway.report("câu xấu"))
+        assertEquals("/v1/chat/report", path)
+        assertEquals("k-123", key)
+        assertTrue(body.contains("\"installId\":\"install-0001\""))
+        assertTrue(body.contains("câu xấu"))
+    }
+
+    @Test
     fun postsHistoryFromTheTranscript() = runTest {
         var body = ""
         val client = HttpClient(

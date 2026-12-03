@@ -2,11 +2,19 @@ package io.github.tavantuan24.asalife.data.remote
 
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.header
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
-fun HttpClientConfig<*>.installChatDefaults() {
+const val CHAT_APP_KEY_HEADER = "X-Asa-Key"
+
+/** [appKey] goes on every request; the server refuses requests without it once it has one set. */
+fun HttpClientConfig<*>.installChatDefaults(appKey: String = "") {
+    if (appKey.isNotEmpty()) {
+        defaultRequest { header(CHAT_APP_KEY_HEADER, appKey) }
+    }
     install(ContentNegotiation) {
         json(
             Json {

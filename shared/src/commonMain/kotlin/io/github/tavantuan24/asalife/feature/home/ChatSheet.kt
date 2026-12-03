@@ -117,6 +117,10 @@ import io.github.tavantuan24.asalife.resources.chat_memory_forgot
 import io.github.tavantuan24.asalife.resources.chat_memory_full
 import io.github.tavantuan24.asalife.resources.chat_memory_saved
 import io.github.tavantuan24.asalife.resources.chat_memory_undo
+import io.github.tavantuan24.asalife.resources.chat_report
+import io.github.tavantuan24.asalife.resources.chat_report_failed
+import io.github.tavantuan24.asalife.resources.chat_report_hidden
+import io.github.tavantuan24.asalife.resources.chat_reported
 import io.github.tavantuan24.asalife.resources.chat_memory_undone
 import io.github.tavantuan24.asalife.resources.chat_action_edit
 import io.github.tavantuan24.asalife.resources.chat_action_failed
@@ -474,7 +478,7 @@ private fun StreamBubble(
         ) {
             Column(Modifier.animateContentSize(AsaMotionSpec.spec(motionOn)).padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text(
-                    line.content,
+                    shownText(line),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -569,18 +573,21 @@ private fun StoryBox(
                         val speaking = state.speakingId == last.id
                         Row(verticalAlignment = Alignment.Top) {
                             Text(
-                                last.content,
+                                shownText(last),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = scheme.onSurface,
                                 modifier = Modifier.weight(1f).padding(top = 4.dp).testTag("chat_story_line"),
                             )
-                            SpeakButton(speaking = speaking, onClick = { if (speaking) onStopSpeech() else onSpeak(last.id) })
+                            if (!last.reported()) {
+                                SpeakButton(speaking = speaking, onClick = { if (speaking) onStopSpeech() else onSpeak(last.id) })
+                            }
                         }
                         last.action?.let { action ->
                             ActionCard(last.id, action, state.actionStates[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
                         }
                         MemoryNotes(last.id, state.memoryNotes[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
+                        ReportButton(last, actions)
                     }
                     else -> ChatGreeting()
                 }
@@ -683,6 +690,7 @@ private fun ChatHistory(
                                         ActionCard(line.id, it, state.actionStates[line.id], actions, Modifier.padding(start = 48.dp).widthIn(max = 300.dp))
                                     }
                                     MemoryNotes(line.id, state.memoryNotes[line.id], actions)
+                                    ReportButton(line, actions, Modifier.padding(start = 40.dp))
                                 }
                             }
                         }
@@ -700,6 +708,8 @@ private fun chatNoticeMessage(notice: ChatNotice): String = stringResource(
         ChatNotice.DELETE_FAILED -> Res.string.wp6_delete_remote_failed
         ChatNotice.SEND_FAILED -> Res.string.wp6_send_failed
         ChatNotice.LOCAL_DELETE_FAILED -> Res.string.wp6_delete_local_failed
+        ChatNotice.REPORTED -> Res.string.chat_reported
+        ChatNotice.REPORT_FAILED -> Res.string.chat_report_failed
     },
 )
 
@@ -720,7 +730,28 @@ data class ChatActionCallbacks(
     val onEdit: (String) -> Unit = {},
     /** Bỏ under "Asa đã ghi nhớ": (message id, memory id). */
     val onUndoMemory: (String, String) -> Unit = { _, _ -> },
+    /** Báo cáo under an Asa reply: message id. */
+    val onReport: (String) -> Unit = {},
 )
+
+/** A reply the user reported is kept with empty text; the server drops empty turns from history. */
+internal fun ChatMessage.reported(): Boolean = role == "assistant" && content.isBlank()
+
+@Composable
+private fun shownText(line: ChatMessage): String =
+    if (line.reported()) stringResource(Res.string.chat_report_hidden) else line.content
+
+/** Lets the user flag an AI reply without leaving the app (Google Play AI-generated content policy). */
+@Composable
+private fun ReportButton(line: ChatMessage, actions: ChatActionCallbacks, modifier: Modifier = Modifier) {
+    if (line.role != "assistant" || line.reported()) return
+    TextButton(
+        onClick = { actions.onReport(line.id) },
+        modifier = modifier.heightIn(min = 48.dp).testTag("chat_report"),
+    ) {
+        Text(stringResource(Res.string.chat_report), style = MaterialTheme.typography.labelMedium)
+    }
+}
 
 /** What a reply did to Asa's memory, under the reply; a saved one can be taken back with Bỏ. */
 @Composable
@@ -930,13 +961,13 @@ private fun MessageRow(
             color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         ) {
             Text(
-                text = line.content,
+                text = shownText(line),
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (!mine) {
+        if (!mine && !line.reported()) {
             SpeakButton(speaking = speaking, onClick = { if (speaking) onStopSpeech() else onSpeak(line.id) })
         }
         if (mine) YouAvatar()
