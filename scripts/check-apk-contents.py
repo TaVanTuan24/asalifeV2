@@ -26,7 +26,16 @@ def _androidx_notification_png(lower: str) -> bool:
     in_drawable = folder.startswith("res/drawable") or "/res/drawable" in ("/" + folder)
     if not in_drawable:
         return False
-    return filename.startswith("notification_") or filename.startswith("notify_panel_")
+    return filename.startswith(
+        (
+            "notification_",
+            "notify_panel_",
+            # play-services-base (pulled in by Firebase in release)
+            "common_google_signin_btn_",
+            "common_full_open_on_phone",
+            "googleg_",
+        )
+    )
 
 
 RULE_FILE = Path(__file__).with_name("apk-ignore-assets.txt")
