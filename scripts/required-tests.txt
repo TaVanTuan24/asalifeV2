@@ -1097,3 +1097,8 @@ app io.github.tavantuan24.asalife.Wp6ChatUiTest|failedReply_thenResend_staysOneT
 shared io.github.tavantuan24.asalife.feature.home.ChatSheetInsetsTest|asaChin_isFoundForTallAndShortStages
 shared io.github.tavantuan24.asalife.feature.home.ChatSheetInsetsTest|asaMove_fitsTheHomeStageIntoTheChatArea
 app io.github.tavantuan24.asalife.MotionPassUiTest|coins_countUpToTheNewTotal_andStartAtTheFirstValue
+app io.github.tavantuan24.asalife.LaunchCoverTest|state_waitsForTheFirstFrame_andNeverGoesBack
+app io.github.tavantuan24.asalife.LaunchCoverTest|host_staysUntilAsaIsReady_thenLeaves
+app io.github.tavantuan24.asalife.LaunchCoverTest|slowLoad_offersToGoInFirst
+app io.github.tavantuan24.asalife.LaunchCoverTest|neverStuck_opensTheAppAfterFifteenSeconds
+app io.github.tavantuan24.asalife.LaunchCoverTest|goldens_lightAndDark

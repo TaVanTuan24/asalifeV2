@@ -340,6 +340,14 @@
     <string name="welcome_save_error">Chưa lưu được. Tên bạn nhập vẫn được giữ. Thử lại nhé.</string>
     <string name="welcome_without_name_error">Chưa lưu được bước bắt đầu. Bạn thử lại nhé.</string>
     <string name="startup_loading">Đang mở AsaLife…</string>
+    <string name="launch_cover_brand">AsaLife</string>
+    <string name="launch_cover_waking">Asa đang thức dậy…</string>
+    <string name="launch_cover_slow">Lần đầu mở có thể lâu hơn một chút.</string>
+    <string name="launch_cover_progress">Đang tải Asa</string>
+    <string name="launch_cover_tip_title">Mẹo nhỏ</string>
+    <string name="launch_cover_tip">Chạm vào Asa ở Trang chủ để xem bạn ấy phản ứng nhé.</string>
+    <string name="launch_cover_skip">Vào trước, Asa tới ngay sau</string>
+    <string name="launch_cover_skip_note">Asa sẽ xuất hiện ở Trang chủ ngay khi sẵn sàng.</string>
     <string name="startup_read_error">Chưa đọc được dữ liệu trên máy. Bạn thử lại nhé.</string>
     <string name="startup_retry">Thử mở lại</string>
     <string name="wp3_tab_schedule">Lịch</string>
