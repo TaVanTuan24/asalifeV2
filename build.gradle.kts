@@ -29,6 +29,26 @@ val robolectricJvmArgs = listOf(
     "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
 )
 
+// Robolectric's android-all jars come through Gradle (cached by CI) instead of its own
+// runtime download from Maven Central, which sometimes dropped and failed every test class.
+// One jar per SDK used by @Config / robolectric.properties (26, 33, 36). The names are
+// Robolectric 4.17's own: after a Robolectric bump, an offline run fails until they match.
+// One configuration per jar: in a shared one Gradle would keep only the highest version.
+val robolectricAndroidAll = listOf(
+    "8.0.0_r4-robolectric-r1-i7",
+    "13-robolectric-9030017-i7",
+    "16-robolectric-13921718-i7",
+).map { version ->
+    configurations.create("robolectricAndroidAll-$version") { isTransitive = false }.also {
+        dependencies.add(it.name, "org.robolectric:android-all-instrumented:$version")
+    }
+}
+val robolectricJarsDir = layout.buildDirectory.dir("robolectric-android-all")
+val syncRobolectricJars by tasks.registering(Sync::class) {
+    from(robolectricAndroidAll)
+    into(robolectricJarsDir)
+}
+
 subprojects {
     tasks.withType<Test>().configureEach {
         val selectedZone = providers.gradleProperty("testTz").getOrElse("UTC")
@@ -43,6 +63,11 @@ subprojects {
         systemProperty("asalife.expectedTestTz", selectedZone)
         inputs.property("testTz", selectedZone)
         jvmArgs(robolectricJvmArgs)
+        if (project.path in setOf(":androidApp", ":shared")) {
+            dependsOn(syncRobolectricJars)
+            systemProperty("robolectric.offline", "true")
+            systemProperty("robolectric.dependency.dir", robolectricJarsDir.get().asFile.absolutePath)
+        }
     }
 }
 

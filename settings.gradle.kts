@@ -9,6 +9,8 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // Robolectric's own runtime fetch leaves android-all jars here; reuse them before going online.
+        mavenLocal { content { includeModule("org.robolectric", "android-all-instrumented") } }
         google()
         mavenCentral()
     }
