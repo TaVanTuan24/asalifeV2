@@ -121,6 +121,9 @@ class AppContainer(
     private val timeChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val timeChanges: Flow<Unit> = timeChangeEvents.asSharedFlow()
 
+    /** The launch screen that waits for Live2D Asa; once per process, and only when Live2D can run. */
+    val launchCover: LaunchCoverState by lazy { LaunchCoverState(needed = characterRenderer.isAvailable()) }
+
     fun notifyTimeChanged() {
         timeChangeEvents.tryEmit(Unit)
     }
