@@ -238,8 +238,9 @@ class AlarmRingService : Service() {
                 val sections = container?.takeIf { kind == AsaRingKind.WAKE }?.let {
                     async { withTimeoutOrNull(1_500) { safeSections(briefing, it, alarmId) }.orEmpty() }
                 }
-                briefing.greeting(container, alarmId, ringAt, snoozed, kind)?.let { ringer.speak(listOf(it)) }
-                ringer.speak(sections?.await().orEmpty())
+                val greeting = briefing.greeting(container, alarmId, ringAt, snoozed, kind)
+                // One call, so the chime stays ducked between the greeting, the schedule and the weather.
+                ringer.speak(listOfNotNull(greeting) + sections?.await().orEmpty())
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

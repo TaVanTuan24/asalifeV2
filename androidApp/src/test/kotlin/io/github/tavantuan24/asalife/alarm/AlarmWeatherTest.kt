@@ -45,7 +45,7 @@ class AlarmWeatherTest {
         )
         assertEquals(
             "Hôm nay ở Đà Nẵng có mưa, khoảng 24 đến 32 độ, khả năng mưa 75 phần trăm. " +
-                "Thời tiết dễ chịu, mặc đồ thoải mái là xinh rồi nè. Nhớ mang ô hoặc áo mưa theo nha.",
+                "Thời tiết dễ chịu, cậu mặc gì thoải mái là xinh rồi nè. Cậu nhớ mang ô hoặc áo mưa theo nha.",
             weather.speech("Đà Nẵng", now, now),
         )
         assertNull(weather.speech("Hà Nội", now, now))

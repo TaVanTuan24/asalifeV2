@@ -103,7 +103,8 @@ class VietnameseSpeechText(private val lexicon: Map<String, String>) {
 
 private const val AMI_CLAUSE_LIMIT = 96
 
-fun amiSentences(text: String): List<String> {
+/** [streaming] splits the first sentence early so live speech starts sooner; a clip rendered ahead keeps it whole. */
+fun amiSentences(text: String, streaming: Boolean = true): List<String> {
     val prepared = text.trim().replace(Regex("\\.{3,}"), "…")
     if (prepared.isEmpty()) return emptyList()
     val rough = prepared.split(Regex("(?<=[.!?…])\\s+|\\R+"))
@@ -113,7 +114,8 @@ fun amiSentences(text: String): List<String> {
     for (sentence in rough.ifEmpty { listOf(prepared) }) {
         packed += capClause(sentence)
     }
-    return splitFirstChunkEarly(packed.filter { it.isNotEmpty() }.ifEmpty { listOf(prepared) })
+    val parts = packed.filter { it.isNotEmpty() }.ifEmpty { listOf(prepared) }
+    return if (streaming) splitFirstChunkEarly(parts) else parts
 }
 
 internal const val AMI_FIRST_CHUNK_WORDS = 4
