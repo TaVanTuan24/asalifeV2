@@ -35,8 +35,8 @@ android {
         applicationId = "io.github.tavantuan24.asalife"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         // Cubism Core's AAR also contains 32-bit x86. Package only arm64-v8a
         // and x86_64. Do not add armeabi-v7a. A 32-bit device cannot install
         // this APK, so there is no sprite fallback on that device.
@@ -300,7 +300,7 @@ fun asJavaStringLiteral(value: String): String {
 }
 
 androidComponents {
-    // Debug-only. Release stays versionCode 1 / versionName 0.1.0.
+    // Debug-only. Release keeps its own versionCode / versionName (defaultConfig).
     // The debug keystore and application id are unchanged, so install-over keeps the pack.
     onVariants(selector().withBuildType("debug")) { variant ->
         val sha = gitShortSha()
