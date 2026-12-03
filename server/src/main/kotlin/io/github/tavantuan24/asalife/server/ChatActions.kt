@@ -29,7 +29,7 @@ internal const val ACTION_MAX_TOKENS = 400
  */
 fun actionPrompt(alarms: List<ChatAlarmWire>?, schedule: List<ChatScheduleWire>?): String = buildList {
     add("Asa có thể đề xuất thay đổi giúp người dùng. Asa không tự lưu: ứng dụng hiện thẻ và người dùng bấm Lưu.")
-    add("Khi người dùng nhờ việc đó, trả lời ngắn rồi thêm đúng một khối ở cuối: $OPEN{JSON}$CLOSE")
+    add("Khi người dùng nhờ việc đó, trả lời bằng tiếng Việt cho đủ ý, rồi thêm đúng một khối ở cuối: $OPEN{JSON}$CLOSE")
     if (alarms != null) {
         add("Báo thức. Tạo: {\"type\":\"alarm.create\",\"time\":\"HH:mm\",\"days\":[\"MONDAY\"],\"label\":\"...\"}. days rỗng là báo thức một lần.")
         add("Sửa: {\"type\":\"alarm.update\",\"ref\":\"a1\"} kèm chỉ các trường đổi trong \"time\",\"days\",\"label\",\"enabled\".")
