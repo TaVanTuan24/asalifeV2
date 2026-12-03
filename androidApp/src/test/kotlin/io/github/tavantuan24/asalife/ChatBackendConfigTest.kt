@@ -19,7 +19,7 @@ class ChatBackendConfigTest {
         assertFalse(network.contains("<base-config cleartextTrafficPermitted=\"true\""))
         assertTrue(network.contains("<domain-config cleartextTrafficPermitted=\"true\">"))
         assertTrue(network.contains("10.0.2.2"))
-        assertTrue(network.contains("16.178.123.60"))
+        assertTrue(network.contains("13.237.70.220"))
         assertTrue(debugManifest.contains("android:usesCleartextTraffic=\"false\""))
         assertFalse(manifest.contains("10.0.2.2"))
     }

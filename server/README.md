@@ -92,7 +92,7 @@ curl -sS http://127.0.0.1:8080/v1/health
 
 ## systemd
 
-Example unit for the VPS (`ubuntu@16.178.123.60`, EC2 `ap-southeast-2`). This repo does not provision the instance or its security group. Leave `BIND_HOST` at `127.0.0.1` and tunnel in, or set `BIND_HOST=0.0.0.0` in `/opt/asalife/.env` only after the security group allows a tester IP and not the whole internet.
+Example unit for the VPS (`ubuntu@13.237.70.220`, EC2 `ap-southeast-2`). This repo does not provision the instance or its security group. Leave `BIND_HOST` at `127.0.0.1` and tunnel in, or set `BIND_HOST=0.0.0.0` in `/opt/asalife/.env` only after the security group allows a tester IP and not the whole internet.
 
 ```
 [Unit]
@@ -114,7 +114,7 @@ Copy `server/build/install/server` to `/opt/asalife/server` after `installDist`.
 
 ## Android debug URL
 
-Debug `BuildConfig.CHAT_BACKEND_URL` defaults to `http://16.178.123.60:8080`.
+Debug `BuildConfig.CHAT_BACKEND_URL` defaults to `http://13.237.70.220:8080`.
 
 A gitignored `local.properties` entry overrides that for the emulator:
 
@@ -122,20 +122,20 @@ A gitignored `local.properties` entry overrides that for the emulator:
 asalife.chat.backendUrl=http://10.0.2.2:8080
 ```
 
-`10.0.2.2` is the emulator alias of the host machine. Debug cleartext allows that host and `16.178.123.60`.
+`10.0.2.2` is the emulator alias of the host machine. Debug cleartext allows that host and `13.237.70.220`.
 
 ## Release (Google Play)
 
-Release builds call `https://16-178-123-60.sslip.io` (override with `asalife.chat.releaseUrl`, which must be `https://`). On the EC2 box, Caddy terminates TLS with an automatic Let's Encrypt certificate and proxies to the server on loopback:
+Release builds call `https://13-237-70-220.sslip.io` (override with `asalife.chat.releaseUrl`, which must be `https://`). On the EC2 box, Caddy terminates TLS with an automatic Let's Encrypt certificate and proxies to the server on loopback:
 
 ```
 # /etc/caddy/Caddyfile
-16-178-123-60.sslip.io {
+13-237-70-220.sslip.io {
     reverse_proxy 127.0.0.1:8080
 }
 ```
 
-The security group must allow TCP 80 and 443. sslip.io resolves the name to the IP in it, so the instance needs an Elastic IP. In `/etc/asalife/chat.env` set `TRUST_PROXY=true` (Caddy writes the real client as the last `X-Forwarded-For` entry; only loopback peers are trusted) and `ASALIFE_APP_KEY`.
+The security group must allow TCP 80 and 443. sslip.io resolves the name to the IP in it, so the instance keeps Elastic IP `13.237.70.220` (`eipalloc-0eb4c15eaccdc9804`); a new IP means a new release URL and an app update. In `/etc/asalife/chat.env` set `TRUST_PROXY=true` (Caddy writes the real client as the last `X-Forwarded-For` entry; only loopback peers are trusted) and `ASALIFE_APP_KEY`.
 
 `ASALIFE_APP_KEY` must match `asalife.chat.appKey`, which the app build reads from `local.properties` or `-P` (the repo is public, so the key is never committed). The app sends it as `X-Asa-Key`. A build without it gets `401` from a server that has one. The key ships in the APK, so it only stops casual scans of the port; keep the daily limits low.
 

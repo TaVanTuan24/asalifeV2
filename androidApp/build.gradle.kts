@@ -3,7 +3,7 @@ import java.util.Properties
 import java.util.zip.ZipFile
 
 val chatBackendUrl = resolveChatBackendUrl()
-val chatReleaseUrl = chatSetting("asalife.chat.releaseUrl").ifBlank { "https://16-178-123-60.sslip.io" }
+val chatReleaseUrl = chatSetting("asalife.chat.releaseUrl").ifBlank { "https://13-237-70-220.sslip.io" }
 // The repo is public: the key comes from local.properties or -P, never from git. Blank sends no header.
 val chatAppKey = chatSetting("asalife.chat.appKey")
 check(chatReleaseUrl.startsWith("https://")) { "asalife.chat.releaseUrl must be https:// (release blocks cleartext)" }
@@ -269,7 +269,7 @@ registerApkCheck(
     "assembleRelease",
 )
 
-fun resolveChatBackendUrl(): String = chatSetting("asalife.chat.backendUrl").ifBlank { "http://16.178.123.60:8080" }
+fun resolveChatBackendUrl(): String = chatSetting("asalife.chat.backendUrl").ifBlank { "http://13.237.70.220:8080" }
 
 /** local.properties first, then a -P / gradle.properties value; blank when neither sets it. */
 fun chatSetting(name: String): String {

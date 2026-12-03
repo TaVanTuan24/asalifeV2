@@ -16,9 +16,9 @@ info:
     the X-Asa-Key header, or it answers 401 {"error":"unauthorized"}. The key ships in the APK, so it
     stops casual scans, not a determined caller; rate limits still apply.
 servers:
-  - url: https://16-178-123-60.sslip.io
+  - url: https://13-237-70-220.sslip.io
     description: Project VPS behind Caddy (TLS); release builds
-  - url: http://16.178.123.60:8080
+  - url: http://13.237.70.220:8080
     description: Project VPS (cleartext, debug clients only)
 paths:
   /v1/health:
