@@ -67,6 +67,51 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun report_sendsReplyThenHidesIt() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            val sent = mutableListOf<String>()
+            val viewModel = model(history, CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "câu xấu", 2L))), reportRemote = { sent += it; true })
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            viewModel.report("a1")
+            advanceUntilIdle()
+            assertEquals(listOf("câu xấu"), sent)
+            assertEquals("", viewModel.state.value.lines.single { it.id == "a1" }.content)
+            assertEquals("", history.lines().single { it.id == "a1" }.content)
+            assertEquals(ChatNotice.REPORTED, viewModel.state.value.notice)
+            // A hidden line cannot be reported again.
+            viewModel.report("a1")
+            advanceUntilIdle()
+            assertEquals(1, sent.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun report_failureKeepsTheReply() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val history = MemoryChatHistoryStore(newId = { "install-0001" })
+            val viewModel = model(history, CountingGateway(ChatResult.Success(ChatMessage("a1", "assistant", "câu xấu", 2L))), reportRemote = { false })
+            advanceUntilIdle()
+            viewModel.onDraftChange("chào")
+            viewModel.send()
+            advanceUntilIdle()
+            viewModel.report("a1")
+            advanceUntilIdle()
+            assertEquals("câu xấu", history.lines().single { it.id == "a1" }.content)
+            assertEquals(ChatNotice.REPORT_FAILED, viewModel.state.value.notice)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun failedReply_offersRetryWithoutOfflineText() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
@@ -1290,6 +1335,7 @@ class ChatViewModelTest {
         contextLoader: ChatContextLoader? = null,
         onStop: () -> Unit = {},
         speech: SpeechEngine? = null,
+        reportRemote: suspend (String) -> Boolean = { false },
     ): ChatViewModel {
         var next = 0
         return ChatViewModel(
@@ -1302,6 +1348,7 @@ class ChatViewModelTest {
             },
             deleteRemote = deleteRemote,
             onlineAvailable = onlineAvailable,
+            reportRemote = reportRemote,
             ids = {
                 next += 1
                 "id-$next"

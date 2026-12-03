@@ -22,9 +22,10 @@ fun main() {
     )
     val schedule = ScheduleHandler(limiter, provider, config)
     val summarize = SummarizeHandler(limiter, provider, config)
+    val reports = ReportHandler(database, limiter)
     warnIfExposed(config)
     embeddedServer(Netty, port = config.port, host = config.bindHost) {
-        installChat(handler, config.providerConfigured, schedule, summarize)
+        installChat(handler, config.providerConfigured, schedule, summarize, reports, config.appKey, config.trustProxy)
     }.start(wait = true)
 }
 

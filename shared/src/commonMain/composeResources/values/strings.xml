@@ -628,6 +628,10 @@
     <string name="chat_memory_forgot">Asa đã quên: %1$s</string>
     <string name="chat_memory_full">Asa đã nhớ đủ 30 điều. Xóa bớt trong Cài đặt để Asa nhớ thêm.</string>
     <string name="chat_memory_undo">Bỏ</string>
+    <string name="chat_report">Báo cáo</string>
+    <string name="chat_report_hidden">Câu trả lời này đã được ẩn vì bạn đã báo cáo.</string>
+    <string name="chat_reported">Đã gửi báo cáo. Cảm ơn bạn!</string>
+    <string name="chat_report_failed">Chưa gửi được báo cáo, bạn thử lại nhé.</string>
     <string name="chat_memory_undone">Đã bỏ</string>
     <string name="chat_memory_changed">Đã đổi trong Cài đặt</string>
     <string name="asa_memory_title">Asa nhớ gì về bạn</string>

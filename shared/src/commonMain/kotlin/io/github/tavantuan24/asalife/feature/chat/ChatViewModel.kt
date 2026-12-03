@@ -59,6 +59,8 @@ class ChatViewModel(
     private val memory: ChatMemoryStore? = null,
     /** Folds old lines into the kept summary after online replies; null where chat keeps no summary. */
     private val summarizer: ChatSummarizer? = null,
+    /** Sends a reported reply to the server; false where no server is configured. */
+    private val reportRemote: suspend (String) -> Boolean = { false },
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         ChatPanelState(
@@ -256,8 +258,40 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * Reports one of Asa's replies. Once the server has it, the line is kept with empty text, which
+     * the sheet shows as hidden and the server drops from history.
+     */
+    fun report(messageId: String) {
+        val line = _state.value.lines.firstOrNull { it.id == messageId && it.role == "assistant" && it.content.isNotBlank() } ?: return
+        viewModelScope.launch {
+            val sent = try {
+                reportRemote(line.content)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!sent) {
+                _state.update { it.copy(notice = ChatNotice.REPORT_FAILED) }
+                return@launch
+            }
+            val hidden = line.copy(content = "", action = null, memory = emptyList())
+            try {
+                history.replaceLine(line.id, hidden)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // shortcut: a failed save hides the line for this session only; it shows again after a restart.
+            }
+            _state.update { state ->
+                state.copy(lines = state.lines.map { if (it.id == line.id) hidden else it }, notice = ChatNotice.REPORTED)
+            }
+        }
+    }
+
     fun speak(messageId: String) {
-        val line = _state.value.lines.find { it.id == messageId && it.role == "assistant" } ?: return
+        val line = _state.value.lines.find { it.id == messageId && it.role == "assistant" && it.content.isNotBlank() } ?: return
         readAloud(line)
     }
 

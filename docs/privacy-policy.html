@@ -311,7 +311,7 @@
         <div class="hero clay">
           <img src="asa.png" alt="Asa, nhân vật của AsaLife">
           <div>
-            <span class="updated">Cập nhật <time datetime="2026-12-02">02/12/2026</time></span>
+            <span class="updated">Cập nhật <time datetime="2026-12-03">03/12/2026</time></span>
             <h1>Chính sách quyền riêng tư của AsaLife</h1>
             <p>Chính sách này áp dụng cho ứng dụng AsaLife dành cho Android được phát hành qua Google Play. Nhà phát triển AsaLife tiếp nhận các câu hỏi về dữ liệu qua email ở cuối trang.</p>
           </div>
@@ -326,11 +326,13 @@
       <section class="card clay">
         <h2><span class="num" aria-hidden="true">1</span>Dữ liệu lưu trên thiết bị</h2>
         <p>AsaLife lưu hồ sơ do bạn nhập, lịch, báo thức, cài đặt, tiến độ, lịch sử trò chuyện và những điều Asa ghi nhớ về bạn trong vùng lưu trữ riêng của ứng dụng. Những dữ liệu này giúp AsaLife hiển thị lịch, lập báo thức, lưu tiến độ và ghi nhớ các lựa chọn của bạn. Hồ sơ có thể gồm tên gọi, tuổi, giới tính, nghề nghiệp và ghi chú về lịch làm việc, tùy thông tin bạn chọn cung cấp.</p>
-        <p>Bản phát hành trên Google Play không yêu cầu tài khoản AsaLife và không gửi tin nhắn đến máy chủ AsaLife. AsaLife không dùng dữ liệu cá nhân để quảng cáo hoặc bán dữ liệu cá nhân.</p>
+        <p>AsaLife không yêu cầu tài khoản. Tin nhắn trò chuyện được gửi lên máy chủ AsaLife để Asa trả lời, như mô tả ở mục 2. AsaLife không dùng dữ liệu cá nhân để quảng cáo hoặc bán dữ liệu cá nhân.</p>
       </section>
 
       <section class="card clay">
         <h2><span class="num" aria-hidden="true">2</span>Kết nối mạng và dịch vụ bên ngoài</h2>
+        <p><strong>Trò chuyện với Asa.</strong> Khi bạn nhắn cho Asa, AsaLife gửi qua HTTPS tới máy chủ AsaLife (Amazon Web Services, khu vực Sydney, Úc): tin nhắn của bạn, các lượt trò chuyện gần đây, bản tóm tắt và những điều Asa ghi nhớ, tên gọi, số xu, giờ địa phương, tóm tắt việc hôm nay, tính cách Asa bạn chọn, và danh sách báo thức, lịch tuần để Asa có thể đề xuất thay đổi. Giới tính, tuổi, nghề nghiệp và ghi chú lịch chỉ được gửi khi bạn bật <em>Kèm thông tin thêm từ hồ sơ</em>. Máy chủ chuyển nội dung này tới dịch vụ AI W&amp;B Inference (Weights &amp; Biases, Hoa Kỳ) để tạo câu trả lời, rồi trả câu trả lời về máy bạn. Máy chủ AsaLife không lưu nội dung trò chuyện; nó chỉ đếm số lượt theo mã cài đặt ngẫu nhiên và địa chỉ IP trong ngày để chống lạm dụng. Việc W&amp;B xử lý dữ liệu theo <a href="https://wandb.ai/site/privacy">chính sách của Weights &amp; Biases</a>.</p>
+        <p><strong>Báo cáo câu trả lời.</strong> Khi bạn bấm <em>Báo cáo</em> dưới một câu trả lời của Asa, AsaLife gửi câu trả lời đó cùng mã cài đặt lên máy chủ AsaLife. Nhà phát triển lưu báo cáo để xem lại và cải thiện Asa, và xóa sau tối đa 12 tháng.</p>
         <p><strong>Dự báo thời tiết.</strong> Khi bạn nhập thành phố để nghe dự báo kèm báo thức, AsaLife gửi tên thành phố cho Open‑Meteo để tìm địa điểm rồi gửi tọa độ của địa điểm đó để lấy dự báo. Tọa độ đến từ kết quả tìm thành phố, và AsaLife không yêu cầu quyền truy cập vị trí thiết bị. Theo chính sách của Open‑Meteo, dịch vụ có thể ghi nhật ký kỹ thuật chứa địa chỉ IP hoặc tọa độ và xóa nhật ký máy chủ sau 90 ngày. <a href="https://open-meteo.com/en/terms">Chính sách của Open‑Meteo</a>.</p>
         <p><strong>Gói giọng Ami.</strong> Khi bạn yêu cầu tải gói giọng, AsaLife kết nối tới Google Drive để tải tệp. Google có thể nhận thông tin về yêu cầu tải và kết nối như địa chỉ IP. Giọng Ami xử lý văn bản trên thiết bị sau khi cài gói. <a href="https://policies.google.com/privacy?hl=vi">Chính sách quyền riêng tư của Google</a>.</p>
         <p><strong>Giọng hệ thống.</strong> Khi bạn dùng giọng hệ thống hoặc AsaLife chuyển sang giọng này vì Ami chưa sẵn sàng, văn bản cần đọc được chuyển cho bộ máy đọc của Android. Việc xử lý phụ thuộc vào bộ máy đọc bạn sử dụng và cài đặt của nó.</p>
@@ -339,7 +341,7 @@
       <section class="card clay">
         <h2><span class="num" aria-hidden="true">3</span>Sao lưu và bảo vệ dữ liệu</h2>
         <p>Nếu bạn bật sao lưu Android, Android có thể đưa cơ sở dữ liệu AsaLife vào bản sao lưu của tài khoản Google. Android có thể khôi phục dữ liệu khi bạn cài lại ứng dụng hoặc chuyển sang thiết bị khác. Bạn quản lý sao lưu và khôi phục trong cài đặt Android. <a href="https://developer.android.com/identity/data/autobackup">Cách Android Auto Backup xử lý dữ liệu</a>.</p>
-        <p>AsaLife lưu dữ liệu ứng dụng trong vùng lưu trữ riêng do Android bảo vệ, dùng HTTPS cho yêu cầu dự báo và tải gói giọng, đồng thời chặn lưu lượng HTTP không mã hóa trong bản phát hành.</p>
+        <p>AsaLife lưu dữ liệu ứng dụng trong vùng lưu trữ riêng do Android bảo vệ, dùng HTTPS cho trò chuyện, yêu cầu dự báo và tải gói giọng, đồng thời chặn lưu lượng HTTP không mã hóa trong bản phát hành.</p>
       </section>
 
       <section class="card clay">
@@ -366,7 +368,7 @@
         <div class="hero clay">
           <img src="asa.png" alt="Asa, the AsaLife character">
           <div>
-            <span class="updated">Updated <time datetime="2026-12-02">2 December 2026</time></span>
+            <span class="updated">Updated <time datetime="2026-12-03">3 December 2026</time></span>
             <h1>AsaLife Privacy Policy</h1>
             <p>This policy applies to AsaLife for Android distributed through Google Play. You can contact the AsaLife developer about your data using the email address at the end of this page.</p>
           </div>
@@ -381,11 +383,13 @@
       <section class="card clay">
         <h2><span class="num" aria-hidden="true">1</span>Data stored on your device</h2>
         <p>AsaLife keeps the profile you enter, schedules, alarms, settings, progress, chat history, and the things Asa remembers about you in the app’s private storage. AsaLife uses this data to show your schedule, set alarms, save your progress, and remember your preferences. Your profile can include your preferred name, age, gender, occupation, and work schedule notes, depending on what you choose to provide.</p>
-        <p>The Google Play release does not require an AsaLife account or send chat messages to an AsaLife server. AsaLife does not use personal data for advertising or sell it.</p>
+        <p>AsaLife does not require an account. Chat messages are sent to the AsaLife server so Asa can reply, as described in section 2. AsaLife does not use personal data for advertising or sell it.</p>
       </section>
 
       <section class="card clay">
         <h2><span class="num" aria-hidden="true">2</span>Network connections and external services</h2>
+        <p><strong>Chatting with Asa.</strong> When you message Asa, AsaLife sends over HTTPS to the AsaLife server (Amazon Web Services, Sydney region, Australia): your message, recent chat turns, the summary and what Asa remembers, your preferred name, coin balance, local time, today’s task summary, the Asa personality you chose, and your alarm and weekly schedule lists so Asa can suggest changes. Gender, age, occupation and work schedule notes are sent only when you turn on <em>Kèm thông tin thêm từ hồ sơ</em> (include extra profile details). The server passes this content to the W&amp;B Inference AI service (Weights &amp; Biases, United States) to generate the reply and returns the reply to your device. The AsaLife server does not store chat content; it only counts requests per random install ID and IP address per day to prevent abuse. W&amp;B handles data under <a href="https://wandb.ai/site/privacy">Weights &amp; Biases’ privacy policy</a>.</p>
+        <p><strong>Reporting a reply.</strong> When you tap <em>Báo cáo</em> (Report) under one of Asa’s replies, AsaLife sends that reply and your install ID to the AsaLife server. The developer keeps reports to review and improve Asa, and deletes them within 12 months.</p>
         <p><strong>Weather forecasts.</strong> When you enter a city to hear a forecast with your alarm, AsaLife sends the city name to Open‑Meteo to find the location, then sends the coordinates of that location to retrieve the forecast. The coordinates come from the city lookup, and AsaLife does not request access to your device’s location. Open‑Meteo says its technical logs may contain IP addresses or coordinates and that it deletes server logs after 90 days. <a href="https://open-meteo.com/en/terms">Open‑Meteo’s privacy policy</a>.</p>
         <p><strong>Ami voice pack.</strong> When you choose to download the voice pack, AsaLife connects to Google Drive to download the files. Google may receive download and connection information such as your IP address. Ami processes text on your device once the voice pack is installed. <a href="https://policies.google.com/privacy?hl=en">Google’s Privacy Policy</a>.</p>
         <p><strong>System voice.</strong> When you use the system voice, or AsaLife falls back to it because Ami is unavailable, AsaLife passes the text to the Android text-to-speech engine. How it handles the text depends on the engine you use and its settings.</p>
@@ -394,7 +398,7 @@
       <section class="card clay">
         <h2><span class="num" aria-hidden="true">3</span>Backups and data protection</h2>
         <p>If Android backup is enabled, Android can include the AsaLife database in your Google Account backup. Android can restore the data when you reinstall the app or move to another device. You can manage backup and restore in Android settings. <a href="https://developer.android.com/identity/data/autobackup">How Android Auto Backup handles data</a>.</p>
-        <p>AsaLife keeps app data in private storage protected by Android and uses HTTPS for weather requests and voice pack downloads. The release blocks unencrypted HTTP traffic.</p>
+        <p>AsaLife keeps app data in private storage protected by Android and uses HTTPS for chat, weather requests and voice pack downloads. The release blocks unencrypted HTTP traffic.</p>
       </section>
 
       <section class="card clay">

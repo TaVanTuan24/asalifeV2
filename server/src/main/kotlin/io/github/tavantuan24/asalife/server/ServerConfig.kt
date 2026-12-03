@@ -11,6 +11,10 @@ data class ServerConfig(
     val ipLimitPerDay: Int,
     val maxMessageChars: Int,
     val maxTokens: Int = DEFAULT_MAX_TOKENS,
+    /** Shared key the app sends in [APP_KEY_HEADER]; blank leaves every route open. */
+    val appKey: String = "",
+    /** Behind a local reverse proxy (Caddy), take the client IP from X-Forwarded-For. */
+    val trustProxy: Boolean = false,
 ) {
     val providerConfigured: Boolean get() = providerApiKey.isNotBlank()
 
@@ -48,6 +52,8 @@ data class ServerConfig(
                 ipLimitPerDay = env["RATE_LIMIT_IP_PER_DAY"]?.toIntOrNull()?.coerceAtLeast(1) ?: 2000,
                 maxMessageChars = 2_000,
                 maxTokens = resolvedMaxTokens(requested),
+                appKey = env["ASALIFE_APP_KEY"]?.trim().orEmpty(),
+                trustProxy = env["TRUST_PROXY"]?.trim().equals("true", ignoreCase = true),
             )
         }
     }

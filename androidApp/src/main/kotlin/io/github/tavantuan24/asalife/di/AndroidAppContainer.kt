@@ -166,7 +166,7 @@ class AndroidAppContainer(
         context.applicationContext,
         showSourceField = BuildConfig.DEBUG,
     )
-    private val chatClients = AndroidChatClients()
+    private val chatClients = AndroidChatClients(BuildConfig.CHAT_APP_KEY)
     val chatHistoryStore = RoomChatHistoryStore(
         database = database,
         userId = { profileRepository.initialize().id },
@@ -293,6 +293,7 @@ class AndroidAppContainer(
                 gateway = companionChatGateway,
                 speech = speechEngine,
                 deleteRemote = deleteRemoteOverride ?: backendChat::deleteHistory,
+                reportRemote = backendChat::report,
                 onlineAvailable = chatOnlineAvailable,
                 actions = ChatActionApplier(
                     alarmRepository,

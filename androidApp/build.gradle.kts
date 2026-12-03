@@ -3,6 +3,10 @@ import java.util.Properties
 import java.util.zip.ZipFile
 
 val chatBackendUrl = resolveChatBackendUrl()
+val chatReleaseUrl = chatSetting("asalife.chat.releaseUrl").ifBlank { "https://13-237-70-220.sslip.io" }
+// The repo is public: the key comes from local.properties or -P, never from git. Blank sends no header.
+val chatAppKey = chatSetting("asalife.chat.appKey")
+check(chatReleaseUrl.startsWith("https://")) { "asalife.chat.releaseUrl must be https:// (release blocks cleartext)" }
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -44,6 +48,7 @@ android {
         val preferAsa = providers.gradleProperty("asalife.live2d.preferAsa").orNull != "false"
         buildConfigField("boolean", "LIVE2D_ENABLED", live2dEnabled.toString())
         buildConfigField("boolean", "LIVE2D_PREFER_ASA", preferAsa.toString())
+        buildConfigField("String", "CHAT_APP_KEY", asJavaStringLiteral(chatAppKey))
     }
 
     // One APK per ABI: libonnxruntime.so alone is ~33 MiB (arm64) / ~39 MiB (x86_64).
@@ -72,7 +77,7 @@ android {
             buildConfigField("String", "CHAT_BACKEND_URL", asJavaStringLiteral(chatBackendUrl))
         }
         release {
-            buildConfigField("String", "CHAT_BACKEND_URL", "\"\"")
+            buildConfigField("String", "CHAT_BACKEND_URL", asJavaStringLiteral(chatReleaseUrl))
         }
     }
 
@@ -275,15 +280,18 @@ registerApkCheck(
     "assembleRelease",
 )
 
-fun resolveChatBackendUrl(): String {
+fun resolveChatBackendUrl(): String = chatSetting("asalife.chat.backendUrl").ifBlank { "http://13.237.70.220:8080" }
+
+/** local.properties first, then a -P / gradle.properties value; blank when neither sets it. */
+fun chatSetting(name: String): String {
     val local = Properties()
     val localFile = rootProject.file("local.properties")
     if (localFile.isFile) {
         localFile.inputStream().use { local.load(it) }
     }
-    val fromLocal = local.getProperty("asalife.chat.backendUrl")?.trim().orEmpty()
-    val fromGradle = providers.gradleProperty("asalife.chat.backendUrl").orNull?.trim().orEmpty()
-    return fromLocal.ifBlank { fromGradle }.ifBlank { "http://16.178.123.60:8080" }
+    val fromLocal = local.getProperty(name)?.trim().orEmpty()
+    val fromGradle = providers.gradleProperty(name).orNull?.trim().orEmpty()
+    return fromLocal.ifBlank { fromGradle }
 }
 
 fun asJavaStringLiteral(value: String): String {

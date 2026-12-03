@@ -44,4 +44,6 @@ enum class ChatNotice {
     DELETE_FAILED,
     SEND_FAILED,
     LOCAL_DELETE_FAILED,
+    REPORTED,
+    REPORT_FAILED,
 }
