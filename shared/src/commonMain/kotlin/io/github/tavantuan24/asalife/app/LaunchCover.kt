@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife.app
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The screen shown from app start until Home's Live2D Asa has drawn her first frame, so she
- * never pops in late. Lives in [AppContainer] so it shows once per process.
+ * never pops in late.
  */
 @Stable
 class LaunchCoverState(needed: Boolean) {
@@ -95,10 +96,16 @@ class LaunchCoverState(needed: Boolean) {
 @Composable
 fun LaunchCoverHost(state: LaunchCoverState) {
     val motionOn = rememberMotionOn()
+    // Asa already loaded (a kept stage): the cover goes in the first frames, so no fade to flash.
+    var fade by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(QUICK_READY_MS)
+        fade = true
+    }
     AnimatedVisibility(
         visible = state.showing,
         enter = EnterTransition.None,
-        exit = fadeOut(AsaMotionSpec.spec(motionOn, AsaMotionSpec.GENTLE)),
+        exit = if (fade && motionOn) fadeOut(AsaMotionSpec.spec(true, AsaMotionSpec.GENTLE)) else ExitTransition.None,
     ) {
         LaunchCover(progress = state.progress, onSkip = state::dismiss)
     }
@@ -264,3 +271,4 @@ private fun ProgressBar(progress: Int) {
 
 private const val SLOW_MS = 6_000L
 private const val GIVE_UP_MS = 15_000L
+private const val QUICK_READY_MS = 400L

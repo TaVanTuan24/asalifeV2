@@ -109,6 +109,11 @@ fun AppNavGraph(
     var pendingAlias by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val rootLifecycle = backStackEntry?.lifecycle ?: LocalLifecycleOwner.current.lifecycle
     val rootState by rootLifecycle.currentStateAsState()
+    // Every new activity starts Home's Live2D again unless its stage was kept; a kept stage
+    // reports ready on the first frame, so the cover then leaves at once.
+    val launchCover = androidx.compose.runtime.remember(container) {
+        LaunchCoverState(needed = container.characterRenderer.isAvailable())
+    }
     // Outfit changed in Cửa hàng while Live2D shows on Home: its model loads in a pop-up over everything.
     var outfitLoad by androidx.compose.runtime.remember { mutableStateOf<io.github.tavantuan24.asalife.feature.corner.OutfitLoad?>(null) }
     Wp3Owners(container, navController, destination)
@@ -154,7 +159,7 @@ fun AppNavGraph(
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         // TalkBack stays on the launch screen until the app under it is ready.
-        modifier = if (container.launchCover.showing) Modifier.clearAndSetSemantics { } else Modifier,
+        modifier = if (launchCover.showing) Modifier.clearAndSetSemantics { } else Modifier,
         bottomBar = {
             if (selectedTab != null) {
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
@@ -179,7 +184,7 @@ fun AppNavGraph(
                 var routed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(startDestination) {
                     // A read error needs its Thử lại button, not the launch screen over it.
-                    if (startDestination == StartDestination.Error) container.launchCover.dismiss()
+                    if (startDestination == StartDestination.Error) launchCover.dismiss()
                     if (routed) return@LaunchedEffect
                     if (startDestination != StartDestination.Home && startDestination != StartDestination.Onboarding) return@LaunchedEffect
                     routed = true
@@ -289,7 +294,6 @@ fun AppNavGraph(
                 val live2dAvailable = androidx.compose.runtime.remember(container) {
                     container.characterRenderer.isAvailable()
                 }
-                val launchCover = container.launchCover
                 var live2dOnHome by androidx.compose.runtime.remember { mutableStateOf(false) }
                 val homeLoaded = state is io.github.tavantuan24.asalife.feature.home.HomeUiState.Content
                 val homeFailed = state is io.github.tavantuan24.asalife.feature.home.HomeUiState.Error
@@ -705,7 +709,6 @@ fun AppNavGraph(
             },
         )
     }
-    val launchCover = container.launchCover
     // Only Home waits for Asa; a first screen anywhere else (welcome, a deep link) shows at once.
     LaunchedEffect(destination, launchCover.showing) {
         if (destination != null && !destination.hasRoute<Startup>() && !destination.hasRoute<Home>()) launchCover.dismiss()
