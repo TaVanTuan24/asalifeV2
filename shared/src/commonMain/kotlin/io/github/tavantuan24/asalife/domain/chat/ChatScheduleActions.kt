@@ -88,19 +88,21 @@ fun resolveChatScheduleAction(
 }
 
 fun chatScheduleCard(action: ChatScheduleAction): ChatActionCard = when (action) {
-    is ChatScheduleAction.Add -> ChatActionCard("Thêm vào lịch", blockLine(action.block))
-    is ChatScheduleAction.Update -> ChatActionCard("Sửa lịch", "${blockLine(action.target.interval)} → ${blockLine(action.block)}")
-    is ChatScheduleAction.Delete -> ChatActionCard("Xoá khỏi lịch", blockLine(action.target.interval))
+    is ChatScheduleAction.Add -> sideCard("Thêm vào lịch", blockSide(action.block), ChatActionCard.Kind.SCHEDULE)
+    is ChatScheduleAction.Update -> changeCard("Sửa lịch", blockSide(action.target.interval), blockSide(action.block), ChatActionCard.Kind.SCHEDULE)
+    is ChatScheduleAction.Delete -> sideCard("Xoá khỏi lịch", blockSide(action.target.interval), ChatActionCard.Kind.SCHEDULE, destructive = true)
     is ChatScheduleAction.Skip -> with(action.target.interval) {
         val day = WeekdayMask.shortLabel(ScheduleWeekday.fromIso(action.date.dayOfWeek).bit)
         val date = "${action.date.day.toString().padStart(2, '0')}/${action.date.monthNumber.toString().padStart(2, '0')}"
-        ChatActionCard("Nghỉ một buổi", "$day $date · ${formatMinute(startMinute)}–${formatMinute(endMinute)} · $title")
+        val range = "${formatMinute(startMinute)}–${formatMinute(endMinute)}"
+        ChatActionCard("Nghỉ một buổi", "$day $date · $range · $title", range, null, "$day $date · $title", ChatActionCard.Kind.SCHEDULE)
     }
 }
 
-private fun blockLine(block: ScheduleInterval): String =
-    "${formatMinute(block.startMinute)}–${formatMinute(block.endMinute)} · ${WeekdayMask.shortLabel(block.weekdaysMask)} · " +
-        "${block.title} (${categoryName(block.category)})"
+private fun blockSide(block: ScheduleInterval): CardSide = CardSide(
+    "${formatMinute(block.startMinute)}–${formatMinute(block.endMinute)}",
+    "${WeekdayMask.shortLabel(block.weekdaysMask)} · ${block.title} (${categoryName(block.category)})",
+)
 
 private fun categoryName(category: ScheduleCategory): String = when (category) {
     ScheduleCategory.WORK -> "Công việc"

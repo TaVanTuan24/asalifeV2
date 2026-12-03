@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.home
 
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -247,5 +248,31 @@ class ChatSheetInsetsTest {
         assertEquals(550f - 1032f, move.dy, 0.01f)
         // Nothing measured yet: Asa stays where she is.
         assertEquals(ChatFigureMove.None, figure.moveInto(androidx.compose.ui.geometry.Rect.Zero, area))
+    }
+
+    @Test
+    fun asaArea_staysTheTallestStageWhenTheKeyboardOpens() {
+        val figure = ChatAsaFigure.Live2D
+        // Keyboard closed: stage 1080 wide from y=180 to 1500. Chin at 180 + 0.16 * 1320 = 391.2.
+        val open = androidx.compose.ui.geometry.Rect(0f, 180f, 1080f, 1500f)
+        val typing = androidx.compose.ui.geometry.Rect(0f, 180f, 1080f, 620f)
+        val tallest = tallestStage(tallestStage(null, open), typing)
+        assertEquals(open, tallest, "a shorter stage does not replace the tallest")
+        assertEquals(open, chatAsaArea(tallest, typing, figure, faceRoom = 66f), "the face clears the box: keep her size")
+        // A box reaching up to y=400 would cover her chin: same size, moved up until the chin is 66 above it.
+        val squeezed = androidx.compose.ui.geometry.Rect(0f, 180f, 1080f, 400f)
+        assertEquals(open.translate(0f, 400f - 66f - (180f + figure.chinY(1080f, 1320f))), chatAsaArea(tallest, squeezed, figure, faceRoom = 66f))
+        // Rotation (new width) starts over.
+        val wide = androidx.compose.ui.geometry.Rect(0f, 120f, 2400f, 700f)
+        assertEquals(wide, tallestStage(tallest, wide))
+        assertEquals(wide, chatAsaArea(tallest, wide, figure, faceRoom = 66f))
+    }
+
+    @Test
+    fun storyBox_capLeavesRoomForTheComposerAndGrowsForACard() {
+        assertEquals(220.dp, storyBoxMax(840.dp, hasCard = false))
+        assertEquals(320.dp, storyBoxMax(840.dp, hasCard = true))
+        assertEquals(276.dp, storyBoxMax(500.dp, hasCard = true), "keyboard up: what is left")
+        assertEquals(120.dp, storyBoxMax(300.dp, hasCard = true), "never below the floor")
     }
 }

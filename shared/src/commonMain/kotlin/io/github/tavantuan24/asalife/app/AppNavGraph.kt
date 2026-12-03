@@ -386,7 +386,6 @@ fun AppNavGraph(
                         onConfirm = chatViewModel::confirmAction,
                         onDismiss = chatViewModel::dismissAction,
                         onUndoMemory = chatViewModel::undoMemory,
-                        onReport = chatViewModel::report,
                         onEdit = { id ->
                             when (val action = chatState.lines.firstOrNull { it.id == id }?.action) {
                                 is io.github.tavantuan24.asalife.domain.chat.ChatAlarmAction -> {
@@ -524,6 +523,11 @@ fun AppNavGraph(
                         shareProfile = state.shareProfile,
                         deleteOutcome = state.deleteOutcome,
                         preferencesStatus = state.preferencesStatus,
+                        reportable = io.github.tavantuan24.asalife.feature.settings.reportableReplies(state.lines),
+                        reportNotice = state.notice?.takeIf {
+                            it == io.github.tavantuan24.asalife.feature.chat.ChatNotice.REPORTED ||
+                                it == io.github.tavantuan24.asalife.feature.chat.ChatNotice.REPORT_FAILED
+                        },
                     )
                 }
                 val chatSettingsCallbacks = SettingsChatCallbacks(
@@ -531,6 +535,7 @@ fun AppNavGraph(
                     onDelete = { chatViewModel?.deleteHistory() },
                     onShareProfile = { on -> chatViewModel?.setShareProfile(on) },
                     onRetryPreferences = { chatViewModel?.retryChatPreferences() },
+                    onReport = { id -> chatViewModel?.report(id) },
                 )
                 AsaV2Theme(darkTheme = io.github.tavantuan24.asalife.app.theme.asaDarkTheme()) {
                 if (repository == null) {
@@ -550,6 +555,7 @@ fun AppNavGraph(
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
                         onChatRetryPreferences = chatSettingsCallbacks.onRetryPreferences,
+                        onChatReport = chatSettingsCallbacks.onReport,
                         appVersion = container.appVersion,
                         wallpaperSettings = container.wallpaperSettings,
                         ami = amiState,
@@ -611,6 +617,7 @@ fun AppNavGraph(
                         onChatDeleteHistory = chatSettingsCallbacks.onDelete,
                         onChatShareProfile = chatSettingsCallbacks.onShareProfile,
                         onChatRetryPreferences = chatSettingsCallbacks.onRetryPreferences,
+                        onChatReport = chatSettingsCallbacks.onReport,
                         showProfile = true,
                         displayName = displayName,
                         onOpenProfile = {
@@ -1323,4 +1330,5 @@ private class SettingsChatCallbacks(
     val onDelete: () -> Unit,
     val onShareProfile: (Boolean) -> Unit,
     val onRetryPreferences: () -> Unit,
+    val onReport: (String) -> Unit,
 )

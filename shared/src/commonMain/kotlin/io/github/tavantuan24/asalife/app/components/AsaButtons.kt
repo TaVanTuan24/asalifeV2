@@ -316,7 +316,8 @@ private fun StableLabel(label: String, loading: Boolean, loadingLabel: String) {
         val placeable = measurables.first().measure(constraints)
         val width = max(reserved, placeable.width).coerceIn(constraints.minWidth, constraints.maxWidth)
         val height = placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)
-        layout(width, height) { placeable.placeRelative(0, 0) }
+        // Centred in the reserved width, so a short label does not sit left of the button's middle.
+        layout(width, height) { placeable.placeRelative((width - placeable.width) / 2, (height - placeable.height) / 2) }
     }
 }
 
