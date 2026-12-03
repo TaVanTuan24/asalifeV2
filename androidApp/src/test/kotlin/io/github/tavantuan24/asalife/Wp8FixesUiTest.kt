@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -19,7 +18,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.feature.home.DialogueBubble
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
@@ -77,34 +75,20 @@ class Wp8FixesUiTest {
     }
 
     @Test
-    fun wideWindow_keepsAsaOnHerEdge() {
-        listOf(BubbleEdge.RIGHT, BubbleEdge.LEFT).forEach { edge ->
-            show {
-                // The overlay window grows to the widest child (a greeting or the panel); Asa must stay on her edge.
-                Box(Modifier.wrapContentSize(androidx.compose.ui.Alignment.TopStart).padding(16.dp).width(300.dp)) {
-                    FloatingAsaBubble(
-                        size = BubbleSize.S,
-                        edge = edge,
-                        panelOpen = false,
-                        line = null,
-                        motionAllowed = false,
-                        onTap = {},
-                        onDrag = { _, _ -> },
-                        onDragEnd = {},
-                        onAction = {},
-                        onGreetingFinished = {},
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            val window = composeRule.onNodeWithTag("floating_asa_bubble").getUnclippedBoundsInRoot()
-            val asa = composeRule.onNodeWithTag("floating_asa_character").getUnclippedBoundsInRoot()
-            assertEquals(300f, (window.right - window.left).value, 0.5f)
-            if (edge == BubbleEdge.RIGHT) {
-                assertEquals(window.right.value, asa.right.value, 0.5f, "right edge")
-            } else {
-                assertEquals(window.left.value, asa.left.value, 0.5f, "left edge")
+    fun floatingCharacter_usesOnlyItsSelectedSize() {
+        show {
+            Box(Modifier.width(300.dp)) {
+                FloatingAsaBubble(
+                    size = BubbleSize.S,
+                    motionAllowed = false,
+                    onTap = {},
+                    onDrag = { _, _ -> },
+                    onDragEnd = {},
+                )
             }
         }
+        val asa = composeRule.onNodeWithTag("floating_asa_character").getUnclippedBoundsInRoot()
+        assertEquals(72f, (asa.right - asa.left).value, 0.5f)
+        assertEquals(72f, (asa.bottom - asa.top).value, 0.5f)
     }
 }

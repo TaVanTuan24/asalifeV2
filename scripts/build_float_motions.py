@@ -18,8 +18,9 @@ drawn and approved as GIF previews on an opaque black background. This keeps eve
 * pixels that never change during a motion use frame 0's matte in every
   frame, so the matte cannot flicker on still parts;
 * identical GIF frames share one cell; the play order and each frame's own
-  duration go into the manifest timeline, so holds and the loop are exact.
-  Nothing is blended between frames.
+  duration go into the manifest timeline. Typing keeps every third approved
+  cell and groups the three 40 ms holds into one 120 ms hold. The landings
+  hold their final pose for 300 ms. Nothing is blended between frames.
 
 Usage: scripts/build_float_motions.py --source /path/to/approved/gifs
 """
@@ -131,6 +132,13 @@ def load(name: str, gif: Path) -> tuple[list[np.ndarray], list[int]]:
             if not background_mask(frame)[cut].all():
                 raise SystemExit(f"{gif.name}: drag crop would cut art")
         frames = [frame[:bottom, :right].copy() for frame in frames]
+    expected_cells = 72 if name == "chibi_office_typing" else 4 if name.endswith("_land") else None
+    if expected_cells is not None:
+        unique_frames = {hashlib.sha256(frame.tobytes()).digest() for frame in frames}
+        if len(frames) != expected_cells or len(unique_frames) != expected_cells:
+            raise SystemExit(f"{gif.name}: expected {expected_cells} distinct frames")
+        if name == "chibi_office_typing" and durations != [40] * expected_cells:
+            raise SystemExit(f"{gif.name}: expected 40 ms typing frames")
     return frames, durations
 
 
@@ -157,6 +165,12 @@ def build(name: str, gif: Path, frames: list[np.ndarray], durations: list[int], 
             cells.append(to_cell(frame, size, static, base_background))
             index = len(cells) - 1
         timeline.append([index, duration])
+    if name == "chibi_office_typing":
+        cells = cells[::3]
+        timeline = [[i, 120] for i in range(len(cells))]
+    elif name.endswith("_land"):
+        timeline = [[0, 140], [1, 100], [2, 200], [3, 300]]
+    total_ms = sum(ms for _, ms in timeline)
     columns = min(COLUMNS, len(cells))
     rows = (len(cells) + columns - 1) // columns
     sheet = np.zeros((rows * size[1], columns * size[0], 4), dtype=np.uint8)
@@ -171,7 +185,7 @@ def build(name: str, gif: Path, frames: list[np.ndarray], durations: list[int], 
     Image.fromarray(sheet).save(master, optimize=True)
     Image.fromarray(sheet).save(webp, "WEBP", lossless=True, quality=100, method=6, exact=False)
     print(f"{name}: {len(frames)} gif frames -> {len(cells)} cells {size[0]}x{size[1]}, "
-          f"grid {columns}x{rows}, {'loop' if loop else 'once'} {sum(durations)} ms, scale {scale:.4f}, "
+          f"grid {columns}x{rows}, {'loop' if loop else 'once'} {total_ms} ms, scale {scale:.4f}, "
           f"webp {webp.stat().st_size} B")
     return {
         "file": f"master/anim/{stem}.png",
@@ -184,7 +198,7 @@ def build(name: str, gif: Path, frames: list[np.ndarray], durations: list[int], 
         "feet_baseline_y": size[1],
         "scale_from_source": round(scale, 6),
         "timeline_ms": timeline,
-        "loop_ms": sum(durations),
+        "loop_ms": total_ms,
         "floating_bubble_only": True,
         "baked_accessories": {"glasses": name in GLASSES_BAKED, "beret": False},
         "accessory_anchors_per_frame": [{"glasses_visible": False} for _ in cells],
@@ -200,7 +214,11 @@ def main() -> int:
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     animations = manifest["animations"]
-    for stale in [k for k, v in animations.items() if k.removesuffix("_beret") in MOTIONS]:
+    loaded = {name: load(name, args.source / gif) for name, (gif, _loop, _note) in MOTIONS.items()}
+    shared = min(fit(loaded[name][0]) for name in SHARED_SCALE)
+    old_typing = animations.get("chibi_office_typing", {})
+    indexed_typing = {old_typing.get("file"), old_typing.get("webp")}
+    for stale in [k for k in animations if k.removesuffix("_beret") in MOTIONS]:
         old = animations.pop(stale)
         for key in ("file", "webp"):
             path = PACK / old[key]
@@ -211,12 +229,26 @@ def main() -> int:
             for path in (PACK / overlay, PACK / "webp" / "accessories" / (Path(overlay).stem + ".webp")):
                 if path.exists():
                     path.unlink()
-    loaded = {name: load(name, args.source / gif) for name, (gif, _loop, _note) in MOTIONS.items()}
-    shared = min(fit(loaded[name][0]) for name in SHARED_SCALE)
     for name, (gif, loop, _note) in MOTIONS.items():
         frames, durations = loaded[name]
         scale = shared if name in SHARED_SCALE else fit(frames)
         animations[name] = build(name, args.source / gif, frames, durations, scale, loop)
+    typing = animations["chibi_office_typing"]
+    files = [entry for entry in manifest["files"] if entry["path"] not in indexed_typing]
+    width, height = typing["frame_size"]
+    columns = typing["grid_columns"]
+    rows = (typing["frames"] + columns - 1) // columns
+    for key in ("file", "webp"):
+        path = typing[key]
+        entry = {
+            "path": path,
+            "bytes": (PACK / path).stat().st_size,
+            "size": [columns * width, rows * height],
+            "origin": "Repacked from the approved 72-frame typing motion",
+        }
+        insert_at = next((i for i, item in enumerate(files) if item["path"] > path), len(files))
+        files.insert(insert_at, entry)
+    manifest["files"] = files
     MANIFEST.write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
     return 0
 

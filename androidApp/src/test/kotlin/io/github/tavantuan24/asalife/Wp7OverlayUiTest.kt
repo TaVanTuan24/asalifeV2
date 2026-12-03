@@ -2,6 +2,7 @@ package io.github.tavantuan24.asalife
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -35,11 +36,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickActions
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
@@ -156,8 +157,8 @@ class Wp7OverlayUiTest {
         composeRule.onNodeWithTag("settings_floating_asa").assertIsOn()
         composeRule.onNodeWithTag("floating_asa_status").assertTextContains("Đã bật. Asa hiện khi bạn rời AsaLife.")
         composeRule.onNodeWithTag("floating_asa_help").performScrollTo()
-            .assertTextContains("Ẩn: Asa hiện lại khi bạn mở rồi rời AsaLife", substring = true)
-            .assertTextContains("Tắt: tắt hẳn", substring = true)
+            .assertTextContains("Hiện lại", substring = true)
+            .assertTextContains("Tắt: bật lại ở đây", substring = true)
     }
 
     @Test
@@ -171,10 +172,8 @@ class Wp7OverlayUiTest {
         composeRule.onNodeWithTag("quick_open").assertTextContains("Mở AsaLife")
         composeRule.onNodeWithTag("quick_quests").assertTextContains("Việc nhỏ")
         composeRule.onNodeWithTag("quick_alarms").assertTextContains("Báo thức")
-        composeRule.onNodeWithTag("quick_hide").assertTextContains("Ẩn Asa")
-            .assertTextContains("Hiện lại khi bạn mở rồi rời AsaLife", substring = true)
-        composeRule.onNodeWithTag("quick_stop").assertTextContains("Tắt Asa nổi")
-            .assertTextContains("Bật lại trong Cài đặt", substring = true)
+        composeRule.onNodeWithTag("quick_hide").assert(hasContentDescription("Ẩn Asa"))
+        composeRule.onNodeWithTag("quick_stop").assert(hasContentDescription("Tắt Asa nổi"))
         listOf("quick_open", "quick_quests", "quick_alarms", "quick_hide", "quick_stop", "quick_close").forEach { tag ->
             val b = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
             assertTrue(b.height >= 48.dp && b.width >= 48.dp, "$tag below 48dp")
@@ -195,115 +194,42 @@ class Wp7OverlayUiTest {
         val panel = composeRule.onNodeWithTag("quick_actions_panel").getUnclippedBoundsInRoot()
         assertTrue(panel.width <= 280.dp, "panel stays compact: ${panel.width}")
         listOf("quick_open", "quick_quests", "quick_alarms", "quick_hide", "quick_stop").forEach { tag ->
-            composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+            composeRule.onNodeWithTag(tag).assertIsDisplayed().performClick()
         }
         assertEquals(BubbleQuickActions.order, clicks)
     }
 
     @Test
-    fun panelOpen_onNarrowScreen_keepsBubbleSize() {
-        RuntimeEnvironment.setQualifiers("w360dp-h640dp-mdpi")
+    fun panelOnAShortScreen_scrollsAllTheWayToTheDisplayControls() {
+        RuntimeEnvironment.setFontScale(2f)
+        val clicks = mutableListOf<BubbleQuickAction>()
         show {
-            Box {
-                FloatingAsaBubble(
-                    size = BubbleSize.M,
-                    edge = BubbleEdge.RIGHT,
-                    panelOpen = true,
-                    line = null,
-                    motionAllowed = false,
-                    onTap = {},
-                    onDrag = { _, _ -> },
-                    onDragEnd = {},
-                    onAction = {},
-                    onGreetingFinished = {},
-                )
-            }
+            Box { QuickActionsPanel(onAction = { clicks += it }, modifier = Modifier.heightIn(max = 160.dp)) }
         }
-        val character = composeRule.onNodeWithTag("floating_asa_character").getUnclippedBoundsInRoot()
-        assertEquals(96f, character.width.value, 0.5f)
-        val panel = composeRule.onNodeWithTag("quick_actions_panel").getUnclippedBoundsInRoot()
-        assertTrue(panel.right <= character.left + 0.5.dp, "panel sits beside Asa without overlap")
+        composeRule.onNodeWithTag("quick_open").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("quick_stop").assertIsNotDisplayed()
+        repeat(2) { composeRule.onNodeWithTag("quick_actions_panel").performTouchInput { swipeUp() } }
+        composeRule.onNodeWithTag("quick_hide").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("quick_stop").assertIsDisplayed().performClick()
+        assertEquals(listOf(BubbleQuickAction.OPEN_APP, BubbleQuickAction.HIDE, BubbleQuickAction.STOP), clicks)
     }
 
     @Test
-    fun panelAllSizesAndEdges_at200Percent_staysInsideSafeViewport() {
-        val viewports = listOf("w360dp-h640dp-mdpi", "w411dp-h891dp-mdpi", "w640dp-h360dp-land-mdpi")
-        val lines = listOf(
-            null to "silent",
-            io.github.tavantuan24.asalife.feature.home.DialogueLineId.TAP_1 to "greeting",
-        )
-        BubbleSize.entries.forEach { size ->
-            BubbleEdge.entries.forEach { edge ->
-                viewports.forEach { qualifiers ->
-                    lines.forEach { (line, lineName) ->
-                    RuntimeEnvironment.setQualifiers(qualifiers)
-                    RuntimeEnvironment.setFontScale(2f)
-                    val label = size.name + " " + edge.name + " " + qualifiers + " " + lineName
-                    show {
-                        val topInset = 24.dp
-                        val bottomInset = 16.dp
-                        val cutoutInset = 8.dp
-                        Box(Modifier.fillMaxSize().testTag("overlay_screen")) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(
-                                        start = if (edge == BubbleEdge.LEFT) cutoutInset else 0.dp,
-                                        top = topInset,
-                                        end = if (edge == BubbleEdge.RIGHT) cutoutInset else 0.dp,
-                                        bottom = bottomInset,
-                                    )
-                                    .testTag("overlay_safe_viewport"),
-                            ) {
-                            FloatingAsaBubble(
-                                size = size,
-                                edge = edge,
-                                panelOpen = true,
-                                line = line,
-                                motionAllowed = false,
-                                onTap = {},
-                                onDrag = { _, _ -> },
-                                onDragEnd = {},
-                                onAction = {},
-                                onGreetingFinished = {},
-                                modifier = Modifier.align(if (edge == BubbleEdge.RIGHT) Alignment.TopEnd else Alignment.TopStart),
-                            )
-                            }
-                        }
-                    }
-                    val root = composeRule.onNodeWithTag("overlay_screen").getUnclippedBoundsInRoot()
-                    val safe = composeRule.onNodeWithTag("overlay_safe_viewport").getUnclippedBoundsInRoot()
-                    assertTrue(safe.top >= root.top + 24.dp - 0.5.dp, "status inset missing $label")
-                    assertTrue(safe.bottom <= root.bottom - 16.dp + 0.5.dp, "navigation inset missing $label")
-                    val sideGap = if (edge == BubbleEdge.LEFT) safe.left - root.left else root.right - safe.right
-                    assertTrue(sideGap >= 8.dp - 0.5.dp, "cutout inset missing $label")
-                    val bubble = composeRule.onNodeWithTag("floating_asa_bubble").getUnclippedBoundsInRoot()
-                    val character = composeRule.onNodeWithTag("floating_asa_character").getUnclippedBoundsInRoot()
-                    val panelFull = composeRule.onNodeWithTag("quick_actions_panel").getUnclippedBoundsInRoot()
-                    val panelVisible = composeRule.onNodeWithTag("quick_actions_panel").getBoundsInRoot()
-                    assertTrue(bubble.left >= safe.left - 1.dp && bubble.right <= safe.right + 1.dp, "bubble wide $label")
-                    assertTrue(bubble.top >= safe.top - 1.dp && bubble.bottom <= safe.bottom + 1.dp, "bubble tall $label")
-                    assertTrue(panelFull.left >= safe.left - 1.dp && panelFull.right <= safe.right + 1.dp, "panel wide $label")
-                    assertTrue(panelFull.top >= safe.top - 1.dp && panelFull.bottom <= safe.bottom + 1.dp, "panel tall $label")
-                    assertTrue(panelVisible.height + 1.dp >= panelFull.height, "panel clipped $label")
-                    assertEquals(size.dp.toFloat(), character.width.value, 1f, "Asa keeps its size $label")
-                    val beside = if (edge == BubbleEdge.RIGHT) panelFull.right <= character.left + 1.dp else character.right <= panelFull.left + 1.dp
-                    assertTrue(beside, "panel overlaps Asa $label")
-                    composeRule.wp4LabelFits("quick_actions_panel")
-                    if (line != null) composeRule.wp4LabelFits("asa_bubble")
-                    listOf("quick_open", "quick_quests", "quick_alarms", "quick_hide", "quick_stop", "quick_close").forEach { tag ->
-                        composeRule.onNodeWithTag(tag).performScrollTo()
-                        val action = composeRule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
-                        val seen = composeRule.onNodeWithTag(tag).getBoundsInRoot()
-                        assertTrue(action.height >= 48.dp && action.width >= 48.dp, "$tag small $label")
-                        assertTrue(seen.top >= panelVisible.top - 1.dp && seen.bottom <= panelVisible.bottom + 1.dp, "$tag outside panel $label")
-                        assertTrue(seen.height + 1.dp >= action.height && seen.width + 1.dp >= action.width, "$tag clipped $label")
-                        composeRule.wp4LabelFits(tag)
-                    }
-                    }
-                }
+    fun panelOnAConstrainedScreen_keepsTheDisplayControlsVisible() {
+        RuntimeEnvironment.setFontScale(2f)
+        show {
+            Box {
+                QuickActionsPanel(
+                    onAction = {},
+                    modifier = Modifier.heightIn(max = 220.dp),
+                    greeting = io.github.tavantuan24.asalife.feature.home.DialogueLineId.TAP_1,
+                )
             }
         }
+        composeRule.onNodeWithTag("quick_hide").assertIsDisplayed()
+        composeRule.onNodeWithTag("quick_stop").assertIsDisplayed()
+        composeRule.onNodeWithTag("quick_alarms").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("quick_stop").assertIsDisplayed()
     }
 
     @Test
@@ -315,15 +241,10 @@ class Wp7OverlayUiTest {
             Box(Modifier.padding(48.dp)) {
                 FloatingAsaBubble(
                     size = BubbleSize.M,
-                    edge = BubbleEdge.RIGHT,
-                    panelOpen = false,
-                    line = null,
                     motionAllowed = false,
                     onTap = { taps += 1 },
                     onDrag = { _, _ -> drags += 1 },
                     onDragEnd = { dragEnds += 1 },
-                    onAction = {},
-                    onGreetingFinished = {},
                 )
             }
         }
@@ -341,33 +262,15 @@ class Wp7OverlayUiTest {
 
     @Test
     fun greeting_staysWhilePanelOpen_soRowsDoNotShift() {
-        var finished = 0
-        var panelOpen by mutableStateOf(true)
         show {
-            Box(Modifier.padding(16.dp)) {
-                FloatingAsaBubble(
-                    size = BubbleSize.M,
-                    edge = BubbleEdge.RIGHT,
-                    panelOpen = panelOpen,
-                    line = io.github.tavantuan24.asalife.feature.home.DialogueLineId.TAP_1,
-                    motionAllowed = false,
-                    onTap = {},
-                    onDrag = { _, _ -> },
-                    onDragEnd = {},
-                    onAction = {},
-                    onGreetingFinished = { finished += 1 },
-                )
-            }
+            QuickActionsPanel(
+                onAction = {},
+                greeting = io.github.tavantuan24.asalife.feature.home.DialogueLineId.TAP_1,
+            )
         }
-        val before = composeRule.onNodeWithTag("quick_close").getUnclippedBoundsInRoot().top
+        val before = composeRule.onNodeWithTag("quick_open").getUnclippedBoundsInRoot().top
         composeRule.mainClock.advanceTimeBy(5_000)
         composeRule.waitForIdle()
-        assertEquals(0, finished, "no timeout while the shortcuts are open")
-        assertEquals(before, composeRule.onNodeWithTag("quick_close").getUnclippedBoundsInRoot().top)
-        panelOpen = false
-        composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeBy(5_000)
-        composeRule.waitForIdle()
-        assertEquals(1, finished)
+        assertEquals(before, composeRule.onNodeWithTag("quick_open").getUnclippedBoundsInRoot().top)
     }
 }

@@ -14,6 +14,8 @@ class FloatingAsaStateMachineTest {
         state = move(state, FloatingAsaEvent.ConsentGranted)
         assertEquals(FloatingAsaPhase.STARTING, state.phase)
         state = move(state, FloatingAsaEvent.ServiceStarted)
+        assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
+        state = move(state, FloatingAsaEvent.WindowAttached)
         assertEquals(FloatingAsaPhase.SHOWN, state.phase)
         assertTrue(FloatingAsaStateMachine.shouldShowBubble(state))
     }
@@ -33,11 +35,17 @@ class FloatingAsaStateMachineTest {
         assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
         assertEquals(false, state.userHidden)
         state = move(state, FloatingAsaEvent.AppBackground)
+        assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
+        assertTrue(FloatingAsaStateMachine.shouldShowBubble(state))
+        state = move(state, FloatingAsaEvent.WindowAttached)
         assertEquals(FloatingAsaPhase.SHOWN, state.phase)
 
         state = move(state, FloatingAsaEvent.ScreenOff)
         assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
         state = move(state, FloatingAsaEvent.UserPresent)
+        assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
+        assertTrue(FloatingAsaStateMachine.shouldShowBubble(state))
+        state = move(state, FloatingAsaEvent.WindowAttached)
         assertEquals(FloatingAsaPhase.SHOWN, state.phase)
 
         state = move(state, FloatingAsaEvent.UserHide)
@@ -45,6 +53,9 @@ class FloatingAsaStateMachineTest {
         state = move(state, FloatingAsaEvent.AppBackground)
         assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
         state = move(state, FloatingAsaEvent.UserShow)
+        assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
+        assertTrue(FloatingAsaStateMachine.shouldShowBubble(state))
+        state = move(state, FloatingAsaEvent.WindowAttached)
         assertEquals(FloatingAsaPhase.SHOWN, state.phase)
     }
 
@@ -55,6 +66,9 @@ class FloatingAsaStateMachineTest {
         assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
         assertEquals(false, state.userHidden)
         state = move(state, FloatingAsaEvent.AppBackground)
+        assertEquals(FloatingAsaPhase.HIDDEN, state.phase)
+        assertTrue(FloatingAsaStateMachine.shouldShowBubble(state))
+        state = move(state, FloatingAsaEvent.WindowAttached)
         assertEquals(FloatingAsaPhase.SHOWN, state.phase)
     }
 
@@ -71,7 +85,9 @@ class FloatingAsaStateMachineTest {
         )
         val started = move(dark, FloatingAsaEvent.ServiceStarted)
         assertEquals(FloatingAsaPhase.HIDDEN, started.phase)
-        assertEquals(FloatingAsaPhase.SHOWN, move(started, FloatingAsaEvent.UserPresent).phase)
+        val unlocked = move(started, FloatingAsaEvent.UserPresent)
+        assertEquals(FloatingAsaPhase.HIDDEN, unlocked.phase)
+        assertTrue(FloatingAsaStateMachine.shouldShowBubble(unlocked))
     }
 
     @Test
@@ -110,6 +126,7 @@ class FloatingAsaStateMachineTest {
         assertEquals(FloatingAsaPhase.FAILED, failed.phase)
         assertEquals("not allowed", failed.failureReason)
         assertEquals(FloatingAsaBanner.START_FAILED, failed.banner)
+        assertEquals(FloatingAsaPhase.FAILED, move(shown(), FloatingAsaEvent.StartFailed("window")).phase)
         assertEquals(FloatingAsaPhase.OFF, move(shown(), FloatingAsaEvent.ServiceKilled).phase)
     }
 
@@ -121,6 +138,8 @@ class FloatingAsaStateMachineTest {
             FloatingAsaEvent.ConsentGranted,
             FloatingAsaEvent.ConsentDenied,
             FloatingAsaEvent.ServiceStarted,
+            FloatingAsaEvent.WindowAttached,
+            FloatingAsaEvent.WindowDetached,
             FloatingAsaEvent.UserHide,
             FloatingAsaEvent.UserShow,
             FloatingAsaEvent.UserClose,
@@ -160,10 +179,10 @@ class FloatingAsaStateMachineTest {
         return events.fold(FloatingAsaState()) { state, event -> move(state, event) }
     }
 
-    private fun shown(): FloatingAsaState = move(
-        move(move(FloatingAsaState(), FloatingAsaEvent.UserEnable), FloatingAsaEvent.ConsentGranted),
-        FloatingAsaEvent.ServiceStarted,
-    )
+    private fun shown(): FloatingAsaState {
+        val starting = move(move(FloatingAsaState(), FloatingAsaEvent.UserEnable), FloatingAsaEvent.ConsentGranted)
+        return move(move(starting, FloatingAsaEvent.ServiceStarted), FloatingAsaEvent.WindowAttached)
+    }
 
     private fun move(state: FloatingAsaState, event: FloatingAsaEvent): FloatingAsaState {
         val transition = FloatingAsaStateMachine.reduce(state, event)

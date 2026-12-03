@@ -26,6 +26,8 @@ import io.github.tavantuan24.asalife.resources.overlay_banner_revoked
 import io.github.tavantuan24.asalife.resources.overlay_banner_start_failed
 import io.github.tavantuan24.asalife.resources.overlay_toggle
 import io.github.tavantuan24.asalife.resources.wp7_help
+import io.github.tavantuan24.asalife.resources.wp7_help_notification
+import io.github.tavantuan24.asalife.resources.wp7_status_starting
 import io.github.tavantuan24.asalife.resources.wp7_size_label
 import io.github.tavantuan24.asalife.resources.wp7_status_on
 import io.github.tavantuan24.asalife.resources.wp7_status_waiting
@@ -48,7 +50,7 @@ fun FloatingAsaSettingsSection(
         Row(
             // One switch for the whole row: the label is tappable and read with the state.
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .toggleable(value = state.enabled, role = Role.Switch, onValueChange = onToggle)
+                .toggleable(value = state.enabled, enabled = !state.starting, role = Role.Switch, onValueChange = onToggle)
                 .testTag("settings_floating_asa"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -70,6 +72,7 @@ fun FloatingAsaSettingsSection(
         }
         val status = when {
             state.revoked || state.missingPermission || state.startFailed -> null
+            state.starting -> stringResource(Res.string.wp7_status_starting)
             state.awaitingConsent -> stringResource(Res.string.wp7_status_waiting)
             state.enabled -> stringResource(Res.string.wp7_status_on)
             else -> null
@@ -98,7 +101,7 @@ fun FloatingAsaSettingsSection(
             )
         }
         Text(
-            text = stringResource(Res.string.wp7_help),
+            text = stringResource(if (state.enabled && !state.notificationsBlocked) Res.string.wp7_help_notification else Res.string.wp7_help),
             modifier = Modifier.testTag("floating_asa_help"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

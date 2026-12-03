@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.feature.settings.SettingsPage
 import io.github.tavantuan24.asalife.app.theme.AsaTheme
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaBubble
@@ -130,18 +129,16 @@ class FloatingAsaGoldenTest {
         composeRule.activity.setContent {
             AsaTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    FloatingAsaBubble(
-                        size = BubbleSize.M,
-                        edge = BubbleEdge.RIGHT,
-                        panelOpen = true,
-                        line = DialogueLineId.TAP_1,
-                        motionAllowed = false,
-                        onTap = {},
-                        onDrag = { _, _ -> },
-                        onDragEnd = {},
-                        onAction = {},
-                        onGreetingFinished = {},
-                    )
+                    Row {
+                        QuickActionsPanel(onAction = {}, greeting = DialogueLineId.TAP_1)
+                        FloatingAsaBubble(
+                            size = BubbleSize.M,
+                            motionAllowed = false,
+                            onTap = {},
+                            onDrag = { _, _ -> },
+                            onDragEnd = {},
+                        )
+                    }
                 }
             }
         }
@@ -157,15 +154,10 @@ class FloatingAsaGoldenTest {
                             BubbleSize.entries.forEach { size ->
                                 FloatingAsaBubble(
                                     size = size,
-                                    edge = BubbleEdge.LEFT,
-                                    panelOpen = false,
-                                    line = null,
                                     motionAllowed = false,
                                     onTap = {},
                                     onDrag = { _, _ -> },
                                     onDragEnd = {},
-                                    onAction = {},
-                                    onGreetingFinished = {},
                                 )
                             }
                         }

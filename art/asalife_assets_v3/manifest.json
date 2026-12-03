@@ -2645,9 +2645,9 @@
    "note": "Sáng: đồ ngủ, ngáp rồi che miệng bằng tay phải."
   },
   "chibi_office_typing": {
-   "file": "master/anim/chibi_office_typing_72f_384.png",
-   "webp": "webp/anim/chibi_office_typing_72f_384.webp",
-   "frames": 72,
+   "file": "master/anim/chibi_office_typing_24f_384.png",
+   "webp": "webp/anim/chibi_office_typing_24f_384.webp",
+   "frames": 24,
    "frame_size": [
     384,
     338
@@ -2660,291 +2660,99 @@
    "timeline_ms": [
     [
      0,
-     40
+     120
     ],
     [
      1,
-     40
+     120
     ],
     [
      2,
-     40
+     120
     ],
     [
      3,
-     40
+     120
     ],
     [
      4,
-     40
+     120
     ],
     [
      5,
-     40
+     120
     ],
     [
      6,
-     40
+     120
     ],
     [
      7,
-     40
+     120
     ],
     [
      8,
-     40
+     120
     ],
     [
      9,
-     40
+     120
     ],
     [
      10,
-     40
+     120
     ],
     [
      11,
-     40
+     120
     ],
     [
      12,
-     40
+     120
     ],
     [
      13,
-     40
+     120
     ],
     [
      14,
-     40
+     120
     ],
     [
      15,
-     40
+     120
     ],
     [
      16,
-     40
+     120
     ],
     [
      17,
-     40
+     120
     ],
     [
      18,
-     40
+     120
     ],
     [
      19,
-     40
+     120
     ],
     [
      20,
-     40
+     120
     ],
     [
      21,
-     40
+     120
     ],
     [
      22,
-     40
+     120
     ],
     [
      23,
-     40
-    ],
-    [
-     24,
-     40
-    ],
-    [
-     25,
-     40
-    ],
-    [
-     26,
-     40
-    ],
-    [
-     27,
-     40
-    ],
-    [
-     28,
-     40
-    ],
-    [
-     29,
-     40
-    ],
-    [
-     30,
-     40
-    ],
-    [
-     31,
-     40
-    ],
-    [
-     32,
-     40
-    ],
-    [
-     33,
-     40
-    ],
-    [
-     34,
-     40
-    ],
-    [
-     35,
-     40
-    ],
-    [
-     36,
-     40
-    ],
-    [
-     37,
-     40
-    ],
-    [
-     38,
-     40
-    ],
-    [
-     39,
-     40
-    ],
-    [
-     40,
-     40
-    ],
-    [
-     41,
-     40
-    ],
-    [
-     42,
-     40
-    ],
-    [
-     43,
-     40
-    ],
-    [
-     44,
-     40
-    ],
-    [
-     45,
-     40
-    ],
-    [
-     46,
-     40
-    ],
-    [
-     47,
-     40
-    ],
-    [
-     48,
-     40
-    ],
-    [
-     49,
-     40
-    ],
-    [
-     50,
-     40
-    ],
-    [
-     51,
-     40
-    ],
-    [
-     52,
-     40
-    ],
-    [
-     53,
-     40
-    ],
-    [
-     54,
-     40
-    ],
-    [
-     55,
-     40
-    ],
-    [
-     56,
-     40
-    ],
-    [
-     57,
-     40
-    ],
-    [
-     58,
-     40
-    ],
-    [
-     59,
-     40
-    ],
-    [
-     60,
-     40
-    ],
-    [
-     61,
-     40
-    ],
-    [
-     62,
-     40
-    ],
-    [
-     63,
-     40
-    ],
-    [
-     64,
-     40
-    ],
-    [
-     65,
-     40
-    ],
-    [
-     66,
-     40
-    ],
-    [
-     67,
-     40
-    ],
-    [
-     68,
-     40
-    ],
-    [
-     69,
-     40
-    ],
-    [
-     70,
-     40
-    ],
-    [
-     71,
-     40
+     120
     ]
    ],
    "loop_ms": 2880,
@@ -3025,153 +2833,9 @@
     },
     {
      "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
-    },
-    {
-     "glasses_visible": false
     }
    ],
-   "source": "Approved preview typing_v8.gif (sha256 d4362e588b1532df3e35f33e992afebf36bd98757190ed8a42762b3f215fae1e), black background keyed to alpha, one Lanczos scale into a 384x448 cell.",
+   "source": "Approved preview typing_v8.gif (sha256 d4362e588b1532df3e35f33e992afebf36bd98757190ed8a42762b3f215fae1e), black background keyed to alpha, one Lanczos scale into a 384x448 cell. Repacked cells 0, 3, ..., 69 from the 72-cell PNG master (sha256 ee19e94a1ed3f7f2b208be17afdfe85053991e6cfe3cf5b5670c495939d80892).",
    "note": "Làm việc/học/họp: vest đen, kính, gõ phím."
   },
   "chibi_office_eating": {
@@ -3951,10 +3615,10 @@
     ],
     [
      3,
-     700
+     300
     ]
    ],
-   "loop_ms": 1140,
+   "loop_ms": 740,
    "floating_bubble_only": true,
    "baked_accessories": {
     "glasses": false,
@@ -4111,10 +3775,10 @@
     ],
     [
      3,
-     700
+     300
     ]
    ],
-   "loop_ms": 1140,
+   "loop_ms": 740,
    "floating_bubble_only": true,
    "baked_accessories": {
     "glasses": true,
@@ -4271,10 +3935,10 @@
     ],
     [
      3,
-     700
+     300
     ]
    ],
-   "loop_ms": 1140,
+   "loop_ms": 740,
    "floating_bubble_only": true,
    "baked_accessories": {
     "glasses": false,
@@ -5104,6 +4768,15 @@
     448
    ],
    "origin": "AI-generated beret head patch (GenerateImage) on base frames"
+  },
+  {
+   "path": "master/anim/chibi_office_typing_24f_384.png",
+   "bytes": 651750,
+   "size": [
+    3072,
+    1014
+   ],
+   "origin": "Repacked from the approved 72-frame typing master"
   },
   {
    "path": "master/anim/chibi_office_walk_8f_384.png",
@@ -6849,6 +6522,15 @@
     448
    ],
    "origin": "AI-generated beret head patch (GenerateImage) on base frames"
+  },
+  {
+   "path": "webp/anim/chibi_office_typing_24f_384.webp",
+   "bytes": 175074,
+   "size": [
+    3072,
+    1014
+   ],
+   "origin": "Repacked from the approved 72-frame typing master"
   },
   {
    "path": "webp/anim/chibi_office_walk_8f_384.webp",

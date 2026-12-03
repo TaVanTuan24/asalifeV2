@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -77,7 +78,8 @@ class EquipmentPersistenceTest {
         assertEquals("outfit_office", switched.equippedOutfitId)
         assertEquals("accessory_beret", switched.equippedAccessoryId)
         assertTrue(seen.isNotEmpty())
-        job.cancel()
+        // Join so the collector has released its connection before close().
+        job.cancelAndJoin()
         val balance = database.walletDao().balance(userId)
         database.close()
         val reopened = fixture.open()

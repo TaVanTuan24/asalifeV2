@@ -69,7 +69,6 @@ import io.github.tavantuan24.asalife.tts.ami.AmiReleaseScheduler
 import io.github.tavantuan24.asalife.tts.ami.AmiVoiceController
 import io.github.tavantuan24.asalife.tts.ami.AndroidPcmPlayer
 import io.github.tavantuan24.asalife.tts.ami.SelectingSpeechEngine
-import io.github.tavantuan24.asalife.platform.OverlayController
 import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor
 import io.github.tavantuan24.asalife.platform.NotificationConsent
 import io.github.tavantuan24.asalife.platform.OverlayPermissionMonitor
@@ -143,10 +142,12 @@ class AndroidAppContainer(
         overlayPermissionOverride ?: AndroidOverlayPermissions(context.applicationContext)
     val overlayPreferences = RoomOverlayPreferencesRepository(database)
     val overlayRouteRequests = MutableStateFlow<String?>(null)
-    val overlayController: OverlayController = AndroidOverlayController(
+    val overlayController = AndroidOverlayController(
         context = context.applicationContext,
         hub = hub ?: (context.applicationContext as io.github.tavantuan24.asalife.AsaLifeApplication).floatingAsaHub,
         permissions = overlayPermissions,
+        profiles = profileRepository,
+        preferences = overlayPreferences,
     )
     val speechEngineImpl: AndroidSpeechEngine = AndroidSpeechEngine(context.applicationContext)
     val speechSelector: SelectingSpeechEngine = SelectingSpeechEngine(

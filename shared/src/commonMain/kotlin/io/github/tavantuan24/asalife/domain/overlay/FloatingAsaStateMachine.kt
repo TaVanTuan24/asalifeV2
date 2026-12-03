@@ -51,13 +51,15 @@ object FloatingAsaStateMachine {
                 FloatingAsaPhase.STARTING,
                 "not starting",
             ) {
-                settle(
-                    state.copy(
-                        phase = FloatingAsaPhase.SHOWN,
-                        banner = FloatingAsaBanner.NONE,
-                        failureReason = null,
-                    ),
-                )
+                state.copy(phase = FloatingAsaPhase.HIDDEN, banner = FloatingAsaBanner.NONE, failureReason = null)
+            }
+            FloatingAsaEvent.WindowAttached -> if (shouldShowBubble(state)) {
+                FloatingAsaTransition.Moved(state.copy(phase = FloatingAsaPhase.SHOWN))
+            } else {
+                FloatingAsaTransition.Ignored(state, "window cannot be shown")
+            }
+            FloatingAsaEvent.WindowDetached -> onlyFrom(state, FloatingAsaPhase.SHOWN, "window already hidden") {
+                state.copy(phase = FloatingAsaPhase.HIDDEN)
             }
             FloatingAsaEvent.AppForeground -> flags(
                 state,
@@ -126,8 +128,10 @@ object FloatingAsaStateMachine {
     }
 
     private fun failed(state: FloatingAsaState, reason: String): FloatingAsaTransition {
-        if (state.phase != FloatingAsaPhase.STARTING && state.phase != FloatingAsaPhase.FAILED) {
-            return FloatingAsaTransition.Ignored(state, "not starting")
+        if (state.phase != FloatingAsaPhase.STARTING && state.phase != FloatingAsaPhase.SHOWN &&
+            state.phase != FloatingAsaPhase.HIDDEN
+        ) {
+            return FloatingAsaTransition.Ignored(state, "no active session")
         }
         return FloatingAsaTransition.Moved(
             state.copy(
@@ -169,9 +173,10 @@ object FloatingAsaStateMachine {
     )
 
     private fun settle(state: FloatingAsaState): FloatingAsaState {
-        if (state.phase != FloatingAsaPhase.SHOWN && state.phase != FloatingAsaPhase.HIDDEN) return state
-        val visible = !state.userHidden && !state.appForeground && !state.screenOff
-        return state.copy(phase = if (visible) FloatingAsaPhase.SHOWN else FloatingAsaPhase.HIDDEN)
+        if (state.phase == FloatingAsaPhase.SHOWN && !shouldShowBubble(state)) {
+            return state.copy(phase = FloatingAsaPhase.HIDDEN)
+        }
+        return state
     }
 
     private fun onlyFrom(

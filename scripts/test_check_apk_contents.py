@@ -46,6 +46,18 @@ class ViolationTest(unittest.TestCase):
         )
         self.assertEqual(len(rejected), 2)
 
+    def test_play_services_png_exemption_is_drawable_only(self):
+        allowed = violations(
+            [
+                "res/drawable-hdpi-v4/common_full_open_on_phone.png",
+                "res/drawable-xhdpi-v4/common_google_signin_btn_text_dark_normal_background.9.png",
+                "res/drawable-mdpi-v4/googleg_standard_color_18.png",
+            ]
+        )
+        self.assertEqual(allowed, [])
+        rejected = violations(["assets/googleg_logo.png"])
+        self.assertEqual(len(rejected), 1)
+
     def test_shared_ignore_rule_matches_suffixes_only(self):
         tokens = _module.ignore_tokens()
         self.assertNotIn("!*_1024*", tokens)

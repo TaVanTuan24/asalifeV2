@@ -36,6 +36,10 @@ sealed interface FloatingAsaEvent {
 
     data object ServiceStarted : FloatingAsaEvent
 
+    data object WindowAttached : FloatingAsaEvent
+
+    data object WindowDetached : FloatingAsaEvent
+
     data object AppForeground : FloatingAsaEvent
 
     data object AppBackground : FloatingAsaEvent

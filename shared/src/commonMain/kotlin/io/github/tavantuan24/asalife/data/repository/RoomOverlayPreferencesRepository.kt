@@ -23,12 +23,15 @@ class RoomOverlayPreferencesRepository(
         database.settingsDao().setFloatingAsaEnabled(userId, enabled)
     }
 
-    override suspend fun setPlacement(userId: String, size: BubbleSize, xFraction: Float, yFraction: Float) {
-        database.settingsDao().setBubblePlacement(
-            userId = userId,
-            size = size.name,
-            xFraction = xFraction.coerceIn(0f, 1f).toDouble(),
-            yFraction = yFraction.coerceIn(0f, 1f).toDouble(),
+    override suspend fun setSize(userId: String, size: BubbleSize) {
+        database.settingsDao().setBubbleSize(userId, size.name)
+    }
+
+    override suspend fun setPosition(userId: String, xFraction: Float, yFraction: Float) {
+        database.settingsDao().setBubblePosition(
+            userId,
+            xFraction.coerceIn(0f, 1f).toDouble(),
+            yFraction.coerceIn(0f, 1f).toDouble(),
         )
     }
 }

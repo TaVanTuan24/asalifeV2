@@ -22,13 +22,14 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.tavantuan24.asalife.AsaLifeApplication
 import io.github.tavantuan24.asalife.MainActivity
 import io.github.tavantuan24.asalife.domain.overlay.BubbleActionResult
-import io.github.tavantuan24.asalife.domain.overlay.BubbleEdge
 import io.github.tavantuan24.asalife.domain.overlay.BubbleFreePosition
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickActions
 import io.github.tavantuan24.asalife.domain.overlay.BubbleRoutes
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaEvent
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaGreeting
+import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaPhase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,15 +45,16 @@ class FloatingAsaService : Service() {
     internal lateinit var host: OverlayWindowHost
         private set
     private lateinit var foreground: FloatingAsaForegroundController
-    private var observeJob: Job? = null
-    private var appearanceJob: Job? = null
-    @Volatile
+    internal var appearanceJob: Job? = null
+        private set
     private var userId: String? = null
     private var screenReceiver: BroadcastReceiver? = null
     private var opListener: AppOpsManager.OnOpChangedListener? = null
     private var processObserver: DefaultLifecycleObserver? = null
     private var started = false
-    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var generation: Long? = null
+    private var terminating = false
+    private val container get() = (application as AsaLifeApplication).ownedContainer
 
     private val hub: FloatingAsaHub
         get() = (application as AsaLifeApplication).floatingAsaHub
@@ -69,10 +71,10 @@ class FloatingAsaService : Service() {
             context = this,
             windowManager = windowManager,
             lifecycleOwner = OverlayLifecycleOwner(),
-            onRevoked = { revoke() },
             onPlaced = { position -> persist(position) },
             onTap = { onBubbleTap() },
             onAction = { action -> onQuickAction(action) },
+            onWindowFailure = ::windowFailed,
         )
         registerScreenReceiver()
         registerAppOps()
@@ -81,49 +83,31 @@ class FloatingAsaService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            OverlayIntents.ACTION_STOP -> {
-                enterForeground(notifier.ongoing(hidden = true))
-                stopFromUser()
-                return START_NOT_STICKY
-            }
+            OverlayIntents.ACTION_STOP -> stop(FloatingAsaEvent.UserClose)
             OverlayIntents.ACTION_HIDE -> {
-                if (!ensureForeground()) return START_NOT_STICKY
                 foreground.onUserHide()
-                host.hide()
-                refreshNotification()
-                return START_NOT_STICKY
+                updateVisibility()
             }
             OverlayIntents.ACTION_SHOW -> {
                 if (!started) {
-                    if (!ensureForeground()) return START_NOT_STICKY
-                } else if (!enterForeground(notifier.ongoing(hidden = !host.isAttached()))) {
-                    hub.reduce(FloatingAsaEvent.StartFailed("foreground"))
                     stopSelf()
-                    return START_NOT_STICKY
+                } else {
+                    foreground.onUserShow()
+                    updateVisibility()
                 }
-                foreground.onUserShow()
-                showIfAllowed()
-                refreshNotification()
-                return START_NOT_STICKY
             }
+            else -> if (!started && !terminating) startSession()
         }
-        if (!ensureForeground()) return START_NOT_STICKY
-        showIfAllowed()
-        refreshNotification()
         return START_NOT_STICKY
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (!Settings.canDrawOverlays(this)) {
-            revoke()
-            return
-        }
-        host.relayout()
+        if (!host.relayout()) windowFailed()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        host.hide()
+        hideWindow()
         refreshNotification()
         super.onTaskRemoved(rootIntent)
     }
@@ -139,83 +123,122 @@ class FloatingAsaService : Service() {
             }
         }
         opListener = null
+        mainHandler.removeCallbacksAndMessages(null)
         host.destroy()
-        hub.reduce(FloatingAsaEvent.ServiceKilled)
+        if (generation == hub.generation) hub.reduce(FloatingAsaEvent.ServiceKilled)
         scope.cancel()
         super.onDestroy()
     }
 
-    private suspend fun restoreFromPreferences() {
-        val app = application as? AsaLifeApplication ?: return
-        val container = app.ownedContainer
-        val profile = container.profileRepository.initialize()
-        userId = profile.id
-        startScheduleAppearance(profile.id)
-        val prefs = container.overlayPreferences.read(profile.id)
-        host.ui.size = prefs.size
-        host.freePosition = BubbleFreePosition(prefs.xFraction, prefs.yFraction)
-        host.ui.edge = if (prefs.xFraction >= 0.5f) BubbleEdge.RIGHT else BubbleEdge.LEFT
-        showIfAllowed()
-        refreshNotification()
-        container.overlayPreferences.observe(profile.id).collect { updated ->
-            val sizeChanged = host.ui.size != updated.size
-            host.ui.size = updated.size
-            val moved = updated.xFraction != host.freePosition.xFraction || updated.yFraction != host.freePosition.yFraction
-            if (moved) {
-                host.freePosition = BubbleFreePosition(updated.xFraction, updated.yFraction)
-                host.ui.edge = if (updated.xFraction >= 0.5f) BubbleEdge.RIGHT else BubbleEdge.LEFT
+    private fun startSession() {
+        val sessionGeneration = hub.generation
+        generation = sessionGeneration
+        if (!enterForeground(notifier.ongoing(hidden = true))) {
+            stop(FloatingAsaEvent.StartFailed("foreground"))
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            revoke()
+            return
+        }
+        if (hub.state.value.phase != FloatingAsaPhase.STARTING) {
+            stopSelf()
+            return
+        }
+        started = true
+        val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        val interactive = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+        if (locked || !interactive) hub.reduce(FloatingAsaEvent.ScreenOff)
+        scope.launch {
+            try {
+                val profile = container.profileRepository.initialize()
+                val prefs = container.overlayPreferences.read(profile.id)
+                if (terminating) return@launch
+                userId = profile.id
+                host.ui.size = prefs.size
+                host.freePosition = BubbleFreePosition(prefs.xFraction, prefs.yFraction)
+                if (!container.overlayController.serviceReady(profile.id, sessionGeneration)) return@launch
+                updateVisibility()
+                container.overlayPreferences.observe(profile.id).collect { updated ->
+                    if (!terminating && host.ui.size != updated.size) {
+                        host.ui.size = updated.size
+                        if (!host.relayout()) windowFailed()
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w(FloatingAsaHub.TAG, "Could not load overlay preferences", error)
+                stop(FloatingAsaEvent.StartFailed("preferences"))
             }
-            if (sizeChanged || moved || host.isAttached()) host.relayout()
         }
     }
 
-    private fun startScheduleAppearance(profileId: String) {
-        val app = application as? AsaLifeApplication ?: return
-        val container = app.ownedContainer
-        appearanceJob?.cancel()
+    private fun startScheduleAppearance() {
+        val id = userId ?: return
+        if (appearanceJob?.isActive == true) return
         appearanceJob = scope.launch(Dispatchers.Default) {
-            runCatching {
+            try {
                 FloatingAsaScheduleMonitor(
                     schedule = container.container.scheduleRepository,
                     equipment = container.companionRepository,
                     alarms = container.alarmRepository,
                     time = container.timeEnvironment,
                     onAppearance = { host.ui.appearance = it },
-                ).run(profileId)
-            }.onFailure { error ->
-                if (error is kotlin.coroutines.cancellation.CancellationException) throw error
-                android.util.Log.i(FloatingAsaHub.TAG, "schedule appearance stopped: ${error.javaClass.simpleName}")
+                ).run(id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.i(FloatingAsaHub.TAG, "Could not update overlay appearance", error)
             }
         }
     }
 
-    private fun showIfAllowed() {
+    private fun updateVisibility() {
+        if (!started || terminating || generation != hub.generation) return
         if (!Settings.canDrawOverlays(this)) {
             revoke()
             return
         }
-        if (foreground.shouldAttach(true)) host.showRemembered() else host.hide()
+        if (foreground.shouldAttach(true)) {
+            if (!host.isAttached()) {
+                if (!host.showRemembered()) {
+                    windowFailed()
+                    return
+                }
+                hub.reduce(FloatingAsaEvent.WindowAttached)
+            }
+            startScheduleAppearance()
+        } else {
+            hideWindow()
+        }
+        refreshNotification()
+    }
+
+    private fun hideWindow() {
+        appearanceJob?.cancel()
+        appearanceJob = null
+        host.hide()
+        if (generation == hub.generation && hub.state.value.phase == FloatingAsaPhase.SHOWN) {
+            hub.reduce(FloatingAsaEvent.WindowDetached)
+        }
     }
 
     internal fun onBubbleTap() {
-        // A second tap closes the shortcuts; Asa only greets when they open.
-        val opening = !host.ui.panelOpen
-        host.ui.panelOpen = opening
-        if (opening) host.ui.line = greeting.onTap()
+        if (host.isPanelOpen()) host.closePanel() else host.openPanel(greeting.onTap())
     }
 
     internal fun onQuickAction(action: BubbleQuickAction) {
         when (val result = BubbleQuickActions.perform(action)) {
             is BubbleActionResult.Open -> {
-                host.ui.panelOpen = false
+                host.closePanel()
                 openRoute(result.route)
             }
             BubbleActionResult.Hide -> {
                 foreground.onUserHide()
-                host.hide()
-                refreshNotification()
+                updateVisibility()
             }
-            BubbleActionResult.Stop -> stopFromUser()
+            BubbleActionResult.Stop -> stop(FloatingAsaEvent.UserClose)
         }
     }
 
@@ -228,72 +251,38 @@ class FloatingAsaService : Service() {
         runCatching { startActivity(intent) }
     }
 
-    private fun stopFromUser() {
-        writeEnabled(false)
-        hub.reduce(FloatingAsaEvent.UserClose)
-        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-        stopSelf()
-    }
-
     private fun persist(position: BubbleFreePosition) {
         val id = userId ?: return
-        val app = application as? AsaLifeApplication ?: return
         scope.launch {
-            app.ownedContainer.overlayPreferences.setPlacement(id, host.ui.size, position.xFraction, position.yFraction)
+            try {
+                container.overlayController.savePosition(id, position)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w(FloatingAsaHub.TAG, "Could not save bubble position", error)
+            }
         }
     }
 
-    private fun revoke() {
-        hub.reduce(FloatingAsaEvent.PermissionRevoked)
-        host.hide()
-        writeEnabled(false)
+    private fun revoke() = stop(FloatingAsaEvent.PermissionRevoked)
+
+    private fun windowFailed() {
+        if (!Settings.canDrawOverlays(this)) revoke() else stop(FloatingAsaEvent.StartFailed("window"))
+    }
+
+    private fun stop(event: FloatingAsaEvent) {
+        if (terminating) return
+        terminating = true
+        hideWindow()
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-        stopSelf()
-    }
-
-    private fun writeEnabled(enabled: Boolean) {
-        val app = application as? AsaLifeApplication ?: return
-        writes.launch {
-            runCatching {
-                val id = userId ?: app.ownedContainer.profileRepository.initialize().id
-                userId = id
-                app.ownedContainer.overlayPreferences.setEnabled(id, enabled)
-            }
-        }
-    }
-
-    /**
-     * A start from [android.content.Context.startForegroundService] must call
-     * [startForeground] before any early return. Permission loss after that
-     * still posts the notification, then removes it and stops.
-     */
-    private fun ensureForeground(): Boolean {
-        if (!enterForeground(notifier.ongoing(hidden = true))) {
-            hub.reduce(FloatingAsaEvent.StartFailed("foreground"))
-            stopSelf()
-            return false
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            revoke()
-            return false
-        }
-        if (!started) {
-            if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                foreground.onProcessStart()
-            }
-            hub.reduce(FloatingAsaEvent.ServiceStarted)
-            started = true
-            observeJob = scope.launch { restoreFromPreferences() }
-        }
-        return true
+        scope.launch { container.overlayController.stop(event, generation) }
     }
 
     private fun refreshNotification() {
-        if (!started && !Settings.canDrawOverlays(this)) return
-        val hidden = !host.isAttached()
+        if (!started || terminating) return
         runCatching {
             val manager = getSystemService(android.app.NotificationManager::class.java)
-            manager.notify(OverlayIntents.NOTIFICATION_ID, notifier.ongoing(hidden))
+            manager.notify(OverlayIntents.NOTIFICATION_ID, notifier.ongoing(hidden = !host.isAttached()))
         }
     }
 
@@ -316,8 +305,7 @@ class FloatingAsaService : Service() {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         hub.reduce(FloatingAsaEvent.ScreenOff)
-                        host.hide()
-                        refreshNotification()
+                        updateVisibility()
                     }
                     Intent.ACTION_USER_PRESENT -> revealAfterUnlock()
                     Intent.ACTION_SCREEN_ON -> {
@@ -342,14 +330,13 @@ class FloatingAsaService : Service() {
 
     private fun revealAfterUnlock() {
         hub.reduce(FloatingAsaEvent.UserPresent)
-        showIfAllowed()
-        refreshNotification()
+        updateVisibility()
     }
 
     private fun registerAppOps() {
         val listener = AppOpsManager.OnOpChangedListener { _, _ ->
             mainHandler.post {
-                if (!Settings.canDrawOverlays(this)) revoke()
+                if (started && !Settings.canDrawOverlays(this)) revoke()
             }
         }
         opListener = listener
@@ -366,14 +353,12 @@ class FloatingAsaService : Service() {
         val observer = object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 foreground.onProcessStart()
-                host.hide()
-                refreshNotification()
+                updateVisibility()
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 foreground.onProcessStop()
-                showIfAllowed()
-                refreshNotification()
+                updateVisibility()
             }
         }
         processObserver = observer
