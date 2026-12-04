@@ -6,7 +6,6 @@ import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 import io.github.tavantuan24.asalife.domain.repository.MemoryScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.ScheduleWriteResult
-import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
@@ -36,25 +35,6 @@ import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class Wp4ScheduleViewModelTest {
-    @Test
-    fun firstViewAndPreferenceRestore_keepExplicitSelection() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
-            val explicit = model(MemoryScheduleRepository(), settings = MemoryPrefs(section = "Alarms", view = "Week"))
-            explicit.setView(ScheduleView.Day)
-            explicit.selectDay(ScheduleWeekday.FRIDAY)
-            advanceUntilIdle()
-            assertEquals(ScheduleView.Day, explicit.state.value.view)
-            assertEquals(ScheduleWeekday.FRIDAY, explicit.state.value.selectedDay)
-
-            val restored = model(MemoryScheduleRepository(), settings = MemoryPrefs(section = "Alarms", view = "Week"))
-            advanceUntilIdle()
-            assertEquals(ScheduleView.Week, restored.state.value.view)
-        } finally {
-            Dispatchers.resetMain()
-        }
-    }
-
     @Test
     fun observationFailure_retriesWithoutErasingLastRows() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -530,7 +510,6 @@ class Wp4ScheduleViewModelTest {
     private fun model(
         store: ScheduleRepository,
         interpreter: ScheduleInterpreter = CountingInterpreter(),
-        settings: SettingsRepository? = null,
         handle: SavedStateHandle = SavedStateHandle(),
         available: Boolean = false,
     ) = ScheduleViewModel(
@@ -538,7 +517,6 @@ class Wp4ScheduleViewModelTest {
         store,
         interpreter,
         fixedTime(),
-        settings,
         interpretationAvailable = available,
         savedStateHandle = handle,
     )
@@ -557,19 +535,6 @@ class Wp4ScheduleViewModelTest {
         title: String = "Học",
     ) = ScheduleInterval(id, title, ScheduleCategory.STUDY, ScheduleWeekday.WEDNESDAY.bit, start, end)
 
-}
-
-private class MemoryPrefs(section: String?, view: String?) : SettingsRepository {
-    private val sections = MutableStateFlow(section)
-    private val views = MutableStateFlow(view)
-    override fun observeSound(userId: String) = MutableStateFlow<Boolean?>(true)
-    override suspend fun setSoundEnabled(userId: String, enabled: Boolean) = Unit
-    override fun observeCharacterRenderMode(userId: String) = MutableStateFlow<String?>("SPRITE")
-    override suspend fun setCharacterRenderMode(userId: String, mode: String) = Unit
-    override fun observePlannerSection(userId: String) = sections
-    override suspend fun setPlannerSection(userId: String, section: String) { sections.value = section }
-    override fun observeScheduleView(userId: String) = views
-    override suspend fun setScheduleView(userId: String, view: String) { views.value = view }
 }
 
 private class CountingInterpreter(

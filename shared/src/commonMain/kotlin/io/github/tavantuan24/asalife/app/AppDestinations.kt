@@ -195,7 +195,6 @@ internal fun PlannerDestination(
                 repository = container.scheduleRepository,
                 interpreter = container.scheduleInterpreter,
                 time = container.timeEnvironment,
-                settings = container.settingsRepository,
                 timeChanges = container.timeChanges,
                 interpretationAvailable = container.scheduleInterpretationAvailable,
                 savedStateHandle = entry.savedStateHandle,

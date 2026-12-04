@@ -9,8 +9,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
-import io.github.tavantuan24.asalife.feature.schedule.scheduleWeekdayLong
-import io.github.tavantuan24.asalife.feature.schedule.scheduleWeekdayShort
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

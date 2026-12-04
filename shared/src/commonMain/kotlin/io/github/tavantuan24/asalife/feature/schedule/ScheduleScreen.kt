@@ -37,7 +37,6 @@ import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.schedule_title
 import io.github.tavantuan24.asalife.resources.wp4_load_failed
 import io.github.tavantuan24.asalife.resources.wp4_loading
-import io.github.tavantuan24.asalife.resources.wp4_preference_unsaved
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -190,9 +189,6 @@ private fun ScheduleBody(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm)) {
-                    if (state.preferenceWarning) {
-                        AsaStatusMessage(stringResource(Res.string.wp4_preference_unsaved), AsaMessageTone.Info, announce = true)
-                    }
                     if (state.loadError) {
                         AsaStatusMessage(stringResource(Res.string.wp4_load_failed), AsaMessageTone.Error, announce = true, modifier = Modifier.testTag("schedule_load_error"))
                         AsaPrimaryButton(stringResource(Res.string.retry), onRetry, Modifier.testTag("schedule_retry"))

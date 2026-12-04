@@ -3,13 +3,11 @@ package io.github.tavantuan24.asalife.feature.schedule
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.tavantuan24.asalife.app.rememberedScheduleView
 import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
 import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.ScheduleWriteResult
-import io.github.tavantuan24.asalife.domain.repository.SettingsRepository
 import io.github.tavantuan24.asalife.domain.schedule.SCHEDULE_PHRASE_MAX
 import io.github.tavantuan24.asalife.domain.schedule.formatMinute
 import kotlinx.datetime.toLocalDateTime
@@ -32,13 +30,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-
-enum class ScheduleView { Day, Week }
 
 data class ScheduleEditor(
     val id: String = "",
@@ -77,7 +70,6 @@ data class ScheduleUiState(
     val preview: SchedulePreview? = null,
     val message: String? = null,
     val ready: Boolean = false,
-    val view: ScheduleView = ScheduleView.Day,
     val selectedDay: ScheduleWeekday = ScheduleWeekday.MONDAY,
     val loadError: Boolean = false,
     val saving: Boolean = false,
@@ -85,7 +77,6 @@ data class ScheduleUiState(
     val interpretationAvailable: Boolean = false,
     val phraseConsentOpen: Boolean = false,
     val replaceConfirmationOpen: Boolean = false,
-    val preferenceWarning: Boolean = false,
     /** Minute of day when the screen opened, used to scroll the grid to now. */
     val nowMinute: Int? = null,
 )
@@ -95,12 +86,10 @@ class ScheduleViewModel(
     private val repository: ScheduleRepository,
     private val interpreter: ScheduleInterpreter,
     private val time: TimeEnvironment,
-    private val settings: SettingsRepository? = null,
     private val timeChanges: Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
     interpretationAvailable: Boolean = false,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val viewWrites = Mutex()
     private var observeJob: Job? = null
     private var interpretJob: Job? = null
     private var generation: Int = 0
@@ -112,45 +101,7 @@ class ScheduleViewModel(
     init {
         startObserving()
         viewModelScope.launch {
-            val repository = settings ?: return@launch
-            if (savedStateHandle.contains(KEY_VIEW)) return@launch
-            val id = currentUser() ?: return@launch
-            val raw = try {
-                repository.observeScheduleView(id).first()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Throwable) {
-                _state.update { it.copy(preferenceWarning = true) }
-                return@launch
-            }
-            if (savedStateHandle.contains(KEY_VIEW)) return@launch
-            val view = if (rememberedScheduleView(raw) == "Week") ScheduleView.Week else ScheduleView.Day
-            _state.update { if (savedStateHandle.contains(KEY_VIEW)) it else it.copy(view = view) }
-        }
-        viewModelScope.launch {
             timeChanges.collect { refreshTime() }
-        }
-    }
-
-    // shortcut: Day/Week view left in the VM after the grid replaced it; drop with the stored preference in a settings cleanup.
-    fun setView(view: ScheduleView) {
-        savedStateHandle[KEY_VIEW] = view.name
-        _state.update { it.copy(view = view) }
-        val latest = view
-        viewModelScope.launch {
-            viewWrites.withLock {
-                val chosen = savedStateHandle.get<String>(KEY_VIEW)
-                if (chosen != latest.name) return@withLock
-                val id = currentUser() ?: return@withLock
-                try {
-                    settings?.setScheduleView(id, latest.name)
-                    _state.update { it.copy(preferenceWarning = false) }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Throwable) {
-                    _state.update { it.copy(preferenceWarning = true) }
-                }
-            }
         }
     }
 
@@ -686,12 +637,10 @@ class ScheduleViewModel(
         val today = scheduleDayFor(snapshot.localDate)
         val clock = snapshot.instant.toLocalDateTime(snapshot.zone)
         val day = if (follow == false && savedDay != null) savedDay else today
-        val view = savedStateHandle.get<String>(KEY_VIEW)?.let { runCatching { ScheduleView.valueOf(it) }.getOrNull() } ?: ScheduleView.Day
         if (follow != false) savedStateHandle[KEY_DAY] = day.name
         return ScheduleUiState(
             editor = restoreEditor(),
             phrase = savedStateHandle.get<String>(KEY_PHRASE).orEmpty(),
-            view = view,
             selectedDay = day,
             interpretationAvailable = interpretationAvailable,
             nowMinute = clock.hour * 60 + clock.minute,
@@ -758,7 +707,6 @@ class ScheduleViewModel(
     }
 
     private companion object {
-        const val KEY_VIEW = "wp4.schedule.view"
         const val KEY_DAY = "wp4.schedule.day"
         const val KEY_FOLLOW = "wp4.schedule.followToday"
         const val KEY_PHRASE = "wp4.schedule.phrase"

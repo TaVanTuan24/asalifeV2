@@ -3,7 +3,6 @@ package io.github.tavantuan24.asalife.data.repository
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.github.tavantuan24.asalife.app.rememberedPlannerSection
-import io.github.tavantuan24.asalife.app.rememberedScheduleView
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -50,7 +49,6 @@ class PlannerPreferencesTest {
         val section = repository.observePlannerSection(userId).first()
         val view = repository.observeScheduleView(userId).first()
         assertEquals("Schedule", rememberedPlannerSection(section))
-        assertEquals("Day", rememberedScheduleView(view))
         assertEquals("Nope", section)
         assertEquals(before, again.walletDao().balance(userId))
         assertEquals("SYSTEM", again.settingsDao().find(userId)?.themeChoice)
