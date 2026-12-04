@@ -303,7 +303,11 @@
     <string name="profile_name">Tên</string>
     <string name="profile_age">Tuổi</string>
     <string name="profile_occupation">Nghề nghiệp</string>
-    <string name="profile_schedule">Lịch làm việc (không bắt buộc)</string>
+    <string name="profile_schedule">Lịch làm việc</string>
+    <string name="profile_card_name">Gọi bạn là</string>
+    <string name="profile_card_more">Thêm về bạn</string>
+    <string name="profile_optional">Không bắt buộc</string>
+    <string name="profile_save">Lưu hồ sơ</string>
     <string name="profile_gender">Giới tính</string>
     <string name="profile_gender_male">Nam</string>
     <string name="profile_gender_female">Nữ</string>

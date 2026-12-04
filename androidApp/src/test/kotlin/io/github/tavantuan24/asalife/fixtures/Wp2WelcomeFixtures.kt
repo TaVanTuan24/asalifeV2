@@ -2,11 +2,8 @@ package io.github.tavantuan24.asalife.fixtures
 
 import androidx.activity.compose.setContent
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -22,7 +19,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.model.Gender
 import io.github.tavantuan24.asalife.domain.model.ProfileDraft
 import io.github.tavantuan24.asalife.domain.model.ProfileFieldError
-import io.github.tavantuan24.asalife.feature.onboarding.ProfileForm
+import io.github.tavantuan24.asalife.feature.onboarding.ProfileEditorScreen
 import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
 import io.github.tavantuan24.asalife.feature.onboarding.StartupScreen
 import io.github.tavantuan24.asalife.feature.onboarding.WelcomeSaveFailure
@@ -106,16 +103,15 @@ internal fun Wp2Startup(destination: StartDestination) {
 
 @Composable
 internal fun Wp2Profile(failed: Boolean) {
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ProfileForm(
-            draft = ProfileDraft(displayName = "Bạn", gender = Gender.FEMALE),
-            errors = emptySet(),
-            onDraftChange = {},
-            onSave = {},
-            showFallbackAffordance = true,
-            confirmFallbackName = true,
-            onConfirmFallbackName = {},
-            saveFailed = failed,
-        )
-    }
+    ProfileEditorScreen(
+        draft = ProfileDraft(displayName = "Bạn", gender = Gender.FEMALE),
+        errors = emptySet(),
+        onDraftChange = {},
+        onSave = {},
+        onBack = {},
+        showFallbackAffordance = true,
+        confirmFallbackName = true,
+        onConfirmFallbackName = {},
+        saveFailed = failed,
+    )
 }
