@@ -19,16 +19,8 @@ import io.ktor.http.contentType
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-
-interface ScheduleInterpreter {
-    suspend fun interpret(text: String): InterpretOutcome
-}
-
-sealed interface InterpretOutcome {
-    data class Draft(val events: List<ScheduleInterval>, val note: String?) : InterpretOutcome
-
-    data class Failed(val reason: String) : InterpretOutcome
-}
+import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 
 class UnavailableScheduleInterpreter : ScheduleInterpreter {
     override suspend fun interpret(text: String): InterpretOutcome = InterpretOutcome.Failed("offline")

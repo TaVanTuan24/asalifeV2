@@ -10,6 +10,7 @@ import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.Json
+import io.github.tavantuan24.asalife.domain.chat.ChatSummaryFolder
 
 /** Lines that must pile up after the cursor before a fold; the newest [SUMMARY_KEEP_RECENT] always stay as history. */
 const val SUMMARY_TRIGGER = 30
@@ -31,11 +32,11 @@ class ChatSummarizer(
     private val memory: ChatMemoryStore,
     private val remote: suspend (SummarizeRequestDto) -> SummarizeReplyDto?,
     private val clock: () -> Long,
-) {
+) : ChatSummaryFolder {
     private val gate = Mutex()
 
     /** True when a new summary was saved. */
-    suspend fun maybeSummarize(): Boolean {
+    override suspend fun maybeSummarize(): Boolean {
         if (!gate.tryLock()) return false
         try {
             val lines = orderedChatLines(runCatching { history.lines() }.getOrElse { return false })

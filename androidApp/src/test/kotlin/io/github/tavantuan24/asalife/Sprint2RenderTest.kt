@@ -22,7 +22,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.art.AsaAnimationState
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.art.AsaReactionPhase
-import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.domain.model.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ShopItem

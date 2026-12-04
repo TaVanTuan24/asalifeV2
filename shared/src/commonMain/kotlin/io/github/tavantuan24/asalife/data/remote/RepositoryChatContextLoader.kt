@@ -14,10 +14,7 @@ import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import io.github.tavantuan24.asalife.domain.time.toOffsetDateTime
 import io.github.tavantuan24.asalife.platform.CompanionContext
 import kotlinx.coroutines.flow.first
-
-fun interface ChatContextLoader {
-    suspend fun load(): CompanionContext
-}
+import io.github.tavantuan24.asalife.domain.chat.ChatContextLoader
 
 class RepositoryChatContextLoader(
     private val profiles: ProfileRepository,

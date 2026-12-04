@@ -242,7 +242,7 @@ class Wp5CornerGoldenTest {
                     inventory = Wp5States.allDecor.map { wp5Owned(it, equipped = true) },
                     equipment = CompanionEquipment(
                         decorations = Wp5States.allDecor.map { id ->
-                            val seed = io.github.tavantuan24.asalife.data.local.ShopSeeds.byId(id)!!
+                            val seed = io.github.tavantuan24.asalife.domain.model.ShopSeeds.byId(id)!!
                             io.github.tavantuan24.asalife.domain.model.EquippedDecoration(seed.roomSlot!!, id, seed.name, seed.assetKey)
                         },
                     ),

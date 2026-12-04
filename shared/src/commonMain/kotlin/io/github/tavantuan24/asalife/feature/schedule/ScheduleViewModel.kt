@@ -4,8 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.app.rememberedScheduleView
-import io.github.tavantuan24.asalife.data.remote.InterpretOutcome
-import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
+import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
 import io.github.tavantuan24.asalife.domain.repository.ScheduleRepository
 import io.github.tavantuan24.asalife.domain.repository.ScheduleWriteResult

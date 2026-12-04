@@ -1,7 +1,7 @@
 package io.github.tavantuan24.asalife.feature.schedule
 
-import io.github.tavantuan24.asalife.data.remote.InterpretOutcome
-import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
+import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 import io.github.tavantuan24.asalife.domain.repository.MemoryScheduleRepository
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval

@@ -4,6 +4,7 @@ import io.github.tavantuan24.asalife.domain.schedule.formatMinute
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
 
 class ScheduleDraftDecodeTest {
     private val interpreter = HttpScheduleInterpreter({ error("unused") }, "http://127.0.0.1", { "install-0001" })

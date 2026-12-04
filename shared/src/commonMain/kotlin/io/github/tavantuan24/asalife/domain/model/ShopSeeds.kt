@@ -1,6 +1,4 @@
-package io.github.tavantuan24.asalife.data.local
-
-import io.github.tavantuan24.asalife.domain.model.RoomSlot
+package io.github.tavantuan24.asalife.domain.model
 
 data class ShopSeed(
     val id: String,

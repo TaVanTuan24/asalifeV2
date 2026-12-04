@@ -12,6 +12,7 @@ import io.github.tavantuan24.asalife.domain.model.UserProfile
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import io.github.tavantuan24.asalife.domain.model.ShopSeeds
 
 class SeedData(
     private val database: AsaLifeDatabase,

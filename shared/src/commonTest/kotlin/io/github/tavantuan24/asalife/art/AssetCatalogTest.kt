@@ -1,6 +1,6 @@
 package io.github.tavantuan24.asalife.art
 
-import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.domain.model.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import kotlin.test.Test
 import kotlin.test.assertEquals
