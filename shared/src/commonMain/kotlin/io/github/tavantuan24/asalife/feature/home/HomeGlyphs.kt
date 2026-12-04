@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
@@ -270,5 +271,28 @@ fun GearGlyph(color: Color, modifier: Modifier = Modifier) {
             }
         }
         drawCircle(color, radius = size.minDimension * 0.3f, style = Stroke(width = size.minDimension * 0.13f))
+    }
+}
+
+@Composable
+fun BellGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        val u = size.width / 24f
+        val stroke = Stroke(width = 2 * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(
+            Path().apply {
+                moveTo(6 * u, 16 * u)
+                lineTo(6 * u, 11 * u)
+                cubicTo(6 * u, 7.7f * u, 8.7f * u, 5 * u, 12 * u, 5 * u)
+                cubicTo(15.3f * u, 5 * u, 18 * u, 7.7f * u, 18 * u, 11 * u)
+                lineTo(18 * u, 16 * u)
+                lineTo(19.5f * u, 18 * u)
+                lineTo(4.5f * u, 18 * u)
+                close()
+            },
+            color,
+            style = stroke,
+        )
+        drawLine(color, Offset(10.5f * u, 21 * u), Offset(13.5f * u, 21 * u), 2 * u, StrokeCap.Round)
     }
 }

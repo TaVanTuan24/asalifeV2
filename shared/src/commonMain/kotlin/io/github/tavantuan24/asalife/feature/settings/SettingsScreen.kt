@@ -76,6 +76,16 @@ import io.github.tavantuan24.asalife.resources.settings_sum_reminder
 import io.github.tavantuan24.asalife.resources.settings_sum_nudges
 import io.github.tavantuan24.asalife.resources.settings_sum_lock
 import io.github.tavantuan24.asalife.resources.settings_sum_data
+import io.github.tavantuan24.asalife.app.components.AsaTextButton
+import io.github.tavantuan24.asalife.feature.chat.ChatNotice
+import io.github.tavantuan24.asalife.platform.ChatMessage
+import io.github.tavantuan24.asalife.resources.chat_report
+import io.github.tavantuan24.asalife.resources.chat_report_failed
+import io.github.tavantuan24.asalife.resources.chat_reported
+import io.github.tavantuan24.asalife.resources.settings_report_body
+import io.github.tavantuan24.asalife.resources.settings_report_empty
+import io.github.tavantuan24.asalife.resources.settings_report_title
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.tavantuan24.asalife.resources.settings_hub_asa
 import io.github.tavantuan24.asalife.resources.settings_hub_app
 import io.github.tavantuan24.asalife.resources.settings_hub_privacy
@@ -379,7 +389,18 @@ data class SettingsChatState(
     val shareProfile: Boolean,
     val deleteOutcome: ChatDeleteOutcome?,
     val preferencesStatus: ChatPreferencesStatus = ChatPreferencesStatus.SAVED,
+    /** Asa's latest replies, newest first, that can still be reported (see [reportableReplies]). */
+    val reportable: List<ChatMessage> = emptyList(),
+    /** The last report's result: [ChatNotice.REPORTED] or [ChatNotice.REPORT_FAILED]. */
+    val reportNotice: ChatNotice? = null,
 )
+
+/** How many recent replies the report list offers. */
+internal const val REPORTABLE_REPLIES = 5
+
+/** Asa's newest replies first, skipping ones already reported (kept with empty text). */
+internal fun reportableReplies(lines: List<ChatMessage>, limit: Int = REPORTABLE_REPLIES): List<ChatMessage> =
+    lines.filter { it.role == "assistant" && it.content.isNotBlank() }.takeLast(limit).asReversed()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -400,6 +421,8 @@ fun SettingsScreen(
     onChatDeleteHistory: () -> Unit = {},
     onChatShareProfile: (Boolean) -> Unit = {},
     onChatRetryPreferences: () -> Unit = {},
+    /** Báo cáo on one of Asa's replies: message id. */
+    onChatReport: (String) -> Unit = {},
     personality: AsaPersonality = AsaPersonality.CHEERFUL,
     personalityCustom: String = "",
     onPersonalityChange: ((AsaPersonality) -> Unit)? = {},
@@ -683,7 +706,7 @@ fun SettingsScreen(
                 SettingsPage.LOCK -> wallpaperSettings?.invoke()
                 SettingsPage.DATA -> if (chat != null) {
                     Group(Res.string.wp6_group_data, "settings_chat_heading") {
-                        ChatDataSection(chat, onChatShareProfile, onChatDeleteHistory, onChatRetryPreferences, onOpenMemory)
+                        ChatDataSection(chat, onChatShareProfile, onChatDeleteHistory, onChatRetryPreferences, onOpenMemory, onChatReport)
                     }
                 }
                 SettingsPage.ABOUT -> Group(Res.string.wp6_group_about, "settings_about_heading") {
@@ -883,6 +906,7 @@ private fun ChatDataSection(
     onDelete: () -> Unit,
     onRetryPreferences: () -> Unit,
     onOpenMemory: () -> Unit,
+    onReport: (String) -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
     if (chat.onlineAvailable) {
@@ -948,6 +972,8 @@ private fun ChatDataSection(
             }
         }
     }
+    // Reports reach the developer through the chat server (Google Play AI-generated content policy).
+    if (chat.onlineAvailable) ReportSection(chat, onReport)
     if (confirm) {
         // Builds without a chat server never sent anything, so only the phone's copy exists.
         val remote = chat.onlineAvailable
@@ -977,6 +1003,52 @@ private fun ChatDataSection(
                 ) { Text(stringResource(Res.string.wp6_delete_cancel)) }
             },
         )
+    }
+}
+
+/** Asa's latest replies, each with Báo cáo; a reported reply leaves the list and is hidden in chat. */
+@Composable
+private fun ReportSection(chat: SettingsChatState, onReport: (String) -> Unit) {
+    Text(
+        stringResource(Res.string.settings_report_title),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() }.testTag("settings_report_heading"),
+    )
+    Note(Res.string.settings_report_body)
+    chat.reportNotice?.let { notice ->
+        val ok = notice == ChatNotice.REPORTED
+        AsaStatusMessage(
+            stringResource(if (ok) Res.string.chat_reported else Res.string.chat_report_failed),
+            if (ok) AsaMessageTone.Success else AsaMessageTone.Error,
+            announce = true,
+            modifier = Modifier.testTag("settings_report_notice"),
+        )
+    }
+    if (chat.reportable.isEmpty()) {
+        Note(Res.string.settings_report_empty, Modifier.testTag("settings_report_empty"))
+        return
+    }
+    chat.reportable.forEach { line ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().testTag("settings_report_row"),
+        ) {
+            Text(
+                line.content,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            AsaTextButton(
+                label = stringResource(Res.string.chat_report),
+                onClick = { onReport(line.id) },
+                modifier = Modifier.testTag("settings_report"),
+            )
+        }
     }
 }
 

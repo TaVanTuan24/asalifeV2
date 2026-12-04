@@ -22,6 +22,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
 import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.BorderStroke
@@ -89,16 +90,23 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
+import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
+import io.github.tavantuan24.asalife.app.components.AsaTextButton
+import io.github.tavantuan24.asalife.app.theme.AsaDesign
 import io.github.tavantuan24.asalife.art.AsaSpritePreview
 import io.github.tavantuan24.asalife.art.AsaSpriteRegistry
 import io.github.tavantuan24.asalife.art.spriteScale
 import io.github.tavantuan24.asalife.domain.chat.ChatAction
+import io.github.tavantuan24.asalife.domain.chat.ChatActionCard
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
 import io.github.tavantuan24.asalife.domain.chat.chatActionCard
 import io.github.tavantuan24.asalife.domain.chat.ChatMemoryKind
@@ -117,7 +125,6 @@ import io.github.tavantuan24.asalife.resources.chat_memory_forgot
 import io.github.tavantuan24.asalife.resources.chat_memory_full
 import io.github.tavantuan24.asalife.resources.chat_memory_saved
 import io.github.tavantuan24.asalife.resources.chat_memory_undo
-import io.github.tavantuan24.asalife.resources.chat_report
 import io.github.tavantuan24.asalife.resources.chat_report_failed
 import io.github.tavantuan24.asalife.resources.chat_report_hidden
 import io.github.tavantuan24.asalife.resources.chat_reported
@@ -214,6 +221,37 @@ data class ChatFigureMove(val scale: Float, val dx: Float, val dy: Float) {
     }
 }
 
+/** The tallest chat stage seen so far; a new width or top (rotation, cutout) starts over. */
+internal fun tallestStage(previous: Rect?, current: Rect): Rect =
+    if (previous == null || !sameColumn(previous, current) || current.height > previous.height) current else previous
+
+/**
+ * The area Home fits Asa into. It stays the tallest stage seen while chatting, so the keyboard or a
+ * taller dialog box covers her legs instead of shrinking her up to the ceiling. When her chin would
+ * sit less than [faceRoom] above the current stage's bottom, she moves up at the same size.
+ */
+internal fun chatAsaArea(tallest: Rect, current: Rect, figure: ChatAsaFigure, faceRoom: Float): Rect {
+    if (!sameColumn(tallest, current) || tallest.height < current.height) return current
+    val chin = tallest.top + figure.chinY(tallest.width, tallest.height)
+    return tallest.translate(0f, minOf(0f, current.bottom - faceRoom - chin))
+}
+
+private fun sameColumn(a: Rect, b: Rect): Boolean =
+    abs(a.left - b.left) < 1f && abs(a.right - b.right) < 1f && abs(a.top - b.top) < 1f
+
+/**
+ * The dialog box's height cap: what the sheet has left after the top bar, the composer and a sliver
+ * of stage, so a card never pushes the field off screen. A card may use more than a plain line.
+ */
+internal fun storyBoxMax(room: Dp, hasCard: Boolean): Dp =
+    (room - STORY_BOX_RESERVED).coerceIn(STORY_BOX_FLOOR, if (hasCard) STORY_BOX_CARD_MAX else STORY_BOX_LINE_MAX)
+
+/** Top bar (64), composer band (80), the box's outer margins (32) and a 48dp sliver of stage. */
+private val STORY_BOX_RESERVED = 224.dp
+private val STORY_BOX_FLOOR = 120.dp
+private val STORY_BOX_LINE_MAX = 220.dp
+private val STORY_BOX_CARD_MAX = 320.dp
+
 /** An earlier line longer than this shows "…" until tapped. */
 private const val FOLDED_LINES = 2
 
@@ -262,7 +300,13 @@ fun ChatSheet(
         DisposableEffect(Unit) { onDispose { reportArea.value(null) } }
         Box(Modifier.fillMaxSize().testTag("chat_sheet_root"))
         var origin by remember { mutableStateOf(Offset.Zero) }
-        Column(
+        val density = LocalDensity.current
+        var stageBounds by remember { mutableStateOf<Rect?>(null) }
+        var tallest by remember { mutableStateOf<Rect?>(null) }
+        val faceRoom = with(density) { 24.dp.toPx() }
+        val asaArea = stageBounds?.let { chatAsaArea(tallest ?: it, it, figure, faceRoom) }
+        LaunchedEffect(asaArea) { asaArea?.let { reportArea.value(it) } }
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { origin = it.positionInWindow() }
@@ -283,17 +327,25 @@ fun ChatSheet(
                 .padding(start = insets.windowStart, top = insets.windowTop, end = insets.windowEnd, bottom = insets.windowBottom)
                 .testTag("chat_sheet"),
         ) {
+        val room = maxHeight - insets.contentBottom
+        Column(Modifier.fillMaxSize()) {
             ChatTopBar(onHistory = { historyOpen = true }, onDismiss = close)
             ChatStage(
                 state = state,
                 figure = figure,
                 onPick = onDraftChange,
+                // Her chin in stage coordinates, from the area she is actually drawn in.
+                chinPx = asaArea?.let { area -> stageBounds?.let { area.top + figure.chinY(area.width, area.height) - it.top } },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .onGloballyPositioned { reportArea.value(it.boundsInWindow()) },
+                    .onGloballyPositioned {
+                        val bounds = it.boundsInWindow()
+                        stageBounds = bounds
+                        tallest = tallestStage(tallest, bounds)
+                    },
             )
-            StoryBox(state, onSpeak, onStopSpeech, onRetry, actions, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            StoryBox(state, onSpeak, onStopSpeech, onRetry, actions, room, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             // A cream band down to the screen edge: Home's tab bar must not show through under the field,
             // and the band paints under the navigation bar and the keyboard.
             Box(
@@ -311,6 +363,7 @@ fun ChatSheet(
                     modifier = Modifier.padding(12.dp),
                 )
             }
+        }
         }
         if (historyOpen) {
             ChatHistory(state, onSpeak, onStopSpeech, actions, onClose = { historyOpen = false })
@@ -355,11 +408,17 @@ private fun ChatTopBar(onHistory: () -> Unit, onDismiss: () -> Unit) {
 
 /** Asa's area: suggestions before the first message, then the fading lines below her chin. */
 @Composable
-private fun ChatStage(state: ChatPanelState, figure: ChatAsaFigure, onPick: (String) -> Unit, modifier: Modifier) {
+private fun ChatStage(
+    state: ChatPanelState,
+    figure: ChatAsaFigure,
+    onPick: (String) -> Unit,
+    chinPx: Float?,
+    modifier: Modifier,
+) {
     BoxWithConstraints(modifier.testTag("chat_stage")) {
         val density = LocalDensity.current
         val belowChin = with(density) {
-            figure.chinY(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()).toDp()
+            (chinPx ?: figure.chinY(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())).coerceAtLeast(0f).toDp()
         } + 8.dp
         Box(Modifier.fillMaxSize().padding(top = belowChin).clipToBounds()) {
             if (state.lines.isEmpty()) {
@@ -508,11 +567,19 @@ private fun StoryBox(
     onStopSpeech: () -> Unit,
     onRetry: () -> Unit,
     actions: ChatActionCallbacks,
+    room: Dp,
     modifier: Modifier,
 ) {
     val last = state.lines.lastOrNull()
     val failed = failedSend(state)
+    val hasCard = !state.sending && !failed && last?.role == "assistant" && last.action != null &&
+        state.actionStates[last.id] != ChatActionState.DISMISSED
     val scheme = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    // A new card scrolls the box to its end, so Lưu is in sight however long the reply is.
+    LaunchedEffect(last?.id, hasCard) {
+        if (hasCard) snapshotFlow { scroll.maxValue }.collect { scroll.animateScrollTo(it) }
+    }
     Box(modifier.fillMaxWidth().padding(top = 16.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth().testTag("chat_story_box"),
@@ -521,26 +588,22 @@ private fun StoryBox(
             border = BorderStroke(3.dp, if (failed) scheme.errorContainer else scheme.primaryContainer),
             shadowElevation = 6.dp,
         ) {
-            val phase = when {
-                state.sending -> "typing"
-                failed -> "failed"
-                last?.role == "assistant" -> "line:" + last.id
-                else -> "greeting"
-            }
-            Column(
-                Modifier
-                    .heightIn(min = 64.dp)
-                    .padding(start = 18.dp, end = 10.dp, top = 24.dp),
-            ) {
             // A long reply scrolls inside the box instead of squeezing Asa to nothing.
             Column(
                 Modifier
-                    .weight(1f, fill = false)
-                    .heightIn(max = 196.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 12.dp), // inside the scroll, so a button's shadow is not clipped
+                    .heightIn(min = 64.dp, max = storyBoxMax(room, hasCard))
+                    // The top gap stays outside the scroll, so a scrolled line never slides under the name tag.
+                    .padding(top = 24.dp)
+                    .verticalScroll(scroll)
+                    .padding(start = 18.dp, end = 10.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val phase = when {
+                    state.sending -> "typing"
+                    failed -> "failed"
+                    last?.role == "assistant" -> "line:" + last.id
+                    else -> "greeting"
+                }
                 val motionOn = rememberMotionOn()
                 // A new reply rises in as the last one fades; the box grows to fit it.
                 AnimatedContent(
@@ -589,19 +652,18 @@ private fun StoryBox(
                                 SpeakButton(speaking = speaking, onClick = { if (speaking) onStopSpeech() else onSpeak(last.id) })
                             }
                         }
+                        last.action?.let { action ->
+                            ActionCard(last.id, action, state.actionStates[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
+                        }
                         MemoryNotes(last.id, state.memoryNotes[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp))
-                        ReportButton(last, actions)
                     }
                     else -> ChatGreeting()
                 }
                 }
                 }
-                state.notice?.takeIf { !(it == ChatNotice.SEND_FAILED && failed) }?.let { ChatNoticeLine(it) }
-            }
-            // The card stays under the scrolling text so Lưu is never scrolled out of sight.
-            last?.takeIf { phase == "line:" + it.id }?.action?.let { action ->
-                ActionCard(last.id, action, state.actionStates[last.id], actions, Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 12.dp))
-            }
+                // Reports are sent from Settings and their result is shown there.
+                state.notice?.takeIf { !(it == ChatNotice.SEND_FAILED && failed) && it != ChatNotice.REPORTED && it != ChatNotice.REPORT_FAILED }
+                    ?.let { ChatNoticeLine(it) }
             }
         }
         NameTag(Modifier.offset(x = 18.dp, y = (-16).dp))
@@ -698,7 +760,6 @@ private fun ChatHistory(
                                         ActionCard(line.id, it, state.actionStates[line.id], actions, Modifier.padding(start = 48.dp).widthIn(max = 300.dp))
                                     }
                                     MemoryNotes(line.id, state.memoryNotes[line.id], actions)
-                                    ReportButton(line, actions, Modifier.padding(start = 40.dp))
                                 }
                             }
                         }
@@ -738,8 +799,6 @@ data class ChatActionCallbacks(
     val onEdit: (String) -> Unit = {},
     /** Bỏ under "Asa đã ghi nhớ": (message id, memory id). */
     val onUndoMemory: (String, String) -> Unit = { _, _ -> },
-    /** Báo cáo under an Asa reply: message id. */
-    val onReport: (String) -> Unit = {},
 )
 
 /** A reply the user reported is kept with empty text; the server drops empty turns from history. */
@@ -748,18 +807,6 @@ internal fun ChatMessage.reported(): Boolean = role == "assistant" && content.is
 @Composable
 private fun shownText(line: ChatMessage): String =
     if (line.reported()) stringResource(Res.string.chat_report_hidden) else line.content
-
-/** Lets the user flag an AI reply without leaving the app (Google Play AI-generated content policy). */
-@Composable
-private fun ReportButton(line: ChatMessage, actions: ChatActionCallbacks, modifier: Modifier = Modifier) {
-    if (line.role != "assistant" || line.reported()) return
-    TextButton(
-        onClick = { actions.onReport(line.id) },
-        modifier = modifier.heightIn(min = 48.dp).testTag("chat_report"),
-    ) {
-        Text(stringResource(Res.string.chat_report), style = MaterialTheme.typography.labelMedium)
-    }
-}
 
 /** What a reply did to Asa's memory, under the reply; a saved one can be taken back with Bỏ. */
 @Composable
@@ -814,7 +861,10 @@ private fun MemoryNotes(
     }
 }
 
-/** What Asa offers to change, written by the app from what will be saved; nothing changes until Lưu. */
+/**
+ * What Asa offers to change, written by the app from what will be saved; nothing changes until Lưu.
+ * The time is the first thing read; a moved time shows the old one struck through beside it.
+ */
 @Composable
 private fun ActionCard(
     messageId: String,
@@ -825,19 +875,67 @@ private fun ActionCard(
 ) {
     if (status == ChatActionState.DISMISSED) return
     val card = chatActionCard(action)
+    val scheme = MaterialTheme.colorScheme
+    val tone = if (card.destructive) AsaDesign.colors.error else null
+    val accent = tone?.foreground ?: scheme.primary
     Surface(
         modifier = modifier.testTag("chat_action_card"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(20.dp),
+        color = scheme.surface,
+        border = BorderStroke(1.5.dp, if (card.destructive) accent.copy(alpha = 0.4f) else AsaDesign.colors.divider),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                card.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(card.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                // One stop for TalkBack: the title and the whole change, as one sentence.
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    heading()
+                    contentDescription = card.title + ". " + card.detail
+                },
+            ) {
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(tone?.container ?: scheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val ink = tone?.onContainer ?: scheme.onPrimaryContainer
+                    if (card.kind == ChatActionCard.Kind.SCHEDULE) CalendarGlyph(ink) else BellGlyph(ink)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        card.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accent,
+                    )
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        card.previousTime?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = scheme.onSurfaceVariant,
+                                textDecoration = TextDecoration.LineThrough,
+                                modifier = Modifier.padding(bottom = 3.dp).testTag("chat_action_old_time"),
+                            )
+                        }
+                        Text(
+                            card.time,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Black,
+                            color = scheme.onSurface,
+                            textDecoration = if (card.destructive) TextDecoration.LineThrough else null,
+                            modifier = Modifier.testTag("chat_action_time"),
+                        )
+                    }
+                    Text(
+                        card.meta,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             val note = when (status) {
                 ChatActionState.SAVING -> Res.string.chat_action_saving
                 ChatActionState.SAVED -> Res.string.chat_action_saved
@@ -848,25 +946,43 @@ private fun ActionCard(
                 ChatActionState.DISMISSED, null -> null
             }
             note?.let {
-                val problem = status != ChatActionState.SAVING && status != ChatActionState.SAVED
-                Text(
-                    stringResource(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.testTag("chat_action_status"),
-                )
+                val saved = status == ChatActionState.SAVED
+                val problem = status != ChatActionState.SAVING && !saved
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("chat_action_status"),
+                ) {
+                    if (saved) CheckGlyph(AsaDesign.colors.success.foreground, Modifier.size(20.dp))
+                    Text(
+                        stringResource(it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (saved) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = when {
+                            problem -> scheme.error
+                            saved -> AsaDesign.colors.success.foreground
+                            else -> scheme.onSurfaceVariant
+                        },
+                    )
+                }
             }
             if (status != ChatActionState.SAVING && status != ChatActionState.SAVED) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { actions.onConfirm(messageId) }, modifier = Modifier.testTag("chat_action_save")) {
-                        Text(stringResource(Res.string.chat_action_save))
-                    }
-                    TextButton(onClick = { actions.onEdit(messageId) }, modifier = Modifier.testTag("chat_action_edit")) {
-                        Text(stringResource(Res.string.chat_action_edit))
-                    }
-                    TextButton(onClick = { actions.onDismiss(messageId) }, modifier = Modifier.testTag("chat_action_dismiss")) {
-                        Text(stringResource(Res.string.chat_action_dismiss))
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AsaPrimaryButton(
+                        label = stringResource(Res.string.chat_action_save),
+                        onClick = { actions.onConfirm(messageId) },
+                        modifier = Modifier.weight(1f).testTag("chat_action_save"),
+                    )
+                    AsaSecondaryButton(
+                        label = stringResource(Res.string.chat_action_edit),
+                        onClick = { actions.onEdit(messageId) },
+                        modifier = Modifier.testTag("chat_action_edit"),
+                    )
+                    AsaTextButton(
+                        label = stringResource(Res.string.chat_action_dismiss),
+                        onClick = { actions.onDismiss(messageId) },
+                        modifier = Modifier.testTag("chat_action_dismiss"),
+                    )
                 }
             }
         }

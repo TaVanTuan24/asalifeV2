@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.app.theme.AsaDesign
+import io.github.tavantuan24.asalife.feature.home.BellGlyph
 import io.github.tavantuan24.asalife.platform.AlarmPermissionSnapshot
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.alarms_status
@@ -277,28 +278,5 @@ private fun StatusGlyph(ok: Boolean, ink: Color) {
             drawLine(ink, Offset(w / 2, w * 0.2f), Offset(w / 2, w * 0.56f), stroke.width, StrokeCap.Round)
             drawLine(ink, Offset(w / 2, w * 0.8f), Offset(w / 2, w * 0.81f), stroke.width, StrokeCap.Round)
         }
-    }
-}
-
-@Composable
-private fun BellGlyph(ink: Color) {
-    Canvas(Modifier.size(24.dp)) {
-        val u = size.width / 24f
-        val stroke = Stroke(width = 2 * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(
-            Path().apply {
-                moveTo(6 * u, 16 * u)
-                lineTo(6 * u, 11 * u)
-                cubicTo(6 * u, 7.7f * u, 8.7f * u, 5 * u, 12 * u, 5 * u)
-                cubicTo(15.3f * u, 5 * u, 18 * u, 7.7f * u, 18 * u, 11 * u)
-                lineTo(18 * u, 16 * u)
-                lineTo(19.5f * u, 18 * u)
-                lineTo(4.5f * u, 18 * u)
-                close()
-            },
-            ink,
-            style = stroke,
-        )
-        drawLine(ink, Offset(10.5f * u, 21 * u), Offset(13.5f * u, 21 * u), 2 * u, StrokeCap.Round)
     }
 }

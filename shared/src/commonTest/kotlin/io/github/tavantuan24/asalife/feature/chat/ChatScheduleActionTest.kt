@@ -7,6 +7,7 @@ import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
 import io.github.tavantuan24.asalife.data.remote.toChatMessageOrNull
 import io.github.tavantuan24.asalife.data.remote.toChatRequest
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
+import io.github.tavantuan24.asalife.domain.chat.ChatActionCard
 import io.github.tavantuan24.asalife.domain.chat.ChatActionOutcome
 import io.github.tavantuan24.asalife.domain.chat.ChatScheduleAction
 import io.github.tavantuan24.asalife.domain.chat.chatActionCard
@@ -89,6 +90,9 @@ class ChatScheduleActionTest {
         assertEquals("Xoá khỏi lịch", chatActionCard(ChatScheduleAction.Delete(ref)).title)
         val skip = chatActionCard(ChatScheduleAction.Skip(ref, LocalDate(2026, 12, 7)))
         assertEquals("Nghỉ một buổi" to "T2 07/12 · 08:30–12:00 · Làm việc", skip.title to skip.detail)
+        assertEquals("09:00–12:00" to "08:30–12:00", moved.time to moved.previousTime)
+        assertEquals("T2 07/12 · Làm việc", skip.meta)
+        assertEquals(ChatActionCard.Kind.SCHEDULE, skip.kind)
     }
 
     @Test

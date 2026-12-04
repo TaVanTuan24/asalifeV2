@@ -71,6 +71,19 @@ class ChatAlarmActionTest {
     }
 
     @Test
+    fun theCardLaysOutTheBigTimeAndWhatChanged() {
+        val created = chatAlarmCard(ChatAlarmAction.Create("Uống thuốc", 14, 0, 0))
+        assertEquals(Triple("14:00", null, "Một lần · Uống thuốc"), Triple(created.time, created.previousTime, created.meta))
+        val moved = chatAlarmCard(ChatAlarmAction.Update(wake, wake.label, 7, 0, 31, true))
+        assertEquals(Triple("07:00", "06:30", "T2, T3, T4, T5, T6 · Dậy đi làm"), Triple(moved.time, moved.previousTime, moved.meta))
+        val renamed = chatAlarmCard(ChatAlarmAction.Update(wake, "Dậy sớm", 6, 30, 31, true))
+        assertEquals(null, renamed.previousTime, "same time: no old time")
+        assertEquals("T2, T3, T4, T5, T6 · Dậy đi làm → T2, T3, T4, T5, T6 · Dậy sớm", renamed.meta)
+        assertEquals(true, chatAlarmCard(ChatAlarmAction.Delete(wake)).destructive)
+        assertEquals(false, created.destructive)
+    }
+
+    @Test
     fun theWireSendsRefsNotIdsAndReadsTheActionBack() {
         val refs = chatAlarmRefs(listOf(sampleAlarm("alarm-1", AlarmDraft(id = "alarm-1", label = "Dậy", hour = 6, minute = 30, weekdays = 1 or 16))))
         val request = context.copy(alarms = refs).toChatRequest("install-0001", "dời báo thức")

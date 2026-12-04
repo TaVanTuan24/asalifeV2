@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -146,7 +147,8 @@ class Wp6ChatUiTest {
         // The card sits in the dialog box, with Asa's latest line.
         composeRule.onNodeWithTag("chat_story_line").assertTextContains("Ok nè")
         composeRule.onNodeWithText("Báo thức mới").assertIsDisplayed()
-        composeRule.onNodeWithText("14:00 · Một lần · Uống thuốc").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_action_time", useUnmergedTree = true).assertTextEquals("14:00")
+        composeRule.onNodeWithText("Một lần · Uống thuốc").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_action_save").performClick()
         composeRule.onNodeWithTag("chat_action_edit").performClick()
         composeRule.onNodeWithTag("chat_action_dismiss").performClick()
@@ -261,7 +263,8 @@ class Wp6ChatUiTest {
             }
         }
         composeRule.onNodeWithText("Xoá khỏi lịch").assertIsDisplayed()
-        composeRule.onNodeWithText("08:30–12:00 · T2 · Làm việc (Công việc)").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_action_time", useUnmergedTree = true).assertTextEquals("08:30–12:00")
+        composeRule.onNodeWithText("T2 · Làm việc (Công việc)").assertIsDisplayed()
         composeRule.onNodeWithTag("chat_action_status").assertTextContains("không còn trong lịch", substring = true)
     }
 
