@@ -50,6 +50,8 @@ import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.schedule_grid_block_desc
 import io.github.tavantuan24.asalife.resources.schedule_grid_draft
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.scheduleWeekdayShort
+import io.github.tavantuan24.asalife.app.components.scheduleWeekdayLong
 
 internal val GridHourHeight = 56.dp
 private val GridTimeColumn = 32.dp

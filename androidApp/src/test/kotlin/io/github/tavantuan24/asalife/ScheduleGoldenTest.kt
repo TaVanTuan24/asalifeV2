@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
-import io.github.tavantuan24.asalife.feature.schedule.ScheduleView
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
@@ -152,7 +151,6 @@ class ScheduleGoldenTest {
         )
         return ScheduleUiState(
             ready = true,
-            view = ScheduleView.Week,
             rules = listOf(
                 ScheduleInterval("work-am", "Công việc", ScheduleCategory.WORK, mask, 8 * 60 + 30, 12 * 60 + 45),
                 ScheduleInterval("lunch", "Ăn trưa", ScheduleCategory.MEAL, mask, 12 * 60 + 45, 14 * 60),

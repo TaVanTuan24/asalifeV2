@@ -47,6 +47,7 @@ import io.github.tavantuan24.asalife.resources.wp4_replace_body
 import io.github.tavantuan24.asalife.resources.wp4_replace_confirm
 import io.github.tavantuan24.asalife.resources.wp4_review_replace
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.scheduleWeekdayLong
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

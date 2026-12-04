@@ -7,7 +7,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleCategory
-import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 
 @Immutable
 internal data class ScheduleCategoryColors(val container: Color, val content: Color)
@@ -47,24 +46,4 @@ internal fun scheduleCategoryLabel(category: ScheduleCategory): String = when (c
     ScheduleCategory.MEAL -> "Ăn uống"
     ScheduleCategory.MEETING -> "Cuộc họp"
     ScheduleCategory.REST -> "Nghỉ ngơi"
-}
-
-internal fun scheduleWeekdayShort(day: ScheduleWeekday): String = when (day) {
-    ScheduleWeekday.MONDAY -> "T2"
-    ScheduleWeekday.TUESDAY -> "T3"
-    ScheduleWeekday.WEDNESDAY -> "T4"
-    ScheduleWeekday.THURSDAY -> "T5"
-    ScheduleWeekday.FRIDAY -> "T6"
-    ScheduleWeekday.SATURDAY -> "T7"
-    ScheduleWeekday.SUNDAY -> "CN"
-}
-
-internal fun scheduleWeekdayLong(day: ScheduleWeekday): String = when (day) {
-    ScheduleWeekday.MONDAY -> "Thứ Hai"
-    ScheduleWeekday.TUESDAY -> "Thứ Ba"
-    ScheduleWeekday.WEDNESDAY -> "Thứ Tư"
-    ScheduleWeekday.THURSDAY -> "Thứ Năm"
-    ScheduleWeekday.FRIDAY -> "Thứ Sáu"
-    ScheduleWeekday.SATURDAY -> "Thứ Bảy"
-    ScheduleWeekday.SUNDAY -> "Chủ nhật"
 }

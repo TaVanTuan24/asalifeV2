@@ -27,6 +27,7 @@ import io.github.tavantuan24.asalife.resources.wp4_dated_note
 import io.github.tavantuan24.asalife.resources.wp4_outside_note
 import io.github.tavantuan24.asalife.resources.wp4_overnight
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.scheduleWeekdayShort
 
 /** Every weekly rule as a labelled 48dp row, so each one opens even where the grid is too dense to tap. */
 @Composable

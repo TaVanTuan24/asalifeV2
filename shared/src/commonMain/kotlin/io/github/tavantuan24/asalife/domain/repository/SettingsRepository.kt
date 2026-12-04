@@ -68,6 +68,7 @@ interface SettingsRepository {
 
     suspend fun setPlannerSection(userId: String, section: String) = Unit
 
+    // shortcut: nothing reads the Day/Week view since the week grid; drop these with the scheduleView column in a migration.
     fun observeScheduleView(userId: String): Flow<String?> = flowOf(null)
 
     suspend fun setScheduleView(userId: String, view: String) = Unit

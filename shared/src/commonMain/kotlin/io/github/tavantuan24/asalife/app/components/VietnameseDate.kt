@@ -5,6 +5,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 
 fun vietnameseWeekday(day: DayOfWeek): String = when (day) {
     DayOfWeek.MONDAY -> "Thứ Hai"
@@ -26,3 +27,23 @@ internal fun relativeVietnameseDate(date: LocalDate, today: LocalDate): String =
 }
 
 internal fun clockLabel(hour: Int, minute: Int): String = formatClock(hour, minute)
+
+internal fun scheduleWeekdayShort(day: ScheduleWeekday): String = when (day) {
+    ScheduleWeekday.MONDAY -> "T2"
+    ScheduleWeekday.TUESDAY -> "T3"
+    ScheduleWeekday.WEDNESDAY -> "T4"
+    ScheduleWeekday.THURSDAY -> "T5"
+    ScheduleWeekday.FRIDAY -> "T6"
+    ScheduleWeekday.SATURDAY -> "T7"
+    ScheduleWeekday.SUNDAY -> "CN"
+}
+
+internal fun scheduleWeekdayLong(day: ScheduleWeekday): String = when (day) {
+    ScheduleWeekday.MONDAY -> "Thứ Hai"
+    ScheduleWeekday.TUESDAY -> "Thứ Ba"
+    ScheduleWeekday.WEDNESDAY -> "Thứ Tư"
+    ScheduleWeekday.THURSDAY -> "Thứ Năm"
+    ScheduleWeekday.FRIDAY -> "Thứ Sáu"
+    ScheduleWeekday.SATURDAY -> "Thứ Bảy"
+    ScheduleWeekday.SUNDAY -> "Chủ nhật"
+}

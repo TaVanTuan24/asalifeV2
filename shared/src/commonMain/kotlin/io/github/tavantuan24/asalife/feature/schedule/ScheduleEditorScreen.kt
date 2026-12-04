@@ -106,6 +106,8 @@ import io.github.tavantuan24.asalife.resources.wp4_keep_editing
 import io.github.tavantuan24.asalife.resources.wp4_legacy_keep
 import io.github.tavantuan24.asalife.resources.wp4_save_schedule
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.scheduleWeekdayShort
+import io.github.tavantuan24.asalife.app.components.scheduleWeekdayLong
 
 private val CardShape = RoundedCornerShape(20.dp)
 private val PreviewHeight = 200.dp
