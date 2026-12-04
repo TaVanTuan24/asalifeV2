@@ -70,7 +70,7 @@ import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.art.AsaRoom
 import io.github.tavantuan24.asalife.feature.chat.ChatPanelState
-import io.github.tavantuan24.asalife.feature.onboarding.rememberReducedMotion
+import io.github.tavantuan24.asalife.app.components.rememberReducedMotion
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.resolveHomeCharacter
@@ -89,6 +89,7 @@ import io.github.tavantuan24.asalife.resources.loading_data
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.wp3_settings
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.GearGlyph
 
 @Composable
 fun asaDescription(expression: AsaExpression): String = stringResource(

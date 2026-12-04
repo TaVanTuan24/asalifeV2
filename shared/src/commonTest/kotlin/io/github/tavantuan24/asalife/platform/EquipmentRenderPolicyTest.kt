@@ -2,7 +2,7 @@ package io.github.tavantuan24.asalife.platform
 
 import io.github.tavantuan24.asalife.art.AssetCatalog
 import io.github.tavantuan24.asalife.art.ItemArtwork
-import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.domain.model.ShopSeeds
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
 import io.github.tavantuan24.asalife.domain.model.ItemType

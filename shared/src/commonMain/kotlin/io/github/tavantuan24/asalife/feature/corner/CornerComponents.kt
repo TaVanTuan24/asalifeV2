@@ -82,12 +82,8 @@ import io.github.tavantuan24.asalife.domain.model.RoomSlot
 import io.github.tavantuan24.asalife.domain.model.ShopItem
 import io.github.tavantuan24.asalife.feature.home.AsaCharacterStage
 import io.github.tavantuan24.asalife.feature.home.DialogueBubble
-import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.domain.model.ShopSeeds
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
-import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
-import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.shop.ShopUiState
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.coin_balance
 import io.github.tavantuan24.asalife.resources.coin_icon_description

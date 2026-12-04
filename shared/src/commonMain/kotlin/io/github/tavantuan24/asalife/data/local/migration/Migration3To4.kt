@@ -6,7 +6,7 @@ import androidx.sqlite.execSQL
 import io.github.tavantuan24.asalife.data.local.CatalogV4RefundPlanner
 import io.github.tavantuan24.asalife.data.local.LegacyCatalog
 import io.github.tavantuan24.asalife.data.local.LegacyHolding
-import io.github.tavantuan24.asalife.data.local.ShopSeeds
+import io.github.tavantuan24.asalife.domain.model.ShopSeeds
 import io.github.tavantuan24.asalife.domain.time.TimeEnvironment
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid

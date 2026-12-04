@@ -189,11 +189,13 @@ class Wp6SettingsUiTest {
         }
         composeRule.onNodeWithTag("settings_theme_DARK").assertIsSelected()
         val app = ApplicationProvider.getApplicationContext<TestAsaLifeApplication>()
-        val stored = runBlocking {
+        fun stored() = runBlocking {
             val db = app.ownedContainer.database
             db.settingsDao().find(db.profileDao().findProfile()!!.id)!!.themeChoice
         }
-        assertEquals("DARK", stored)
+        // The switch shows the choice at once; the Room write lands a moment later.
+        composeRule.waitUntil(10_000) { stored() == "DARK" }
+        assertEquals("DARK", stored())
         // Every screen theme defaults to the app-root choice, not the system setting.
         var background = androidx.compose.ui.graphics.Color.Unspecified
         var legacyBackground = androidx.compose.ui.graphics.Color.Unspecified
@@ -210,7 +212,7 @@ class Wp6SettingsUiTest {
         composeRule.waitForIdle()
         assertTrue(background.luminance() < 0.2f, "V2 background $background")
         assertTrue(legacyBackground.luminance() < 0.2f, "legacy background $legacyBackground")
-        assertEquals(AsaThemeChoice.DARK, AsaThemeChoice.fromStored(stored))
+        assertEquals(AsaThemeChoice.DARK, AsaThemeChoice.fromStored(stored()))
     }
 
     @Test

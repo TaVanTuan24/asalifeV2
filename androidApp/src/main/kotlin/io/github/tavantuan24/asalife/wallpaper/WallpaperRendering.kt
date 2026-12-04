@@ -13,7 +13,7 @@ import android.os.Trace
 import android.util.Log
 import android.view.Surface
 import io.github.tavantuan24.asalife.R
-import io.github.tavantuan24.asalife.feature.onboarding.isReducedMotion
+import io.github.tavantuan24.asalife.app.components.isReducedMotion
 import io.github.tavantuan24.asalife.live2d.AsaLive2DRenderer
 import io.github.tavantuan24.asalife.live2d.Live2DCore
 import io.github.tavantuan24.asalife.live2d.Live2DEglContext

@@ -46,9 +46,9 @@ import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
-import io.github.tavantuan24.asalife.feature.inventory.InventoryScreen
-import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.InventoryScreen
+import io.github.tavantuan24.asalife.feature.corner.InventoryUiState
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -263,8 +263,8 @@ class ShopInventoryUiTest {
                                 equipment = CompanionEquipment(),
                                 busyAction = null,
                                 busyItemId = null,
-                                message = io.github.tavantuan24.asalife.feature.inventory.InventoryNotice(
-                                    io.github.tavantuan24.asalife.feature.inventory.InventoryNoticeKind.CONSUMED,
+                                message = io.github.tavantuan24.asalife.feature.corner.InventoryNotice(
+                                    io.github.tavantuan24.asalife.feature.corner.InventoryNoticeKind.CONSUMED,
                                     "Cơm hộp",
                                 ),
                                 pendingConsumption = false,

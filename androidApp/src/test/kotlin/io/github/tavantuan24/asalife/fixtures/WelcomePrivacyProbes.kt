@@ -1,8 +1,8 @@
 package io.github.tavantuan24.asalife.fixtures
 
 import io.github.tavantuan24.asalife.alarm.AndroidAlarmPermissions
-import io.github.tavantuan24.asalife.data.remote.InterpretOutcome
-import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
+import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 import io.github.tavantuan24.asalife.nudge.AndroidNotificationConsent
 import io.github.tavantuan24.asalife.overlay.AndroidOverlayPermissions
 import io.github.tavantuan24.asalife.platform.AlarmPermissionMonitor

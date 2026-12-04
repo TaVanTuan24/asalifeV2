@@ -20,8 +20,8 @@ import io.github.tavantuan24.asalife.app.Home
 import io.github.tavantuan24.asalife.app.House
 import io.github.tavantuan24.asalife.app.Inventory
 import io.github.tavantuan24.asalife.app.Shop
-import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
-import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
+import io.github.tavantuan24.asalife.feature.corner.InventoryViewModel
+import io.github.tavantuan24.asalife.feature.corner.ShopViewModel
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import io.github.tavantuan24.asalife.fixtures.wp5OpenDetails
 import io.github.tavantuan24.asalife.fixtures.wp5ScrollTo

@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.tavantuan24.asalife.feature.home.CheckGlyph
+import io.github.tavantuan24.asalife.app.components.CheckGlyph
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.quest_progress_done
 import io.github.tavantuan24.asalife.resources.quest_progress_open

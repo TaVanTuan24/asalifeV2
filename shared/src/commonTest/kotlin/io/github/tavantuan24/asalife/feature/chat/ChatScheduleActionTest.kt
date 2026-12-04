@@ -2,8 +2,8 @@ package io.github.tavantuan24.asalife.feature.chat
 
 import io.github.tavantuan24.asalife.data.remote.ChatActionDto
 import io.github.tavantuan24.asalife.data.remote.ChatReplyDto
-import io.github.tavantuan24.asalife.data.remote.InterpretOutcome
-import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
+import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 import io.github.tavantuan24.asalife.data.remote.toChatMessageOrNull
 import io.github.tavantuan24.asalife.data.remote.toChatRequest
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier

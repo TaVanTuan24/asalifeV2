@@ -3,7 +3,7 @@ package io.github.tavantuan24.asalife.data.repository
 import io.github.tavantuan24.asalife.data.local.FileDatabaseFixture
 import io.github.tavantuan24.asalife.domain.repository.CHAT_CONSENT_VERSION
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
-import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.chat.ChatContextLoader
 import io.github.tavantuan24.asalife.feature.chat.ChatPreferencesStatus
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
 import io.github.tavantuan24.asalife.platform.ChatMessage

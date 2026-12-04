@@ -1,17 +1,14 @@
 package io.github.tavantuan24.asalife.feature.corner
 
 import io.github.tavantuan24.asalife.app.CornerSection
-import io.github.tavantuan24.asalife.data.local.ShopSeeds
-import io.github.tavantuan24.asalife.data.local.WearSlot
+import io.github.tavantuan24.asalife.domain.model.ShopSeeds
+import io.github.tavantuan24.asalife.domain.model.WearSlot
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.RoomSlot
 import io.github.tavantuan24.asalife.domain.model.ShopItem
-import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.shop.ShopUiState
 import io.github.tavantuan24.asalife.platform.equipmentRequiresSprite
 
 data class CornerSelection(

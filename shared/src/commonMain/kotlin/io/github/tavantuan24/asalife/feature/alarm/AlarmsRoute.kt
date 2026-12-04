@@ -24,7 +24,7 @@ import io.github.tavantuan24.asalife.app.components.AsaTextButton
 import io.github.tavantuan24.asalife.domain.alarm.asaRingPreview
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
-import io.github.tavantuan24.asalife.feature.home.CloseOnBack
+import io.github.tavantuan24.asalife.app.components.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.wp4_cancel
 import io.github.tavantuan24.asalife.resources.wp4_delete_alarm

@@ -16,7 +16,7 @@ import io.github.tavantuan24.asalife.alarm.deviceUserUnlocked
 import io.github.tavantuan24.asalife.domain.alarm.formatClock
 import io.github.tavantuan24.asalife.feature.home.TodayGlance
 import io.github.tavantuan24.asalife.feature.home.loadTodayGlance
-import io.github.tavantuan24.asalife.feature.home.vietnameseWeekday
+import io.github.tavantuan24.asalife.app.components.vietnameseWeekday
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

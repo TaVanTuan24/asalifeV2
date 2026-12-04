@@ -3,6 +3,10 @@ package io.github.tavantuan24.asalife.feature.home
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.tavantuan24.asalife.app.components.chatSheetBottomPadPx
+import io.github.tavantuan24.asalife.app.components.chatSheetBottomPlacement
+import io.github.tavantuan24.asalife.app.components.chatSheetReportedBottomPx
+import io.github.tavantuan24.asalife.app.components.chatSheetTopPadPx
 
 class ChatSheetInsetsTest {
     @Test

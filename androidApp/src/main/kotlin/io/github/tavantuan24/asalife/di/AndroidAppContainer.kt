@@ -49,7 +49,7 @@ import io.github.tavantuan24.asalife.overlay.FloatingAsaHub
 import io.github.tavantuan24.asalife.BuildConfig
 import io.github.tavantuan24.asalife.data.remote.BackendChatGateway
 import io.github.tavantuan24.asalife.data.remote.HttpScheduleInterpreter
-import io.github.tavantuan24.asalife.data.remote.ScheduleInterpreter
+import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterpreter
 import io.github.tavantuan24.asalife.data.repository.RoomScheduleRepository
 import io.github.tavantuan24.asalife.data.remote.RepositoryChatContextLoader
 import io.github.tavantuan24.asalife.data.remote.AndroidChatClients

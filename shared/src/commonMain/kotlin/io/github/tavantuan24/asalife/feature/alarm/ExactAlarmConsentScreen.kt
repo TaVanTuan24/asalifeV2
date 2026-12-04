@@ -46,8 +46,8 @@ import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
-import io.github.tavantuan24.asalife.feature.home.chatSheetDialogProperties
-import io.github.tavantuan24.asalife.feature.home.rememberChatSheetInsets
+import io.github.tavantuan24.asalife.app.components.chatSheetDialogProperties
+import io.github.tavantuan24.asalife.app.components.rememberChatSheetInsets
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.icon_alarm_256
 import io.github.tavantuan24.asalife.resources.wp4_consent_close

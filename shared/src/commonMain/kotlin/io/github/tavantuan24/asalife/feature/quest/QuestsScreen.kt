@@ -23,7 +23,7 @@ import io.github.tavantuan24.asalife.app.components.AsaPrimaryButton
 import io.github.tavantuan24.asalife.app.components.AsaSecondaryButton
 import io.github.tavantuan24.asalife.app.components.AsaStatusMessage
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
-import io.github.tavantuan24.asalife.feature.home.vietnameseDate
+import io.github.tavantuan24.asalife.app.components.vietnameseDate
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.loading_data
 import io.github.tavantuan24.asalife.resources.quest_daily_earnings

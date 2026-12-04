@@ -68,7 +68,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaDesign
 import io.github.tavantuan24.asalife.art.AsaCharacter
 import io.github.tavantuan24.asalife.art.AsaExpression
 import io.github.tavantuan24.asalife.domain.model.ProfileFieldError
-import io.github.tavantuan24.asalife.feature.home.CloseOnBack
+import io.github.tavantuan24.asalife.app.components.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.profile_error_name
 import io.github.tavantuan24.asalife.resources.startup_read_error

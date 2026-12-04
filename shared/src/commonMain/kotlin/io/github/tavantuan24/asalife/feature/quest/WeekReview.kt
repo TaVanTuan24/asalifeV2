@@ -36,7 +36,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaDesign
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.domain.model.DayProgress
 import io.github.tavantuan24.asalife.domain.model.DayStreak
-import io.github.tavantuan24.asalife.feature.home.vietnameseWeekday
+import io.github.tavantuan24.asalife.app.components.vietnameseWeekday
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.streak_best
 import io.github.tavantuan24.asalife.resources.streak_days

@@ -48,8 +48,7 @@ import io.github.tavantuan24.asalife.app.theme.Wp5Layout
 import io.github.tavantuan24.asalife.art.ShopItemArtwork
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
-import io.github.tavantuan24.asalife.feature.home.CloseOnBack
-import io.github.tavantuan24.asalife.feature.shop.ShopPurchaseState
+import io.github.tavantuan24.asalife.app.components.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.item_image_description
 import io.github.tavantuan24.asalife.resources.retry

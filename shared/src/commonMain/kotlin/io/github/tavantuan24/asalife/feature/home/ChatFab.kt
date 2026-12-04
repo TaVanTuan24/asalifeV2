@@ -20,6 +20,7 @@ import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.tab_chat
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.ChatGlyph
 
 @Composable
 fun ChatFab(

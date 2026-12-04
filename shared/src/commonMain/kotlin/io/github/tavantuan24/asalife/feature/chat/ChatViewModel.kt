@@ -2,11 +2,10 @@ package io.github.tavantuan24.asalife.feature.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.chat.ChatContextLoader
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.domain.chat.ChatActionOutcome
 import io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote
-import io.github.tavantuan24.asalife.data.remote.ChatSummarizer
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
@@ -33,6 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import io.github.tavantuan24.asalife.domain.chat.ChatSummaryFolder
 
 const val HomeChatViewModelKey = "home-chat"
 
@@ -58,7 +58,7 @@ class ChatViewModel(
     /** What Asa remembers; null where chat keeps no memory. */
     private val memory: ChatMemoryStore? = null,
     /** Folds old lines into the kept summary after online replies; null where chat keeps no summary. */
-    private val summarizer: ChatSummarizer? = null,
+    private val summarizer: ChatSummaryFolder? = null,
     /** Sends a reported reply to the server; false where no server is configured. */
     private val reportRemote: suspend (String) -> Boolean = { false },
 ) : ViewModel() {

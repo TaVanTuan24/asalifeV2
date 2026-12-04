@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
+import io.github.tavantuan24.asalife.domain.schedule.InterpretOutcome
 
 class ScheduleHttpTest {
     @Test

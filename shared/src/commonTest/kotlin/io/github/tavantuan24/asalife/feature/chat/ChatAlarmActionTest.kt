@@ -1,7 +1,7 @@
 package io.github.tavantuan24.asalife.feature.chat
 
 import io.github.tavantuan24.asalife.data.remote.ChatActionDto
-import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
+import io.github.tavantuan24.asalife.domain.chat.ChatContextLoader
 import io.github.tavantuan24.asalife.data.remote.ChatReplyDto
 import io.github.tavantuan24.asalife.data.remote.toChatMessageOrNull
 import io.github.tavantuan24.asalife.data.remote.toChatRequest
