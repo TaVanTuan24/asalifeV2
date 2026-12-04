@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.shop
+package io.github.tavantuan24.asalife.feature.corner
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel

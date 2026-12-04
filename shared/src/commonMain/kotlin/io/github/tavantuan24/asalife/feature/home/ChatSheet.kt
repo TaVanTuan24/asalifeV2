@@ -166,6 +166,16 @@ import io.github.tavantuan24.asalife.resources.wp6_starters
 import io.github.tavantuan24.asalife.resources.wp6_tts_missing
 import io.github.tavantuan24.asalife.resources.wp6_waiting
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.BellGlyph
+import io.github.tavantuan24.asalife.app.components.SpeakerGlyph
+import io.github.tavantuan24.asalife.app.components.chatSheetDialogProperties
+import io.github.tavantuan24.asalife.app.components.PersonGlyph
+import io.github.tavantuan24.asalife.app.components.rememberChatSheetInsets
+import io.github.tavantuan24.asalife.app.components.StopGlyph
+import io.github.tavantuan24.asalife.app.components.CloseGlyph
+import io.github.tavantuan24.asalife.app.components.CheckGlyph
+import io.github.tavantuan24.asalife.app.components.SendGlyph
+import io.github.tavantuan24.asalife.app.components.CalendarGlyph
 
 /**
  * Where Asa's chin sits in her drawing, which is fitted (aspect kept, centred) into the chat stage.

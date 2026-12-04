@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.shop
+package io.github.tavantuan24.asalife.feature.corner
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import io.github.tavantuan24.asalife.app.AsaCornerHost
 import io.github.tavantuan24.asalife.app.CornerSection
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
-import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
 
 /**
  * Standalone shop presentation over the shared Corner components. Callers supply

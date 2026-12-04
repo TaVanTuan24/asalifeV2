@@ -94,7 +94,7 @@ import io.github.tavantuan24.asalife.resources.settings_page_voice
 import io.github.tavantuan24.asalife.resources.settings_page_character
 import io.github.tavantuan24.asalife.resources.settings_page_schedule
 import io.github.tavantuan24.asalife.resources.settings_page_lock
-import io.github.tavantuan24.asalife.feature.home.CloseOnBack
+import io.github.tavantuan24.asalife.app.components.CloseOnBack
 import org.jetbrains.compose.resources.StringResource
 import io.github.tavantuan24.asalife.resources.back
 import io.github.tavantuan24.asalife.resources.settings_personality_calm
@@ -182,6 +182,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import io.github.tavantuan24.asalife.app.components.ToggleRow
 
 class SettingsViewModel(
     private val profiles: ProfileRepository,
@@ -868,35 +869,6 @@ private fun Note(text: org.jetbrains.compose.resources.StringResource, modifier:
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
-}
-
-/** A real switch: its state always comes from the caller's stored value. */
-@Composable
-internal fun ToggleRow(
-    label: org.jetbrains.compose.resources.StringResource,
-    checked: Boolean,
-    tag: String,
-    onChange: (Boolean) -> Unit,
-    info: String? = null,
-) {
-    // The whole row is one switch so the label is tappable and TalkBack reads it with the state.
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.weight(1f).padding(end = AsaSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(label),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (info != null) AsaInfoHint(info)
-        }
-        Switch(checked = checked, onCheckedChange = null)
-    }
 }
 
 @Composable

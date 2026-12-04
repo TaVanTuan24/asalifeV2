@@ -2,7 +2,7 @@ package io.github.tavantuan24.asalife.app
 
 import androidx.navigation.NavHostController
 import androidx.navigation.NavDestination.Companion.hasRoute
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
 
 enum class AppTab { Today, SmallTasks, Planner, Corner }
 

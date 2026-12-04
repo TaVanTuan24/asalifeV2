@@ -57,10 +57,10 @@ import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import io.github.tavantuan24.asalife.domain.model.PurchaseResult
 import io.github.tavantuan24.asalife.domain.model.ShopSnapshot
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
-import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.shop.ShopPurchaseState
-import io.github.tavantuan24.asalife.feature.shop.ShopUiState
+import io.github.tavantuan24.asalife.feature.corner.InventoryUiState
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopPurchaseState
+import io.github.tavantuan24.asalife.feature.corner.ShopUiState
 import io.github.tavantuan24.asalife.fixtures.CornerSample
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.fixtures.Wp5States

@@ -48,10 +48,10 @@ import io.github.tavantuan24.asalife.app.theme.AsaShapes
 import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.domain.focus.FocusPolicy
 import io.github.tavantuan24.asalife.domain.model.DailyQuest
-import io.github.tavantuan24.asalife.feature.home.CheckGlyph
-import io.github.tavantuan24.asalife.feature.home.SunGlyph
-import io.github.tavantuan24.asalife.feature.home.TargetGlyph
-import io.github.tavantuan24.asalife.feature.home.TomatoGlyph
+import io.github.tavantuan24.asalife.app.components.CheckGlyph
+import io.github.tavantuan24.asalife.app.components.SunGlyph
+import io.github.tavantuan24.asalife.app.components.TargetGlyph
+import io.github.tavantuan24.asalife.app.components.TomatoGlyph
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.goal_change
 import io.github.tavantuan24.asalife.resources.goal_set

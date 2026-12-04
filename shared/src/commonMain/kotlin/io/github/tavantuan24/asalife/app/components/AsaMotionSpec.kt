@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import kotlin.math.roundToLong
-import io.github.tavantuan24.asalife.feature.onboarding.rememberReducedMotion
 
 /**
  * One timing set for the whole app, so every motion feels like the same hand. Motion only plays

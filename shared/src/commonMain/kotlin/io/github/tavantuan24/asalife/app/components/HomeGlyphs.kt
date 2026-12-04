@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.home
+package io.github.tavantuan24.asalife.app.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size

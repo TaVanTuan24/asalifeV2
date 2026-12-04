@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.inventory
+package io.github.tavantuan24.asalife.feature.corner
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -15,7 +15,7 @@ import io.github.tavantuan24.asalife.domain.usecase.EquipItemUseCase
 import io.github.tavantuan24.asalife.feature.home.AsaInteractionController
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
 import io.github.tavantuan24.asalife.feature.home.AsaSurface
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid

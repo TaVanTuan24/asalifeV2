@@ -7,9 +7,6 @@ import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
 import io.github.tavantuan24.asalife.domain.model.RoomSlot
 import io.github.tavantuan24.asalife.domain.model.ShopItem
-import io.github.tavantuan24.asalife.feature.inventory.InventoryUiState
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.shop.ShopUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,10 +1,10 @@
-package io.github.tavantuan24.asalife.feature.inventory
+package io.github.tavantuan24.asalife.feature.corner
 
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.feature.corner.includesItemType
 import io.github.tavantuan24.asalife.domain.model.InventoryItem
 import io.github.tavantuan24.asalife.domain.model.ItemType
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
 
 enum class InventoryNoticeKind {
     CONSUMED,

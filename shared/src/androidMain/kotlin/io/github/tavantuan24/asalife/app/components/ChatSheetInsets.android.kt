@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.home
+package io.github.tavantuan24.asalife.app.components
 
 import android.app.Activity
 import android.content.Context

@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.home
+package io.github.tavantuan24.asalife.app.components
 
 import io.github.tavantuan24.asalife.domain.alarm.formatClock
 import kotlinx.datetime.DateTimeUnit

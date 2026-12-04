@@ -39,9 +39,9 @@ import io.github.tavantuan24.asalife.feature.home.HomeUiState
 import io.github.tavantuan24.asalife.platform.ChatMessage
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.shop.ShopScreen
-import io.github.tavantuan24.asalife.feature.shop.ShopUiState
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopScreen
+import io.github.tavantuan24.asalife.feature.corner.ShopUiState
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import java.util.Locale
 import kotlin.time.Instant

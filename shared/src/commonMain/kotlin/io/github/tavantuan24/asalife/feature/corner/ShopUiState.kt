@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.shop
+package io.github.tavantuan24.asalife.feature.corner
 
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
 import io.github.tavantuan24.asalife.feature.corner.includesItemType

@@ -26,8 +26,8 @@ import io.github.tavantuan24.asalife.domain.model.QuestStatus
 import io.github.tavantuan24.asalife.domain.model.ShopItem
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsUiState
-import io.github.tavantuan24.asalife.feature.shop.ShopScreen
-import io.github.tavantuan24.asalife.feature.shop.ShopUiState
+import io.github.tavantuan24.asalife.feature.corner.ShopScreen
+import io.github.tavantuan24.asalife.feature.corner.ShopUiState
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
@@ -38,7 +38,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import io.github.tavantuan24.asalife.feature.shop.ShopPurchaseState
+import io.github.tavantuan24.asalife.feature.corner.ShopPurchaseState
 import io.github.tavantuan24.asalife.fixtures.wp5CloseDetails
 import io.github.tavantuan24.asalife.fixtures.wp5OpenDetails
 import org.junit.runner.RunWith

@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.schedule
+package io.github.tavantuan24.asalife.app.components
 
 import android.content.Context
 import android.view.accessibility.AccessibilityManager

@@ -59,7 +59,7 @@ import io.github.tavantuan24.asalife.feature.home.HomeScreen
 import io.github.tavantuan24.asalife.platform.CharacterRenderMode
 import io.github.tavantuan24.asalife.platform.Live2DHomeRequest
 import io.github.tavantuan24.asalife.feature.home.HomeViewModel
-import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
+import io.github.tavantuan24.asalife.feature.corner.InventoryViewModel
 import io.github.tavantuan24.asalife.feature.quest.QuestsScreen
 import io.github.tavantuan24.asalife.feature.quest.QuestsViewModel
 import io.github.tavantuan24.asalife.feature.settings.AmiVoiceChoice
@@ -68,7 +68,7 @@ import io.github.tavantuan24.asalife.feature.settings.SettingsViewModel
 import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import androidx.lifecycle.createSavedStateHandle
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileForm
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileFormViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
@@ -83,8 +83,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.first
-import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
-import io.github.tavantuan24.asalife.feature.shop.isUnresolved
+import io.github.tavantuan24.asalife.feature.corner.ShopViewModel
+import io.github.tavantuan24.asalife.feature.corner.isUnresolved
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
 import io.github.tavantuan24.asalife.feature.corner.restoreCornerCategory
 import io.github.tavantuan24.asalife.resources.Res
@@ -96,7 +96,7 @@ import io.github.tavantuan24.asalife.resources.wp4_preference_unsaved
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleUiState
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel
 import org.jetbrains.compose.resources.stringResource
-import io.github.tavantuan24.asalife.feature.home.CloseOnBack
+import io.github.tavantuan24.asalife.app.components.CloseOnBack
 
 @Composable
 fun AppNavGraph(
@@ -1258,8 +1258,8 @@ private fun CornerDestination(
         var before: io.github.tavantuan24.asalife.domain.model.CompanionEquipment? = null
         inventoryViewModel.state.collect { state ->
             val after = when (state) {
-                is io.github.tavantuan24.asalife.feature.inventory.InventoryUiState.Content -> state.equipment
-                is io.github.tavantuan24.asalife.feature.inventory.InventoryUiState.Empty -> state.equipment
+                is io.github.tavantuan24.asalife.feature.corner.InventoryUiState.Content -> state.equipment
+                is io.github.tavantuan24.asalife.feature.corner.InventoryUiState.Empty -> state.equipment
                 else -> return@collect
             }
             val mode = renderModeNow.value

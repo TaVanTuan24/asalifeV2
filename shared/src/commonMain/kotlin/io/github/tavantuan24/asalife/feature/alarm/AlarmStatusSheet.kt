@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tavantuan24.asalife.app.AppContainer
 import io.github.tavantuan24.asalife.app.theme.AsaDesign
-import io.github.tavantuan24.asalife.feature.home.BellGlyph
+import io.github.tavantuan24.asalife.app.components.BellGlyph
 import io.github.tavantuan24.asalife.platform.AlarmPermissionSnapshot
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.alarms_status

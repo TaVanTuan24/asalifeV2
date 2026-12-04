@@ -46,9 +46,9 @@ import io.github.tavantuan24.asalife.domain.alarm.AsaRingKind
 import io.github.tavantuan24.asalife.domain.alarm.WeekdayMask
 import io.github.tavantuan24.asalife.domain.model.AlarmDraft
 import io.github.tavantuan24.asalife.domain.model.AsaWakeUp
-import io.github.tavantuan24.asalife.feature.schedule.talkBackEnabled
+import io.github.tavantuan24.asalife.app.components.talkBackEnabled
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.feature.settings.ToggleRow
+import io.github.tavantuan24.asalife.app.components.ToggleRow
 import io.github.tavantuan24.asalife.resources.alarm_challenge_help
 import io.github.tavantuan24.asalife.resources.alarm_challenge_label
 import io.github.tavantuan24.asalife.resources.alarm_asa_remind_hint_all

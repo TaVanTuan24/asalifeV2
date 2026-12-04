@@ -34,7 +34,7 @@ import io.github.tavantuan24.asalife.resources.wp4_hour
 import io.github.tavantuan24.asalife.resources.wp4_minute
 import io.github.tavantuan24.asalife.resources.wp4_time_dial
 import io.github.tavantuan24.asalife.resources.wp4_time_input
-import io.github.tavantuan24.asalife.feature.schedule.talkBackEnabled
+import io.github.tavantuan24.asalife.app.components.talkBackEnabled
 import org.jetbrains.compose.resources.stringResource
 
 data class AlarmTimeInput(

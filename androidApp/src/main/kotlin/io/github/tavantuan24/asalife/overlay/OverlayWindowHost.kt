@@ -32,7 +32,7 @@ import io.github.tavantuan24.asalife.domain.overlay.BubbleScreen
 import io.github.tavantuan24.asalife.domain.overlay.BubbleSize
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaAppearance
 import io.github.tavantuan24.asalife.feature.home.DialogueLineId
-import io.github.tavantuan24.asalife.feature.onboarding.rememberReducedMotion
+import io.github.tavantuan24.asalife.app.components.rememberReducedMotion
 import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaBubble
 import io.github.tavantuan24.asalife.feature.overlay.QuickActionsPanel
 import kotlin.math.roundToInt

@@ -31,7 +31,7 @@ import io.github.tavantuan24.asalife.domain.schedule.ScheduleInterval
 import io.github.tavantuan24.asalife.domain.schedule.ScheduleWeekday
 import io.github.tavantuan24.asalife.domain.schedule.TEMPLATE_END_MINUTE
 import io.github.tavantuan24.asalife.domain.schedule.TEMPLATE_START_MINUTE
-import io.github.tavantuan24.asalife.feature.home.CloseOnBack
+import io.github.tavantuan24.asalife.app.components.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.retry
 import io.github.tavantuan24.asalife.resources.schedule_title

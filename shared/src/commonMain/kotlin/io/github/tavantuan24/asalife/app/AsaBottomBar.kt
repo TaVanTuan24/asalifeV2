@@ -61,7 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.art.artDrawable
-import io.github.tavantuan24.asalife.feature.home.CalendarGlyph
+import io.github.tavantuan24.asalife.app.components.CalendarGlyph
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.tab_home
 import io.github.tavantuan24.asalife.resources.tab_quests

@@ -36,9 +36,9 @@ import io.github.tavantuan24.asalife.alarm.AlarmIntents
 import io.github.tavantuan24.asalife.fixtures.FreshInstallApplication
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import io.github.tavantuan24.asalife.fixtures.clickWhenReady
-import io.github.tavantuan24.asalife.feature.inventory.InventoryViewModel
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.shop.ShopViewModel
+import io.github.tavantuan24.asalife.feature.corner.InventoryViewModel
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopViewModel
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After

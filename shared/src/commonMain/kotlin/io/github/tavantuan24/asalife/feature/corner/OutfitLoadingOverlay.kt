@@ -44,7 +44,7 @@ import io.github.tavantuan24.asalife.app.theme.AsaSpacing
 import io.github.tavantuan24.asalife.app.theme.clayLip
 import io.github.tavantuan24.asalife.art.ShopItemArtwork
 import io.github.tavantuan24.asalife.domain.model.CompanionEquipment
-import io.github.tavantuan24.asalife.feature.home.CloseOnBack
+import io.github.tavantuan24.asalife.app.components.CloseOnBack
 import io.github.tavantuan24.asalife.platform.Live2DModelRegistry
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.outfit_loading_default_done

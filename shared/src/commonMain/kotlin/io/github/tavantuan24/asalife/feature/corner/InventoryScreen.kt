@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.inventory
+package io.github.tavantuan24.asalife.feature.corner
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
@@ -25,9 +25,9 @@ import io.github.tavantuan24.asalife.app.AsaCornerHost
 import io.github.tavantuan24.asalife.app.CornerSection
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
 import io.github.tavantuan24.asalife.feature.home.AsaPresentationState
-import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.shop.ShopPurchaseState
-import io.github.tavantuan24.asalife.feature.shop.ShopUiState
+import io.github.tavantuan24.asalife.feature.corner.ShopCategory
+import io.github.tavantuan24.asalife.feature.corner.ShopPurchaseState
+import io.github.tavantuan24.asalife.feature.corner.ShopUiState
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.back
 import io.github.tavantuan24.asalife.resources.wp3_corner_owned

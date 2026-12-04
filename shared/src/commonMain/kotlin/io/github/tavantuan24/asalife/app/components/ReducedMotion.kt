@@ -1,4 +1,4 @@
-package io.github.tavantuan24.asalife.feature.onboarding
+package io.github.tavantuan24.asalife.app.components
 
 import androidx.compose.runtime.Composable
 
