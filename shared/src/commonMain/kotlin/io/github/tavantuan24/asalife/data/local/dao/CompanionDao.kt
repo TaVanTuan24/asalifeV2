@@ -65,15 +65,11 @@ interface CompanionDao {
             accessory.assetKey AS accessoryAssetKey,
             c.equippedEyewearId AS eyewearId,
             eyewear.name AS eyewearName,
-            eyewear.assetKey AS eyewearAssetKey,
-            c.equippedDecorationId AS decorationId,
-            decor.name AS decorationName,
-            decor.assetKey AS decorationAssetKey
+            eyewear.assetKey AS eyewearAssetKey
         FROM companion_states AS c
         LEFT JOIN shop_items AS outfit ON outfit.id = c.equippedOutfitId
         LEFT JOIN shop_items AS accessory ON accessory.id = c.equippedAccessoryId
         LEFT JOIN shop_items AS eyewear ON eyewear.id = c.equippedEyewearId
-        LEFT JOIN shop_items AS decor ON decor.id = c.equippedDecorationId
         WHERE c.userId = :userId
         LIMIT 1
         """,

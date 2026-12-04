@@ -23,8 +23,5 @@ sealed interface HomeUiState {
         val equippedEyewearName: String? = null,
         val equippedEyewearAssetKey: String? = null,
         val equippedDecorations: List<EquippedDecoration> = emptyList(),
-        val equippedDecorationId: String? = null,
-        val equippedDecorationName: String? = null,
-        val equippedDecorationAssetKey: String? = null,
     ) : HomeUiState
 }

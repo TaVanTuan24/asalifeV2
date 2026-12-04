@@ -47,20 +47,6 @@ object AssetCatalog {
 
     fun resolveAccessoryKey(assetKey: String?): String? = resolveHeadwearKey(assetKey) ?: resolveEyewearKey(assetKey)
 
-    fun resolveDecorationKey(assetKey: String?): String? = when (assetKey) {
-        LAMP_DECOR, VASE_DECOR, NOTEBOOK_DECOR, PILLOW_DECOR, TEDDY_DECOR -> assetKey
-        else -> null
-    }
-
-    fun roomSlotForAsset(assetKey: String?): RoomSlot? = when (assetKey) {
-        LAMP_DECOR -> RoomSlot.LAMP
-        VASE_DECOR -> RoomSlot.VASE
-        NOTEBOOK_DECOR -> RoomSlot.NOTEBOOK
-        PILLOW_DECOR -> RoomSlot.PILLOW
-        TEDDY_DECOR -> RoomSlot.TEDDY
-        else -> null
-    }
-
     fun outfitId(assetKey: String): AsaOutfitId = when (resolveOutfitKey(assetKey)) {
         PAJAMA_OUTFIT -> AsaOutfitId.PAJAMA
         OFFICE_OUTFIT -> AsaOutfitId.OFFICE

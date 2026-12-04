@@ -208,7 +208,7 @@ class Sprint2RenderTest {
             InventoryItem("food_bento", "Cơm hộp", "FOOD", "food.bento.v1", if (eating) 1 else 2, false),
             InventoryItem("decor_desk_lamp", "Đèn bàn", "DECORATION", "decor.desk_lamp.v1", 1, false),
         )
-        val equipment = CompanionEquipment(outfitId = "outfit_pajama", outfitName = "Bộ đồ ngủ", outfitAssetKey = "outfit.pajama.v1", decorationId = "decor_vase", decorationName = "Bình hoa anh đào", decorationAssetKey = "decor.vase.v1")
+        val equipment = CompanionEquipment(outfitId = "outfit_pajama", outfitName = "Bộ đồ ngủ", outfitAssetKey = "outfit.pajama.v1", decorations = listOf(io.github.tavantuan24.asalife.domain.model.EquippedDecoration(io.github.tavantuan24.asalife.domain.model.RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1")))
         val phase = if (eating) AsaReactionPhase.EATING else AsaReactionPhase.REST
         val expression = if (eating) AsaExpression.HAPPY else AsaExpression.IDLE
         val line = if (eating) DialogueLineId.EAT_1 else null

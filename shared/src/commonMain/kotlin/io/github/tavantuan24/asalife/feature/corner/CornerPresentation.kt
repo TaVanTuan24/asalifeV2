@@ -83,8 +83,7 @@ fun itemRequiresSprite(itemId: String, type: String, assetKey: String): Boolean 
 fun isEquippedIn(itemId: String, type: String, equipment: CompanionEquipment): Boolean = when (type) {
     ItemType.OUTFIT -> itemId == equipment.outfitId
     ItemType.ACCESSORY -> itemId == equipment.accessoryId || itemId == equipment.eyewearId
-    @Suppress("DEPRECATION")
-    ItemType.DECORATION -> itemId == equipment.decorationId || equipment.decorations.any { it.itemId == itemId }
+    ItemType.DECORATION -> equipment.decorations.any { it.itemId == itemId }
     else -> false
 }
 
