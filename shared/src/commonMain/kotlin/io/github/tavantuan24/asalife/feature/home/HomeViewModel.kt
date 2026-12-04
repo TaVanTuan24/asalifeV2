@@ -148,9 +148,6 @@ class HomeViewModel(
                             equippedEyewearName = snapshot.equippedEyewearName,
                             equippedEyewearAssetKey = snapshot.equippedEyewearAssetKey,
                             equippedDecorations = snapshot.equippedDecorations,
-                            equippedDecorationId = snapshot.equippedDecorationId,
-                            equippedDecorationName = snapshot.equippedDecorationName,
-                            equippedDecorationAssetKey = snapshot.equippedDecorationAssetKey,
                         )
                     }
                 }

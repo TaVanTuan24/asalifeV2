@@ -36,20 +36,11 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AsaRoom(
-    decorationAssetKey: String?,
     modifier: Modifier = Modifier,
     decorations: List<EquippedDecoration> = emptyList(),
     content: @Composable () -> Unit,
 ) {
-    val resolved = decorations.ifEmpty {
-        val key = AssetCatalog.resolveDecorationKey(decorationAssetKey)
-        val slot = AssetCatalog.roomSlotForAsset(key)
-        if (key != null && slot != null) {
-            listOf(EquippedDecoration(slot, key, key, key))
-        } else {
-            emptyList()
-        }
-    }
+    val resolved = decorations
     var widthPx by remember { mutableStateOf(0) }
     var heightPx by remember { mutableStateOf(0) }
     val roomDescription = stringResource(Res.string.room_description)

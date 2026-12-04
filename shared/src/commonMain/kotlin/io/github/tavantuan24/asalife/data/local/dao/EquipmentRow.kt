@@ -10,7 +10,4 @@ data class EquipmentRow(
     val eyewearId: String?,
     val eyewearName: String?,
     val eyewearAssetKey: String?,
-    val decorationId: String?,
-    val decorationName: String?,
-    val decorationAssetKey: String?,
 )

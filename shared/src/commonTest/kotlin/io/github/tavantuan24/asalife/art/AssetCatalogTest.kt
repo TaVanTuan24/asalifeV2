@@ -100,12 +100,8 @@ class AssetCatalogTest {
     fun allNewLayers_resolveAndUnknownKeysKeepSafeFallbacks() {
         assertEquals(AssetCatalog.OFFICE_OUTFIT, AssetCatalog.resolveOutfitKey(AssetCatalog.OFFICE_OUTFIT))
         assertEquals(AssetCatalog.GLASSES_ACCESSORY, AssetCatalog.resolveEyewearKey(AssetCatalog.GLASSES_ACCESSORY))
-        assertEquals(AssetCatalog.VASE_DECOR, AssetCatalog.resolveDecorationKey(AssetCatalog.VASE_DECOR))
-        assertEquals(AssetCatalog.LAMP_DECOR, AssetCatalog.resolveDecorationKey(AssetCatalog.LAMP_DECOR))
-        assertEquals(AssetCatalog.TEDDY_DECOR, AssetCatalog.resolveDecorationKey(AssetCatalog.TEDDY_DECOR))
         assertEquals(AssetCatalog.DEFAULT_OUTFIT, AssetCatalog.resolveOutfitKey("missing"))
         assertEquals(null, AssetCatalog.resolveAccessoryKey("missing"))
-        assertEquals(null, AssetCatalog.resolveDecorationKey(null))
         assertEquals(ItemArtwork.UNKNOWN, AssetCatalog.itemArtworkFor("missing"))
         assertEquals(5, AsaExpression.entries.size)
         assertEquals("room.bedroom.empty.v1", AssetCatalog.DEFAULT_ROOM)

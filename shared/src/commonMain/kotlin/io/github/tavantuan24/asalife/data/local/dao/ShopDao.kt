@@ -54,17 +54,13 @@ interface ShopDao {
             accessory.assetKey AS equippedAccessoryAssetKey,
             c.equippedEyewearId AS equippedEyewearId,
             eyewear.name AS equippedEyewearName,
-            eyewear.assetKey AS equippedEyewearAssetKey,
-            c.equippedDecorationId AS equippedDecorationId,
-            decor.name AS equippedDecorationName,
-            decor.assetKey AS equippedDecorationAssetKey
+            eyewear.assetKey AS equippedEyewearAssetKey
         FROM shop_items AS s
         LEFT JOIN inventory_entries AS i ON i.itemId = s.id AND i.userId = :userId
         LEFT JOIN companion_states AS c ON c.userId = :userId
         LEFT JOIN shop_items AS outfit ON outfit.id = c.equippedOutfitId
         LEFT JOIN shop_items AS accessory ON accessory.id = c.equippedAccessoryId
         LEFT JOIN shop_items AS eyewear ON eyewear.id = c.equippedEyewearId
-        LEFT JOIN shop_items AS decor ON decor.id = c.equippedDecorationId
         WHERE s.enabled = 1 OR COALESCE(i.quantity, 0) > 0
         ORDER BY s.id ASC
         """,

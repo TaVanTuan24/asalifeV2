@@ -20,7 +20,4 @@ data class HomeSnapshotRow(
     val equippedEyewearId: String?,
     val equippedEyewearName: String?,
     val equippedEyewearAssetKey: String?,
-    val equippedDecorationId: String?,
-    val equippedDecorationName: String?,
-    val equippedDecorationAssetKey: String?,
 )

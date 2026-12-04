@@ -385,7 +385,6 @@ private fun CharacterBlock(
                 if (presentation != null) {
                     val description = characterDescription(state, presentation.animation.expression)
                     AsaRoom(
-                        decorationAssetKey = state.equippedDecorationAssetKey,
                         decorations = state.equippedDecorations,
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -421,7 +420,6 @@ private fun CharacterBlock(
             sprite = {
                 if (character != null && chatPadding != null) {
                     AsaRoom(
-                        decorationAssetKey = state.equippedDecorationAssetKey,
                         decorations = state.equippedDecorations,
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -441,10 +439,9 @@ private fun CharacterBlock(
                         presentation = character,
                         outfitAssetKey = state.equippedOutfitAssetKey,
                         accessoryAssetKey = state.equippedAccessoryAssetKey,
-                        decorationAssetKey = state.equippedDecorationAssetKey,
                         outfitName = state.equippedOutfitName,
                         accessoryName = state.equippedAccessoryName,
-                        decorationName = state.equippedDecorationName,
+                        decorationName = null,
                         eyewearAssetKey = state.equippedEyewearAssetKey,
                         eyewearName = state.equippedEyewearName,
                         decorations = state.equippedDecorations,
@@ -458,7 +455,6 @@ private fun CharacterBlock(
                     )
                 } else {
                     AsaRoom(
-                        decorationAssetKey = state.equippedDecorationAssetKey,
                         decorations = state.equippedDecorations,
                         modifier = Modifier.fillMaxSize(),
                     ) {

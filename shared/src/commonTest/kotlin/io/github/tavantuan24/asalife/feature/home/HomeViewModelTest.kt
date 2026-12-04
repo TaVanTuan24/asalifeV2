@@ -37,6 +37,8 @@ import kotlinx.coroutines.test.setMain
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import io.github.tavantuan24.asalife.domain.model.EquippedDecoration
+import io.github.tavantuan24.asalife.domain.model.RoomSlot
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -232,8 +234,7 @@ class HomeViewModelTest {
             home.value = snapshot(80L).copy(
                 equippedOutfitName = "Bộ đồ ngủ",
                 equippedOutfitAssetKey = "outfit.pajama.v1",
-                equippedDecorationName = "Bình hoa anh đào",
-                equippedDecorationAssetKey = "decor.vase.v1",
+                equippedDecorations = listOf(EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1")),
             )
             runCurrent()
             val after = viewModel.character.value
@@ -242,13 +243,13 @@ class HomeViewModelTest {
             assertEquals(tapped.animation.expression, after.animation.expression)
             val content = viewModel.state.value as HomeUiState.Content
             assertEquals(80L, content.coinBalance)
-            assertEquals("decor.vase.v1", content.equippedDecorationAssetKey)
+            assertEquals("decor.vase.v1", content.equippedDecorations.single().assetKey)
             viewModel.onPause()
 
             val historical = MutableStateFlow(
                 snapshot(150L).copy(
                     equippedOutfitAssetKey = "outfit.pajama.v1",
-                    equippedDecorationAssetKey = "decor.vase.v1",
+                    equippedDecorations = listOf(EquippedDecoration(RoomSlot.VASE, "decor_vase", "Bình hoa anh đào", "decor.vase.v1")),
                 ),
             )
             val historicalRepository = object : ProfileRepository {

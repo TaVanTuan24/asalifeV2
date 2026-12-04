@@ -68,7 +68,6 @@ fun AsaCharacterStage(
     presentation: AsaPresentationState,
     outfitAssetKey: String?,
     accessoryAssetKey: String?,
-    decorationAssetKey: String?,
     outfitName: String?,
     accessoryName: String?,
     decorationName: String?,
@@ -130,7 +129,6 @@ fun AsaCharacterStage(
                 MotionSample(motion)
                 Box(Modifier.testTag("asa_state_" + expression.name).size(48.dp))
                 AsaRoom(
-                    decorationAssetKey = decorationAssetKey,
                     decorations = decorations,
                     modifier = if (immersive) {
                         Modifier.fillMaxSize()

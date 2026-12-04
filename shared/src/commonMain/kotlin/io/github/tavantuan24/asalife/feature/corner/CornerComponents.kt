@@ -333,7 +333,6 @@ fun FittingStage(
                 presentation = character,
                 outfitAssetKey = equipment.outfitAssetKey,
                 accessoryAssetKey = equipment.accessoryAssetKey,
-                decorationAssetKey = null,
                 outfitName = equipment.outfitName,
                 accessoryName = equipment.accessoryName,
                 decorationName = equipment.decorations.joinToString { it.name }.ifBlank { null },

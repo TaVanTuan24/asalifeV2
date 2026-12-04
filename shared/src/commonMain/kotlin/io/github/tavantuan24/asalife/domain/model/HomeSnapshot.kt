@@ -13,10 +13,4 @@ data class HomeSnapshot(
     val equippedEyewearName: String? = null,
     val equippedEyewearAssetKey: String? = null,
     val equippedDecorations: List<EquippedDecoration> = emptyList(),
-    @Deprecated("Room decorations live in decoration_slots")
-    val equippedDecorationId: String? = null,
-    @Deprecated("Room decorations live in decoration_slots")
-    val equippedDecorationName: String? = null,
-    @Deprecated("Room decorations live in decoration_slots")
-    val equippedDecorationAssetKey: String? = null,
 )
