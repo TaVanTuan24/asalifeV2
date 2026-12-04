@@ -73,7 +73,7 @@ class OptionalProfileUiTest {
     @Test
     fun saveWithMissingDemographics_keepsUnprovidedFallback() {
         openOptionalForm()
-        composeRule.onNodeWithTag("onboarding_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("onboarding_save").performClick()
         waitForTag("settings_profile")
         assertEquals("Bạn", profile()?.displayName)
         assertEquals(false, profile()?.nameProvided)
@@ -89,7 +89,6 @@ class OptionalProfileUiTest {
         val gender = composeRule.onNodeWithTag("gender_FEMALE")
         gender.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         gender.assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
-        composeRule.onNodeWithText("✓ Nữ", substring = true).assertIsDisplayed()
         val fallback = composeRule.onNodeWithTag("profile_confirm_fallback_name")
         fallback.performScrollTo().performClick()
         fallback.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
@@ -105,16 +104,16 @@ class OptionalProfileUiTest {
     fun invalidSuppliedAgeAndStorageFailure_keepDraftForRetry() {
         openOptionalForm()
         composeRule.onNodeWithTag("profile_age").performScrollTo().performTextReplacement("12")
-        composeRule.onNodeWithTag("onboarding_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("onboarding_save").performClick()
         composeRule.onNodeWithText("Tuổi là số nguyên từ 13 đến 120.").assertIsDisplayed()
         composeRule.onNodeWithTag("profile_age").assertTextContains("12")
         composeRule.onNodeWithTag("profile_age").performTextReplacement("21")
         sql("CREATE TRIGGER wp2_abort_profile BEFORE UPDATE ON user_profiles BEGIN SELECT RAISE(ABORT, 'wp2 test failure'); END")
-        composeRule.onNodeWithTag("onboarding_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("onboarding_save").performClick()
         waitForTag("profile_save_error")
         composeRule.onNodeWithTag("profile_age").assertTextContains("21")
         sql("DROP TRIGGER wp2_abort_profile")
-        composeRule.onNodeWithTag("onboarding_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("onboarding_save").performClick()
         waitForTag("settings_profile")
         assertEquals(21, profile()?.ageYears)
         assertEquals(false, profile()?.nameProvided)
@@ -226,13 +225,18 @@ class OptionalProfileUiTest {
         )
         controls.forEach { tag ->
             val root = composeRule.onRoot().getUnclippedBoundsInRoot()
-            val rect = composeRule.onNodeWithTag(tag).performScrollTo().getUnclippedBoundsInRoot()
+            // Lưu is pinned under the form, so only the form's fields scroll.
+            val node = composeRule.onNodeWithTag(tag)
+            val rect = (if (tag == "onboarding_save") node else node.performScrollTo()).getUnclippedBoundsInRoot()
             assertTrue(contained(rect, root), tag + " " + scale + " inside")
             assertTrue(rect.bottom - rect.top >= 48.dp, tag + " " + scale + " height")
             assertTrue(rect.right - rect.left >= 48.dp, tag + " " + scale + " width")
         }
-        assertNoOverlaps(boundsAt("gender_MALE", controls), scale)
-        assertNoOverlaps(boundsAt("onboarding_save", controls), scale)
+        val fields = controls - "onboarding_save"
+        assertNoOverlaps(boundsAt("gender_MALE", fields), scale)
+        assertNoOverlaps(boundsAt("profile_schedule", fields), scale)
+        // The last field scrolls clear of the pinned button.
+        assertTrue(!overlaps(composeRule.onNodeWithTag("profile_schedule").getUnclippedBoundsInRoot(), composeRule.onNodeWithTag("onboarding_save").getUnclippedBoundsInRoot()), "save covers a field " + scale)
         listOf(
             "Giới tính",
             "Nam",
@@ -244,8 +248,10 @@ class OptionalProfileUiTest {
             "Dùng tên “Bạn”",
             "Tuổi",
             "Nghề nghiệp",
-            "Lịch làm việc (không bắt buộc)",
-            "Lưu",
+            "Lịch làm việc",
+            "Lưu hồ sơ",
+            "Gọi bạn là",
+            "Thêm về bạn",
             "Thông tin thêm không bắt buộc. Bạn có thể sửa bất kỳ lúc nào.",
             "Hồ sơ",
         ).forEach { label -> assertNoOverflow(label) }

@@ -1,6 +1,7 @@
 package io.github.tavantuan24.asalife.feature.onboarding
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -12,6 +13,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import io.github.tavantuan24.asalife.domain.model.ProfileFieldError
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.profile_age
@@ -26,6 +28,8 @@ import io.github.tavantuan24.asalife.resources.profile_occupation
 import io.github.tavantuan24.asalife.resources.profile_schedule
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+private val FieldShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun ProfileNameField(
@@ -50,6 +54,7 @@ fun ProfileNameField(
         placeholder = placeholder?.let { label -> { Text(label) } },
         modifier = modifier.fillMaxWidth().testTag("profile_name").withFocus(focusRequester),
         singleLine = true,
+        shape = FieldShape,
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
         keyboardActions = KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }),
         isError = ProfileFieldError.NAME_TOO_LONG in errors || ProfileFieldError.NAME_BLANK in errors,
@@ -75,6 +80,7 @@ fun ProfileAgeField(
         label = { Text(stringResource(Res.string.profile_age)) },
         modifier = modifier.fillMaxWidth().testTag("profile_age").withFocus(focusRequester),
         singleLine = true,
+        shape = FieldShape,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
         keyboardActions = KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }),
         isError = ProfileFieldError.AGE_INVALID in errors,
@@ -100,6 +106,7 @@ fun ProfileOccupationField(
         label = { Text(stringResource(Res.string.profile_occupation)) },
         modifier = modifier.fillMaxWidth().testTag("profile_occupation").withFocus(focusRequester),
         singleLine = true,
+        shape = FieldShape,
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
         keyboardActions = KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }),
         isError = ProfileFieldError.OCCUPATION_TOO_LONG in errors || ProfileFieldError.OCCUPATION_BLANK in errors,
@@ -126,6 +133,7 @@ fun ProfileScheduleField(
         label = { Text(stringResource(Res.string.profile_schedule)) },
         modifier = modifier.fillMaxWidth().testTag("profile_schedule").withFocus(focusRequester),
         singleLine = true,
+        shape = FieldShape,
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
         keyboardActions = KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }),
         isError = ProfileFieldError.SCHEDULE_TOO_LONG in errors,
