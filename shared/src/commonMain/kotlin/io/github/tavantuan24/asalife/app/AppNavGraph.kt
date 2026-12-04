@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
@@ -18,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -69,14 +67,13 @@ import io.github.tavantuan24.asalife.feature.settings.SettingsChatState
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
 import androidx.lifecycle.createSavedStateHandle
 import io.github.tavantuan24.asalife.feature.shop.ShopCategory
-import io.github.tavantuan24.asalife.feature.onboarding.ProfileForm
+import io.github.tavantuan24.asalife.feature.onboarding.ProfileEditorScreen
 import io.github.tavantuan24.asalife.feature.onboarding.ProfileFormViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.StartDestination
 import io.github.tavantuan24.asalife.feature.onboarding.StartupScreen
 import io.github.tavantuan24.asalife.feature.onboarding.StartupViewModel
 import io.github.tavantuan24.asalife.feature.onboarding.WelcomeScreen
 import io.github.tavantuan24.asalife.feature.onboarding.WelcomeViewModel
-import io.github.tavantuan24.asalife.feature.detail.DetailScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -88,10 +85,6 @@ import io.github.tavantuan24.asalife.feature.shop.isUnresolved
 import io.github.tavantuan24.asalife.feature.corner.CornerSelection
 import io.github.tavantuan24.asalife.feature.corner.restoreCornerCategory
 import io.github.tavantuan24.asalife.resources.Res
-import io.github.tavantuan24.asalife.resources.retry
-import io.github.tavantuan24.asalife.resources.wp8_profile_load_failed
-import io.github.tavantuan24.asalife.resources.onboarding_body
-import io.github.tavantuan24.asalife.resources.profile_editor_title
 import io.github.tavantuan24.asalife.resources.wp4_preference_unsaved
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleUiState
 import io.github.tavantuan24.asalife.feature.schedule.ScheduleViewModel
@@ -786,48 +779,22 @@ private fun ProfileEditorDestination(
     LaunchedEffect(viewModel) {
         viewModel.finished.collect { onFinished() }
     }
-    DetailScreen(
-        title = stringResource(Res.string.profile_editor_title),
-        body = stringResource(Res.string.onboarding_body),
+    ProfileEditorScreen(
+        draft = viewModel.draft,
+        errors = viewModel.errors,
+        onDraftChange = viewModel::onDraftChange,
+        onSave = viewModel::save,
         onBack = onBack,
-        modifier = Modifier.fillMaxSize(),
-        extra = {
-            androidx.compose.foundation.layout.Column {
-                if (viewModel.loadFailed) {
-                    androidx.compose.foundation.layout.Column(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                    ) {
-                        androidx.compose.material3.Text(
-                            stringResource(Res.string.wp8_profile_load_failed),
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                            modifier = Modifier
-                                .testTag("profile_load_error")
-                                .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-                        )
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = viewModel::retryLoad,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("profile_load_retry"),
-                        ) {
-                            androidx.compose.material3.Text(stringResource(Res.string.retry))
-                        }
-                    }
-                }
-                ProfileForm(
-                    draft = viewModel.draft,
-                    errors = viewModel.errors,
-                    onDraftChange = viewModel::onDraftChange,
-                    onSave = viewModel::save,
-                    showFallbackAffordance = !viewModel.nameProvided,
-                    confirmFallbackName = viewModel.confirmFallbackName,
-                    onConfirmFallbackName = viewModel::onConfirmFallbackName,
-                    saving = saving,
-                    saveFailed = saveFailed,
-                    enabled = viewModel.baselineReady,
-                    modifier = Modifier.padding(horizontal = 16.dp).then(if (revision >= 0) Modifier else Modifier),
-                )
-            }
-        },
+        showFallbackAffordance = !viewModel.nameProvided,
+        confirmFallbackName = viewModel.confirmFallbackName,
+        onConfirmFallbackName = viewModel::onConfirmFallbackName,
+        saving = saving,
+        saveFailed = saveFailed,
+        enabled = viewModel.baselineReady,
+        loadFailed = viewModel.loadFailed,
+        onRetryLoad = viewModel::retryLoad,
+        // Reading revision recomposes the form when the view model replaces its draft.
+        modifier = Modifier.fillMaxSize().then(if (revision >= 0) Modifier else Modifier),
     )
 }
 

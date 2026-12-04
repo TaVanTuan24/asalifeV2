@@ -92,8 +92,8 @@ class Wp2WelcomeGoldenTest {
                 "profile_error",
                 bottom = true,
                 legacy = true,
-                anchor = "onboarding_save",
-                alsoInside = listOf("profile_save_error"),
+                anchor = "profile_schedule",
+                alsoInside = listOf("profile_save_error", "onboarding_save"),
             ) { Wp2Profile(true) }
         }
     }
