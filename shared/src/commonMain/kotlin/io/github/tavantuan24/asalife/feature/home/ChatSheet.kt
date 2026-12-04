@@ -22,6 +22,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import io.github.tavantuan24.asalife.app.components.AsaMotionSpec
 import io.github.tavantuan24.asalife.app.components.rememberMotionOn
 import androidx.compose.foundation.BorderStroke
@@ -574,6 +575,11 @@ private fun StoryBox(
     val hasCard = !state.sending && !failed && last?.role == "assistant" && last.action != null &&
         state.actionStates[last.id] != ChatActionState.DISMISSED
     val scheme = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    // A new card scrolls the box to its end, so Lưu is in sight however long the reply is.
+    LaunchedEffect(last?.id, hasCard) {
+        if (hasCard) snapshotFlow { scroll.maxValue }.collect { scroll.animateScrollTo(it) }
+    }
     Box(modifier.fillMaxWidth().padding(top = 16.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth().testTag("chat_story_box"),
@@ -588,7 +594,7 @@ private fun StoryBox(
                     .heightIn(min = 64.dp, max = storyBoxMax(room, hasCard))
                     // The top gap stays outside the scroll, so a scrolled line never slides under the name tag.
                     .padding(top = 24.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(start = 18.dp, end = 10.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
