@@ -1,10 +1,11 @@
-package io.github.tavantuan24.asalife.domain.chat
+package io.github.tavantuan24.asalife.data.remote
 
-import io.github.tavantuan24.asalife.data.remote.ChatMemoryDto
-import io.github.tavantuan24.asalife.data.remote.ChatTurnDto
-import io.github.tavantuan24.asalife.data.remote.SummarizeReplyDto
-import io.github.tavantuan24.asalife.data.remote.SummarizeRequestDto
-import io.github.tavantuan24.asalife.data.remote.toOpOrNull
+import io.github.tavantuan24.asalife.domain.chat.CHAT_HISTORY_TURN_CHARS
+import io.github.tavantuan24.asalife.domain.chat.CHAT_SUMMARY_MAX
+import io.github.tavantuan24.asalife.domain.chat.ChatSummary
+import io.github.tavantuan24.asalife.domain.chat.chatMemoryRefs
+import io.github.tavantuan24.asalife.domain.chat.comesBefore
+import io.github.tavantuan24.asalife.domain.chat.orderedChatLines
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore
 import kotlinx.coroutines.sync.Mutex

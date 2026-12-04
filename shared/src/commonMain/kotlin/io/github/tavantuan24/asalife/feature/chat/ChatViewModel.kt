@@ -6,7 +6,7 @@ import io.github.tavantuan24.asalife.data.remote.ChatContextLoader
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.domain.chat.ChatActionOutcome
 import io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote
-import io.github.tavantuan24.asalife.domain.chat.ChatSummarizer
+import io.github.tavantuan24.asalife.data.remote.ChatSummarizer
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
