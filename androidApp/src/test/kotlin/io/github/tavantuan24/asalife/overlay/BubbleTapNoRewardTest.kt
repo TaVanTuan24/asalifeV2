@@ -5,7 +5,7 @@ import android.os.Looper
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickAction
 import io.github.tavantuan24.asalife.domain.overlay.BubbleQuickActions
 import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaEvent
-import io.github.tavantuan24.asalife.domain.overlay.FloatingAsaGreeting
+import io.github.tavantuan24.asalife.feature.overlay.FloatingAsaGreeting
 import io.github.tavantuan24.asalife.fixtures.TestAsaLifeApplication
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking

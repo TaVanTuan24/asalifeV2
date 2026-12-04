@@ -1,9 +1,5 @@
 package io.github.tavantuan24.asalife.domain.overlay
 
-import io.github.tavantuan24.asalife.feature.home.DialogueKind
-import io.github.tavantuan24.asalife.feature.home.DialogueLineId
-import io.github.tavantuan24.asalife.feature.home.LocalAsaDialogue
-
 enum class BubbleQuickAction {
     OPEN_APP,
     QUESTS,
@@ -33,10 +29,4 @@ object BubbleQuickActions {
         BubbleQuickAction.HIDE -> BubbleActionResult.Hide
         BubbleQuickAction.STOP -> BubbleActionResult.Stop
     }
-}
-
-class FloatingAsaGreeting(
-    private val dialogue: LocalAsaDialogue = LocalAsaDialogue(),
-) {
-    fun onTap(): DialogueLineId = dialogue.next(DialogueKind.TAP)
 }

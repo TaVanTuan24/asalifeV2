@@ -3,8 +3,8 @@ package io.github.tavantuan24.asalife.feature.chat
 import io.github.tavantuan24.asalife.data.remote.ChatMemoryOpDto
 import io.github.tavantuan24.asalife.data.remote.SummarizeReplyDto
 import io.github.tavantuan24.asalife.data.remote.SummarizeRequestDto
-import io.github.tavantuan24.asalife.domain.chat.ChatSummarizer
-import io.github.tavantuan24.asalife.domain.chat.SUMMARIZE_BODY_MAX
+import io.github.tavantuan24.asalife.data.remote.ChatSummarizer
+import io.github.tavantuan24.asalife.data.remote.SUMMARIZE_BODY_MAX
 import io.github.tavantuan24.asalife.domain.chat.ChatSummary
 import io.github.tavantuan24.asalife.domain.repository.MemoryChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.MemoryChatMemoryStore
