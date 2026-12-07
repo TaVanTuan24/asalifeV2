@@ -26,15 +26,15 @@ Grok được bình luận lên issue để báo đã nhận và hỏi người 
 
 1. Theo lịch (đề xuất 15 phút), Grok lấy các issue đang mở **chưa có nhãn `ai:*`**.
 2. Grok giao Claude/Codex đọc issue + code liên quan (chỉ đọc, không sửa) → tóm tắt, câu hỏi, plan nháp.
-3. Grok gắn nhãn `ai:chờ-duyệt`, bình luận lên issue (đã nhận + câu hỏi cho người báo lỗi nếu có, không đăng plan), và nhắn chủ dự án trong app Grok (tóm tắt, câu hỏi, plan nháp).
+3. Grok gắn nhãn `ai:cho-duyet`, bình luận lên issue (đã nhận + câu hỏi cho người báo lỗi nếu có, không đăng plan), và nhắn chủ dự án trong app Grok (tóm tắt, câu hỏi, plan nháp).
 4. Chủ dự án trả lời: **duyệt** (kèm trả lời câu hỏi) / **bỏ** / hỏi thêm.
-   - Bỏ → nhãn `ai:bỏ-qua`, dừng.
+   - Bỏ → nhãn `ai:bo-qua`, dừng.
    - Người báo lỗi trả lời trên issue → lần chạy sau Grok đọc, cập nhật plan, nhắn lại chủ dự án.
-5. Duyệt → nhãn `ai:đang-làm`. Claude/Codex tạo nhánh `ai/issue-<số>-<tên-ngắn>` từ `main` mới nhất, sửa theo plan đã duyệt, chạy `bash scripts/verify.sh`.
+5. Duyệt → nhãn `ai:dang-lam`. Claude/Codex tạo nhánh `ai/issue-<số>-<tên-ngắn>` từ `main` mới nhất, sửa theo plan đã duyệt, chạy `bash scripts/verify.sh`.
 6. Mở PR vào `main`, thân PR có `Fixes #<số>`, plan đã duyệt, kết quả verify (hoặc ghi rõ máy ảo không chạy được verify và vì sao). CI `android.yml` tự chạy.
 7. Grok bình luận link PR lên issue và nhắn chủ dự án. Chủ dự án review, QA, tự merge.
 
-Trạng thái lưu bằng **nhãn trên GitHub**, không lưu trong máy ảo: máy ảo bị reset hay hết quota rồi chạy lại thì Grok vẫn biết issue nào đã hỏi, issue nào đang làm. Issue `ai:đang-làm` chưa có PR thì lần chạy sau làm tiếp từ nhánh đã có.
+Trạng thái lưu bằng **nhãn trên GitHub**, không lưu trong máy ảo: máy ảo bị reset hay hết quota rồi chạy lại thì Grok vẫn biết issue nào đã hỏi, issue nào đang làm. Issue `ai:dang-lam` chưa có PR thì lần chạy sau làm tiếp từ nhánh đã có.
 
 ## Ràng buộc an toàn
 
@@ -47,7 +47,7 @@ Trạng thái lưu bằng **nhãn trên GitHub**, không lưu trong máy ảo: m
 ## Phần đặt trong repo
 
 - `docs/issue-agent.md`: quy tắc chung cho Grok, Claude, Codex (luồng trên, nhãn, tên nhánh, mẫu tin nhắn hỏi, mẫu PR, các điều cấm). Grok được cấu hình để đọc file này mỗi lần chạy.
-- Tạo 3 nhãn `ai:chờ-duyệt`, `ai:đang-làm`, `ai:bỏ-qua`.
+- Tạo 3 nhãn `ai:cho-duyet`, `ai:dang-lam`, `ai:bo-qua`.
 
 ## Phần chủ dự án tự làm (ngoài repo)
 
