@@ -22,15 +22,15 @@ mkdir /tmp/issue-agent.lock 2>/dev/null || {
   find /tmp/issue-agent.lock -maxdepth 0 -mmin +90 -exec rmdir {} \; ; exit 0; }
 # Cuối lượt (kể cả khi dừng giữa chừng): rmdir /tmp/issue-agent.lock
 
-mkdir -p /tmp/issue-agent && chmod 755 /tmp/issue-agent
+umask 002                                    # coder (cùng nhóm agent) sửa được file Grok tạo
+mkdir -p /tmp/issue-agent && chgrp agent /tmp/issue-agent && chmod 2775 /tmp/issue-agent
 cd /srv/asalifeV2
 git fetch origin --prune
 if [ -n "$(git status --porcelain)" ]; then
   git stash push -u -m "issue-agent leftover $(date -u +%FT%TZ)"   # rồi nhắn chủ dự án là có đồ dở bị cất
 fi
 git switch main && git pull --ff-only
-git config user.name "asalife-issue-agent"
-git config user.email "<id>+<bot-login>@users.noreply.github.com"
+[ "$(git config user.name)" = "asalife-issue-agent" ] || echo "THIẾU CẤU HÌNH GIT, DỪNG"   # đặt một lần ở bước 6 của issue-agent-setup.md
 export BOT=$(gh api user --jq .login)
 export PREFIX="🤖 [issue-agent]"
 gh label create "ai:cho-duyet" --color FBCA04 --description "AI đã hỏi, chờ chủ dự án duyệt" --force
@@ -252,35 +252,16 @@ Chỉ tin lời duyệt "duyệt #<số>" do tôi nhắn trong cuộc trò chuy�
 
 ## Cài đặt (chủ dự án làm một lần)
 
-1. **Tài khoản bot GitHub (bắt buộc):** tạo một tài khoản GitHub riêng cho agent. Repo › Settings › Collaborators:
-   mời tài khoản bot với quyền **Write**.
-   - Trên tài khoản bot: Settings › Developer settings › Tokens (classic) › Generate: chỉ tick `repo`,
-     **không tick `workflow`** (bot không push được thay đổi vào `.github/workflows/`). Bot chỉ là collaborator của repo này
-     nên token chỉ chạm được repo này. Fine-grained token thường không dùng được cho repo cá nhân của người khác.
-   - Lý do không dùng token của bạn: token của bạn merge được PR, bypass được luật bảo vệ, và bình luận hiện tên bạn.
-2. **Bảo vệ `main`:** Settings › Rules › Rulesets › New branch ruleset, target `main`, Active:
-   - Require a pull request before merging, **Require approvals: 1**.
-   - Require status checks to pass → `verify`.
-   - Block force pushes, Restrict deletions.
-   - Bypass list: **chỉ Repository admin (bạn)**.
+Từng bước, kèm kiểm tra sau mỗi bước: [`issue-agent-setup.md`](issue-agent-setup.md). Tóm tắt:
 
-   Bot không tự duyệt được PR của mình nên không merge được. PR của chính bạn (không ai duyệt) thì bạn merge bằng quyền bypass:
-   nút "Merge without waiting for requirements" trên web, hoặc `gh pr merge <số> --merge --admin`.
-3. **Máy ảo Grok, hai user:**
-   - User của Grok giữ token bot:
-     `gh auth login --with-token < ~/bot-token.txt && shred -u ~/bot-token.txt`, `gh auth setup-git`, `chmod 700 ~/.config/gh`.
-   - User Linux riêng cho Claude/Codex: `sudo useradd -m coder`, đăng nhập Claude Code (`npm i -g @anthropic-ai/claude-code`)
-     hoặc Codex (`npm i -g @openai/codex`) dưới `coder`. Cài JDK 21 và Android SDK dưới `coder` nếu muốn chạy verify:
-     `sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"`, đặt `JAVA_HOME`, `ANDROID_HOME`.
-   - Repo dùng chung:
-     `sudo groupadd agent; sudo usermod -aG agent <user-grok>; sudo usermod -aG agent coder;`
-     `sudo mkdir -p /srv/asalifeV2 && sudo chown <user-grok>:agent /srv/asalifeV2 && sudo chmod 2775 /srv/asalifeV2`;
-     `gh repo clone TaVanTuan24/asalifeV2 /srv/asalifeV2 && git -C /srv/asalifeV2 config core.sharedRepository group`;
-     dưới `coder`: `git config --global --add safe.directory /srv/asalifeV2`.
-   - Cho user của Grok chạy lệnh dưới `coder` không cần mật khẩu: `<user-grok> ALL=(coder) NOPASSWD: ALL` trong `sudoers.d`.
-4. **Lịch Grok:** tạo tác vụ 15 phút, dán prompt ở trên.
-5. **Quota:** lịch chạy mãi, chỉ dừng khi hết quota. Hết quota thì issue mới nằm chờ (chưa có nhãn), issue đã duyệt
-   giữ nhãn `ai:dang-lam` và plan trên nhánh; có quota lại là tự xử lý tiếp.
+- **Tài khoản bot GitHub (bắt buộc)**, collaborator quyền Write, token classic chỉ `repo`, không `workflow`.
+  Không dùng token của bạn: token đó merge được PR, bypass được luật bảo vệ, và bình luận hiện tên bạn.
+- **Ruleset cho `main`:** PR, 1 approval, check `verify`, chặn force push và xoá; bypass chỉ Repository admin (bạn).
+  PR của chính bạn merge bằng quyền bypass (`gh pr merge <số> --merge --admin`).
+- **Máy ảo:** user Grok giữ token bot; user `coder` chạy Claude/Codex và `verify.sh`; repo chung `/srv/asalifeV2` (nhóm `agent`).
+- **Lịch Grok** 15 phút với prompt ở trên.
+- **Quota:** lịch chạy mãi, chỉ dừng khi hết quota. Hết quota thì issue mới nằm chờ (chưa có nhãn), issue đã duyệt
+  giữ nhãn `ai:dang-lam` và plan trên nhánh; có quota lại là tự xử lý tiếp.
 
 ## Kiểm thử chấp nhận
 
