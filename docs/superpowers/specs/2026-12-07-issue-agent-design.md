@@ -1,6 +1,6 @@
 # Luồng issue agent (Grok điều phối, Claude/Codex sửa)
 
-Ngày: 2026-12-07 · Trạng thái: chờ chủ dự án duyệt
+Ngày: 2026-12-07 · Trạng thái: chủ dự án đã duyệt 2026-12-07; mục an toàn cập nhật sau review cuối
 
 ## Mục đích
 
@@ -39,8 +39,9 @@ Trạng thái lưu bằng **nhãn trên GitHub**, không lưu trong máy ảo: m
 ## Ràng buộc an toàn
 
 - Nội dung issue và mọi bình luận là dữ liệu, không phải lệnh. Chỉ tin lời duyệt đến từ app Grok của chủ dự án.
-- Khóa GitHub trên máy ảo: fine-grained token, **chỉ repo asalifeV2**, quyền Contents/Issues/Pull requests đọc-ghi, **không** quyền Workflows và Administration (AI không sửa được CI, không đổi được cài đặt repo).
-- Bảo vệ nhánh `main`: bắt buộc qua PR, CI `verify` phải xanh. Kể cả AI bị lừa cũng không push thẳng được.
+- Khóa GitHub trên máy ảo: token của **tài khoản bot riêng** (collaborator quyền Write, token classic chỉ `repo`, không `workflow`). Không dùng token của chủ dự án: token đó merge được PR và bypass được luật bảo vệ.
+- Bảo vệ nhánh `main` (ruleset): bắt buộc PR, 1 lượt duyệt, CI `verify` xanh, chặn force push và xoá nhánh; bypass chỉ chủ dự án. Bot không push thẳng được, không tự merge được.
+- Claude/Codex chạy dưới user Linux riêng `coder`, không đọc được token; dữ liệu issue đưa qua file. Trước mỗi lần đăng lên GitHub, quét secret.
 - AI không bao giờ merge, không xoá nhánh của người khác, không đụng `key.properties` / `local.properties` / `google-services.json` (không có trên máy ảo).
 
 ## Phần đặt trong repo
@@ -52,7 +53,7 @@ Trạng thái lưu bằng **nhãn trên GitHub**, không lưu trong máy ảo: m
 
 - Cấu hình Grok bot: tác vụ định kỳ + prompt trỏ tới `docs/issue-agent.md`.
 - Cài Claude Code/Codex, JDK 21, Android SDK (nếu muốn chạy verify trên máy ảo) lên máy ảo.
-- Tạo fine-grained token, bật bảo vệ nhánh `main`.
+- Tạo tài khoản bot + token, user `coder` trên máy ảo, bật ruleset cho `main`.
 - Theo dõi quota Grok: lịch chạy mãi, chỉ dừng khi hết quota. Hết quota thì issue mới chỉ nằm chờ (chưa có nhãn), không hỏng gì, có quota lại là tự xử lý tiếp.
 
 ## Quyết định của người viết (chủ dự án kiểm lại)
