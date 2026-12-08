@@ -1,0 +1,29 @@
+{
+  "format": "turboism.plugin.meta",
+  "schemaVersion": 3,
+  "id": "local.asa.v13",
+  "name": "Asa v13 Hair",
+  "version": "1.0.0",
+  "description": "Replaces Asa's front hair mesh with the approved v13 hair painting and carries over its keyforms.",
+  "entrypoints": ["local.asa.v13.AsaV13Plugin"],
+  "turboismApi": "[0.67.4,0.68.0)",
+  "authors": [{"name": "AsaLife local workspace"}],
+  "license": "MIT",
+  "website": "https://github.com/turboism/Turboism",
+  "resources": [],
+  "dependencies": [],
+  "i18n": {"baseName": "META-INF/turboism/i18n/messages", "locales": ["en"]},
+  "lifecycle": {"hotReload": true},
+  "permissions": [
+    {"id": "turboism.action.register", "scope": "application", "reason": "Register the v13 hair actions."},
+    {"id": "turboism.ui.menu.contribute", "scope": "application", "reason": "Expose the v13 hair actions in the Asa v13 menu."},
+    {"id": "turboism.cubism.model.read", "scope": "application", "reason": "Read mesh geometry, keyforms and textures."},
+    {"id": "turboism.cubism.model.write", "scope": "application", "reason": "Create the new hair mesh and bind its texture."},
+    {"id": "turboism.cubism.project.read", "scope": "application", "reason": "Verify the active Cubism model."},
+    {"id": "turboism.file.write", "scope": "application", "reason": "Write QA images to plugin state."}
+  ],
+  "capabilities": [],
+  "environment": {"requiresCubism": true, "ui": "swing"},
+  "tags": ["asa", "live2d", "hair"],
+  "category": "modeling"
+}

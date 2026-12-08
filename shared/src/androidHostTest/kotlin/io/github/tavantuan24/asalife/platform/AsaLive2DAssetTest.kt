@@ -176,7 +176,7 @@ class AsaLive2DAssetTest {
             (bytes[offset + 3].toInt() and 0xFF)
 
     private companion object {
-        const val ASA_MOC_SHA256 = "4372d4579b0f547ff146fadbd84c6bad6f729e58aecf7fa381c7937b9f1d8eba"
-        const val ASA_TEXTURE_SHA256 = "34befd3a1eddd5355fa1e69e27858e2f845f1a004507b71e074ccef288cd1d3a"
+        const val ASA_MOC_SHA256 = "9c1b05d7d1b4f8d66f48266e01dcda1fff65e528a7be4f3cc4bab53b235429c0"
+        const val ASA_TEXTURE_SHA256 = "37fea2208c88d7dcace81dc4f4c86f8076feadfee02b3ed72ea23503a39ad52a"
     }
 }
