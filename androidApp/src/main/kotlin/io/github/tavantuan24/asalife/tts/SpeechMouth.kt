@@ -60,6 +60,8 @@ object MouthShape {
     /** RMS of float PCM below this is silence; at [FULL_RMS] the mouth is fully open. */
     const val SILENT_RMS = 0.012f
     const val FULL_RMS = 0.16f
+    /** Asa's widest ParamMouthOpenY, from any source: further open, her 20x14 px mouth art stretches into a blob. */
+    const val ASA_MAX_OPEN = 0.35f
     private const val ATTACK_SECONDS = 0.03f
     private const val RELEASE_SECONDS = 0.09f
     private const val TAKE_SECONDS = 0.08f

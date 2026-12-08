@@ -1,0 +1,105 @@
+[
+  {
+    "tag": "neutral",
+    "expression": "neutral",
+    "motionGroup": "Idle"
+  },
+  {
+    "tag": "happy",
+    "expression": "happy",
+    "motionGroup": "HappyBody",
+    "fadeIn": 0.25,
+    "motionFile": "motions/happy_body.motion3.json"
+  },
+  {
+    "tag": "laugh",
+    "expression": "laugh",
+    "motionGroup": "Laugh",
+    "fadeIn": 0.25,
+    "motionFile": "motions/laugh.motion3.json"
+  },
+  {
+    "tag": "shy",
+    "expression": "shy",
+    "motionGroup": "ShyBody",
+    "fadeIn": 0.25,
+    "motionFile": "motions/shy_body.motion3.json"
+  },
+  {
+    "tag": "love",
+    "expression": "love",
+    "motionGroup": "Love",
+    "fadeIn": 0.25,
+    "motionFile": "motions/love.motion3.json"
+  },
+  {
+    "tag": "think",
+    "expression": "think",
+    "motionGroup": "Think",
+    "fadeIn": 0.25,
+    "motionFile": "motions/think.motion3.json"
+  },
+  {
+    "tag": "surprised",
+    "expression": "surprised",
+    "motionGroup": "Surprised",
+    "fadeIn": 0.07,
+    "motionFile": "motions/surprised.motion3.json"
+  },
+  {
+    "tag": "sad",
+    "expression": "sad",
+    "motionGroup": "Sad",
+    "fadeIn": 0.25,
+    "motionFile": "motions/sad.motion3.json"
+  },
+  {
+    "tag": "sorry",
+    "expression": "sorry",
+    "motionGroup": "Sorry",
+    "fadeIn": 0.25,
+    "motionFile": "motions/sorry.motion3.json"
+  },
+  {
+    "tag": "pout",
+    "expression": "pout",
+    "motionGroup": "Pout",
+    "fadeIn": 0.25,
+    "motionFile": "motions/pout.motion3.json"
+  },
+  {
+    "tag": "proud",
+    "expression": "proud",
+    "motionGroup": "Proud",
+    "fadeIn": 0.25,
+    "motionFile": "motions/proud.motion3.json"
+  },
+  {
+    "tag": "cheer",
+    "expression": "happy",
+    "motionGroup": "Cheer",
+    "fadeIn": 0.25,
+    "motionFile": "motions/cheer.motion3.json"
+  },
+  {
+    "tag": "sleepy",
+    "expression": "sleepy",
+    "motionGroup": "Sleepy",
+    "fadeIn": 0.25,
+    "motionFile": "motions/sleepy.motion3.json"
+  },
+  {
+    "tag": "agree",
+    "expression": "smile",
+    "motionGroup": "Agree",
+    "fadeIn": 0.25,
+    "motionFile": "motions/agree.motion3.json"
+  },
+  {
+    "tag": "disagree",
+    "expression": "disagree",
+    "motionGroup": "Disagree",
+    "fadeIn": 0.25,
+    "motionFile": "motions/disagree.motion3.json"
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "expressions": {
+    "exp_disagree.exp3.json": "cc719299f6ad7c45b5909aae09591a4124b7d7de404e6f1e5492215a229765db",
+    "exp_happy.exp3.json": "b2c644578dd42872e8b72309300b2441454652f47549612e7c70c2448a46a444",
+    "exp_laugh.exp3.json": "812b36fd08ac6bfcfd740eb5b9538d4a4b4996ad241bc00fb2b2b1bbf80c3265",
+    "exp_love.exp3.json": "8674b2b975fc6e7be3e763dfb5dba9ce081c403990705a88a94dd89e09416941",
+    "exp_pout.exp3.json": "cfa63245486ef02a2745b8e8923e05766495696326c1a4a89a515f72c8527ebb",
+    "exp_proud.exp3.json": "eee9e79d25707771fbe0f7fd5a8c19545932c50df93fb3520427c5c6851d2979",
+    "exp_sleepy.exp3.json": "aaaac7a004ba7e96d3e09abad46717c7e4602db2a2d180c98382f1ad0c312957",
+    "exp_sorry.exp3.json": "d7feb5a4535202736a02d09cef73917d55bb8a5d94a7c174db5c1e45ca7d7d5e",
+    "exp_surprised.exp3.json": "957ae787cec10805be7ece7aaa41ea068a0d8d4906be93c5d16797618593ce05",
+    "exp_think.exp3.json": "e61b90911ee0da688ee0f144a4078ffecb8c211dae43fd6808f32f67def11eaa"
+  },
+  "motions": {
+    "agree.motion3.json": "4383eb4b33fff0a888f163d404fede9bfabf978f21e100df1eeeb466090a256e",
+    "cheer.motion3.json": "427d1adfdc32ced59dac0a722bf38855309b1198d079772916f8d986fc1f4907",
+    "disagree.motion3.json": "ebd42df8ee909a9575a84a5dc58542da724188785679a4f7001d346c75accd15",
+    "happy_body.motion3.json": "6c85fa8bd60ee0fc2dd335909cd3d1ab839bd97a008f72d806110b786f4c6796",
+    "laugh.motion3.json": "b73624943e8e9a71dbecebad5d6fff2139c87d4113acd9b1551022e4092449d7",
+    "love.motion3.json": "2ebb7f0a84b3f51106794bb631bd43e5e64fce9370dde2da6f646e2be598e4c1",
+    "pout.motion3.json": "d64f21baa9f8d16e76cdb2faf7fdc80981620153d99a32947a0da1fbb151ad98",
+    "proud.motion3.json": "2c2d0e18037ec96acd8f705093e25426ac1b81507d42f0e5e6f517fdc4fb643a",
+    "sad.motion3.json": "3aa1a844316b8847dd8c50a8e2a8b07c34dbef0f1797b0c89fefebfbe9b0b5c4",
+    "shy_body.motion3.json": "964a8015a2dcc12b41709d3bf89940ecfd205ca857a1b83b294e9c6757f1c116",
+    "sleepy.motion3.json": "4c4c54716dc8471e6bc469f775fcfcf180b83d3b599a11708149ab1427054bf7",
+    "sorry.motion3.json": "2c575df6568830a6d4535bb0f188742f014dc93893faf96386fc13b6c0519ef9",
+    "surprised.motion3.json": "fec074b9745ac979f568e7c66166ca96daeb164cbcfed1cf6776ca9339b3295e",
+    "think.motion3.json": "457e64f29ad3bb01b04454e43b08e9a75d0ac047d7d33511390e159fe168fa8d"
+  }
+}

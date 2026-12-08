@@ -35,6 +35,34 @@
 			{
 				"Name": "surprised",
 				"File": "expressions/exp_surprised.exp3.json"
+			},
+			{
+				"Name": "disagree",
+				"File": "expressions/exp_disagree.exp3.json"
+			},
+			{
+				"Name": "laugh",
+				"File": "expressions/exp_laugh.exp3.json"
+			},
+			{
+				"Name": "love",
+				"File": "expressions/exp_love.exp3.json"
+			},
+			{
+				"Name": "pout",
+				"File": "expressions/exp_pout.exp3.json"
+			},
+			{
+				"Name": "proud",
+				"File": "expressions/exp_proud.exp3.json"
+			},
+			{
+				"Name": "sleepy",
+				"File": "expressions/exp_sleepy.exp3.json"
+			},
+			{
+				"Name": "sorry",
+				"File": "expressions/exp_sorry.exp3.json"
 			}
 		],
 		"Motions": {
@@ -111,6 +139,111 @@
 					"File": "motions/shy.motion3.json",
 					"FadeInTime": 0.22,
 					"FadeOutTime": 0.24
+				}
+			],
+			"HappyBody": [
+				{
+					"File": "motions/happy_body.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Laugh": [
+				{
+					"File": "motions/laugh.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"ShyBody": [
+				{
+					"File": "motions/shy_body.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Love": [
+				{
+					"File": "motions/love.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Think": [
+				{
+					"File": "motions/think.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Surprised": [
+				{
+					"File": "motions/surprised.motion3.json",
+					"FadeInTime": 0.07,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Sad": [
+				{
+					"File": "motions/sad.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Sorry": [
+				{
+					"File": "motions/sorry.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Pout": [
+				{
+					"File": "motions/pout.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Proud": [
+				{
+					"File": "motions/proud.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Cheer": [
+				{
+					"File": "motions/cheer.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Sleepy": [
+				{
+					"File": "motions/sleepy.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Agree": [
+				{
+					"File": "motions/agree.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Disagree": [
+				{
+					"File": "motions/disagree.motion3.json",
+					"FadeInTime": 0.25,
+					"FadeOutTime": 0.3
+				}
+			],
+			"Talk": [
+				{
+					"File": "motions/talk.motion3.json",
+					"FadeInTime": 0.3,
+					"FadeOutTime": 0.3
 				}
 			]
 		}

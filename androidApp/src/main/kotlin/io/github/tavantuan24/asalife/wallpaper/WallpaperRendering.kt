@@ -14,6 +14,7 @@ import android.util.Log
 import android.view.Surface
 import io.github.tavantuan24.asalife.R
 import io.github.tavantuan24.asalife.app.components.isReducedMotion
+import io.github.tavantuan24.asalife.live2d.AsaLive2DModel
 import io.github.tavantuan24.asalife.live2d.AsaLive2DRenderer
 import io.github.tavantuan24.asalife.live2d.Live2DCore
 import io.github.tavantuan24.asalife.live2d.Live2DEglContext
@@ -45,6 +46,7 @@ internal class WallpaperRendering(
     private var nextFrameAt = 0L
     private var frameQueued = false
     private var recoveringContext = false
+    private var gpuOutOfMemory = false
     private var reducedMotion = false
     private var locked = true
     private var stillFrameDrawn = false
@@ -201,6 +203,11 @@ internal class WallpaperRendering(
                 } else {
                     drawStill(target)
                 }
+            } catch (error: AsaLive2DModel.GlOutOfMemoryException) {
+                Log.w(TAG, "Wallpaper ran out of GPU memory", error)
+                gpuOutOfMemory = true
+                abandonGpu()
+                drawStill(target)
             } catch (error: Live2DEglException) {
                 Log.w(TAG, "Unable to render the wallpaper surface", error)
                 if (error.code == EGL14.EGL_CONTEXT_LOST && !recoveringContext) {
@@ -218,15 +225,17 @@ internal class WallpaperRendering(
     }
 
     private fun drawLive(target: WallpaperTarget, advanceMotion: Boolean): Boolean {
+        if (gpuOutOfMemory) return false // the still frame, until the engine is recreated
         val window = makeWindowCurrent(target)
 
         if (attemptedId != modelId) {
             releaseModel()
             attemptedId = modelId
-            if (!loadModel(modelId) && modelId != WallpaperModelStore.BASE_MODEL) {
+            if (!loadModel(modelId) && !abandonGpu() && modelId != WallpaperModelStore.BASE_MODEL) {
                 loadModel(WallpaperModelStore.BASE_MODEL)
             }
         }
+        if (abandonGpu()) return false
         var current = renderer ?: return false
         if (wavePending) {
             wavePending = false
@@ -235,10 +244,10 @@ internal class WallpaperRendering(
         if (!drawModel(current, target, advanceMotion)) {
             val wasBase = loadedId == WallpaperModelStore.BASE_MODEL
             releaseModel()
-            if (wasBase || !loadModel(WallpaperModelStore.BASE_MODEL)) return false
+            if (abandonGpu() || wasBase || !loadModel(WallpaperModelStore.BASE_MODEL)) return false
             current = checkNotNull(renderer)
             if (!drawModel(current, target, advanceMotion)) {
-                releaseModel()
+                if (!abandonGpu()) releaseModel() // the base atlas uploads on this first sized draw
                 return false
             }
         }
@@ -255,6 +264,10 @@ internal class WallpaperRendering(
     }
 
     private fun presentRedraw(target: WallpaperTarget) {
+        if (gpuOutOfMemory) {
+            drawStill(target)
+            return
+        }
         try {
             val window = makeWindowCurrent(target)
             val current = renderer
@@ -263,6 +276,11 @@ internal class WallpaperRendering(
                 backdrop.drawGl(target.width, target.height)
             }
             egl.swap(window)
+        } catch (error: AsaLive2DModel.GlOutOfMemoryException) {
+            Log.w(TAG, "Wallpaper ran out of GPU memory", error)
+            gpuOutOfMemory = true
+            abandonGpu()
+            drawStill(target)
         } catch (error: RuntimeException) {
             Log.w(TAG, "Unable to redraw the wallpaper surface", error)
             if (!egl.hasContext() || error is Live2DEglException && error.code == EGL14.EGL_CONTEXT_LOST) {
@@ -276,6 +294,7 @@ internal class WallpaperRendering(
             model.onSurfaceChanged(target.width, target.height)
             viewportWidth = target.width
             viewportHeight = target.height
+            if (model.isFailed()) return false // the atlas upload failed; draw nothing more on this context
         }
         if (motionPaused) {
             model.resetFrameClock()
@@ -293,7 +312,7 @@ internal class WallpaperRendering(
             assets = context.assets,
             modelJsonPath = Live2DModelRegistry.modelJsonFor(id),
             wallpaper = true,
-            onFailed = {},
+            onFailed = { if (it is AsaLive2DModel.GlOutOfMemoryException) gpuOutOfMemory = true },
         )
         renderer = model
         loadedId = id
@@ -353,6 +372,16 @@ internal class WallpaperRendering(
         backdrop.forgetGl()
         attemptedId = null
         motionPaused = true
+    }
+
+    /**
+     * After GL_OUT_OF_MEMORY the context's state is undefined: no other model may load on it. Releases EGL and
+     * reports true, so the caller draws the Canvas still instead.
+     */
+    private fun abandonGpu(): Boolean {
+        if (!gpuOutOfMemory) return false
+        if (egl.hasContext()) releaseGraphics() else releaseModel()
+        return true
     }
 
     private fun releaseModel() {

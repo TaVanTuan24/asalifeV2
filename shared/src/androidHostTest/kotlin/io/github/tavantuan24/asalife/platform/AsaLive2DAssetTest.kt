@@ -2,6 +2,12 @@ package io.github.tavantuan24.asalife.platform
 
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -21,15 +27,30 @@ class AsaLive2DAssetTest {
         assertEquals("live2d/asa/asa.physics3.json", model.physicsPath)
         assertEquals(
             listOf(
+                "Agree",
                 "Blink",
+                "Cheer",
+                "Disagree",
                 "Greeting",
                 "Happy",
+                "HappyBody",
                 "Idle",
+                "Laugh",
                 "LookLeft",
                 "LookRight",
+                "Love",
                 "Nod",
+                "Pout",
+                "Proud",
+                "Sad",
                 "Shy",
+                "ShyBody",
+                "Sleepy",
+                "Sorry",
+                "Surprised",
+                "Talk",
                 "TapBody",
+                "Think",
                 "Wave",
             ),
             model.motionGroups.keys.sorted(),
@@ -72,6 +93,28 @@ class AsaLive2DAssetTest {
             "expressions/exp_think.exp3.json",
             "expressions/exp_sad.exp3.json",
             "expressions/exp_surprised.exp3.json",
+            "motions/talk.motion3.json",
+            "motions/happy_body.motion3.json",
+            "motions/laugh.motion3.json",
+            "motions/shy_body.motion3.json",
+            "motions/love.motion3.json",
+            "motions/think.motion3.json",
+            "motions/surprised.motion3.json",
+            "motions/sad.motion3.json",
+            "motions/sorry.motion3.json",
+            "motions/pout.motion3.json",
+            "motions/proud.motion3.json",
+            "motions/cheer.motion3.json",
+            "motions/sleepy.motion3.json",
+            "motions/agree.motion3.json",
+            "motions/disagree.motion3.json",
+            "expressions/exp_laugh.exp3.json",
+            "expressions/exp_love.exp3.json",
+            "expressions/exp_sorry.exp3.json",
+            "expressions/exp_pout.exp3.json",
+            "expressions/exp_proud.exp3.json",
+            "expressions/exp_sleepy.exp3.json",
+            "expressions/exp_disagree.exp3.json",
         )
         runtimeFiles.forEach { relative ->
             assertTrue(File(asaDir, relative).isFile, relative)
@@ -133,7 +176,7 @@ class AsaLive2DAssetTest {
             }
             assertEquals("MOC3", File(root, model.mocPath).readBytes().copyOfRange(0, 4).decodeToString(), id)
             assertPng2048Rgba(File(root, model.texturePaths.single()).readBytes())
-            assertTrue(model.motionGroups.keys.containsAll(listOf("Idle", "TapBody", "Talk", "WakeUp")), id)
+            assertTrue(model.motionGroups.keys.containsAll(listOf("Idle", "TapBody", "Talk", "WakeUp") + EMOTION_GROUPS), id)
             // Same rig: physics is byte-identical to the default Asa, only the outfit differs.
             // Yukata adds its own hem and sleeve physics.
             if (id != "asa_yukata") {
@@ -142,6 +185,53 @@ class AsaLive2DAssetTest {
             }
             assertTrue(dir.walk().none { it.extension in setOf("cmo3", "can3") || it.name == "source" }, "$id: no editor files in the runtime folder")
         }
+    }
+
+    @Test
+    fun everyAsaModel_resolvesEveryChatEmotion_withinTheArmLimits() {
+        (listOf("asa") + Live2DModelRegistry.OUTFIT_MODELS.values).forEach { id ->
+            val dir = repoFile("androidApp/src/main/assets/live2d/$id")
+            val refs = Json.parseToJsonElement(File(dir, "Asa.model3.json").readText())
+                .jsonObject.getValue("FileReferences").jsonObject
+            val expressions = refs.getValue("Expressions").jsonArray.associate {
+                it.jsonObject.getValue("Name").jsonPrimitive.content to it.jsonObject.getValue("File").jsonPrimitive.content
+            }
+            val motions = refs.getValue("Motions").jsonObject
+            EMOTIONS.forEach { (expression, group, motion) ->
+                assertEquals("expressions/exp_$expression.exp3.json", expressions[expression], "$id: expression $expression")
+                assertTrue(File(dir, expressions.getValue(expression)).isFile, "$id: expression $expression")
+                val files = motions[group]?.jsonArray.orEmpty().map { it.jsonObject.getValue("File").jsonPrimitive.content }
+                assertTrue(files.isNotEmpty() && files.all { File(dir, it).isFile }, "$id: motion group $group")
+                if (motion == null) return@forEach // neutral keeps the shipped idle loop
+                assertEquals(listOf("motions/$motion.motion3.json"), files, "$id: motion group $group")
+                files.forEach { file ->
+                    val curves = Json.parseToJsonElement(File(dir, file).readText()).jsonObject.getValue("Curves").jsonArray
+                    // Elbow bends fold the forearm and wide arms read as a T-pose on this rig.
+                    for (side in listOf("L", "R")) {
+                        assertTrue(curveValues(curves, "ParamElbow$side").max() <= 0.121, "$id: $file elbow $side")
+                        val arm = curveValues(curves, "ParamArm$side")
+                        // Love keeps its arms near the body (build_emotions.py ARM_CAPS).
+                        val cap = if (group == "Love") 0.151 else 0.401
+                        assertTrue(arm.max() <= cap && arm.min() >= -1.001, "$id: $file arm $side")
+                    }
+                }
+            }
+        }
+    }
+
+    /** Every value in a motion3 curve, Bezier control points included (a Bezier stays inside its hull). */
+    private fun curveValues(curves: List<JsonElement>, id: String): List<Double> {
+        val curve = curves.map { it.jsonObject }.firstOrNull { it.getValue("Id").jsonPrimitive.content == id }
+            ?: return listOf(0.0)
+        val segments = curve.getValue("Segments").jsonArray.map { it.jsonPrimitive.double }
+        val values = mutableListOf(segments[1])
+        var i = 2
+        while (i < segments.size) {
+            val points = if (segments[i] == 1.0) 3 else 1
+            for (p in 0 until points) values += segments[i + 2 + 2 * p]
+            i += 1 + 2 * points
+        }
+        return values
     }
 
     private fun repoFile(relative: String): File =
@@ -177,6 +267,21 @@ class AsaLive2DAssetTest {
 
     private companion object {
         const val ASA_MOC_SHA256 = "9c1b05d7d1b4f8d66f48266e01dcda1fff65e528a7be4f3cc4bab53b235429c0"
-        const val ASA_TEXTURE_SHA256 = "37fea2208c88d7dcace81dc4f4c86f8076feadfee02b3ed72ea23503a39ad52a"
+        const val ASA_TEXTURE_SHA256 = "acb6143a33934251ee73f2821b5ab71875d9cc771041c0f25da24ecac1c39794"
     }
 }
+
+// Chat emotion -> (expression, motion group, motion file), as in output/asa_emotions/staging/emotions.json.
+private val EMOTIONS = listOf(
+    Triple("neutral", "Idle", null), Triple("happy", "HappyBody", "happy_body"), Triple("laugh", "Laugh", "laugh"),
+    Triple("shy", "ShyBody", "shy_body"), Triple("love", "Love", "love"), Triple("think", "Think", "think"),
+    Triple("surprised", "Surprised", "surprised"), Triple("sad", "Sad", "sad"), Triple("sorry", "Sorry", "sorry"),
+    Triple("pout", "Pout", "pout"), Triple("proud", "Proud", "proud"), Triple("happy", "Cheer", "cheer"),
+    Triple("sleepy", "Sleepy", "sleepy"), Triple("smile", "Agree", "agree"), Triple("disagree", "Disagree", "disagree"),
+)
+
+// The motion groups the chat emotions play; every Asa model must ship all of them.
+private val EMOTION_GROUPS = listOf(
+    "HappyBody", "Laugh", "ShyBody", "Love", "Think", "Surprised", "Sad",
+    "Sorry", "Pout", "Proud", "Cheer", "Sleepy", "Agree", "Disagree",
+)

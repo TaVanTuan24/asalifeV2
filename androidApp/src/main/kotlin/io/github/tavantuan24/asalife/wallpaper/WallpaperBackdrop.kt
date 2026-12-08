@@ -92,6 +92,7 @@ internal class WallpaperBackdrop(private val assets: AssetManager) {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, image, 0)
+        AsaLive2DModel.throwIfOutOfMemory("wallpaper room upload")
     }
 
     private fun shader(type: Int, source: String): Int = GLES20.glCreateShader(type).also {
