@@ -45,6 +45,7 @@ class ChatHandler(
             AsaPersona.toneSystem(parsed.personality, parsed.personalityCustom)?.let { add(LlmTurn("system", it)) }
             add(LlmTurn("system", AsaPersona.contextSystem(parsed.context)))
             memory?.let { add(LlmTurn("system", it)) }
+            add(LlmTurn("system", EMOTION_RULES))
             if (offersActions) add(LlmTurn("system", actionPrompt(parsed.alarms, parsed.schedule)))
             addAll(historyTurns(parsed.history))
             add(LlmTurn("user", message))
@@ -61,7 +62,8 @@ class ChatHandler(
         // Nothing is stored: the phone keeps the transcript, memories and summary.
         val split = splitAction(raw.trim(), parsed.alarms, parsed.schedule)
         val remembered = splitMemory(split.text, parsed.memory)
-        val content = moderateAssistantReply(remembered.text)
+        val felt = splitEmotion(remembered.text)
+        val content = moderateAssistantReply(felt.text)
         if (content.isEmpty()) {
             return ChatOutcome.Rejected(502, ErrorResponse(error = "provider_failed", detail = "empty_completion"))
         }
@@ -73,6 +75,7 @@ class ChatHandler(
                 createdAtEpochMillis = clock(),
                 action = split.action,
                 memory = remembered.ops.ifEmpty { null },
+                emotion = felt.emotion,
             ),
         )
     }

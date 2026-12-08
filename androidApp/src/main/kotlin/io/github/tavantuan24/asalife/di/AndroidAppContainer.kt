@@ -262,6 +262,7 @@ class AndroidAppContainer(
                 onTap = request.onTap,
                 onFailed = request.onFailed,
                 onProgress = request.onProgress,
+                reaction = request.reaction,
             )
         },
         chatOpens = MutableStateFlow(null),

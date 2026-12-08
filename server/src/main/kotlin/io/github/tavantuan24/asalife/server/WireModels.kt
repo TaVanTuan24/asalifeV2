@@ -108,6 +108,8 @@ data class ChatReply(
     val createdAtEpochMillis: Long,
     val action: ChatActionWire? = null,
     val memory: List<ChatMemoryOpWire>? = null,
+    /** One of [CHAT_EMOTIONS]; null when the model gave no known tag. */
+    val emotion: String? = null,
 )
 
 @Serializable

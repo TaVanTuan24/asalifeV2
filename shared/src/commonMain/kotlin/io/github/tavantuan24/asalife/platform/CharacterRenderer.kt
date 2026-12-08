@@ -81,4 +81,6 @@ data class Live2DHomeRequest(
     val outfitAssetKey: String? = null,
     /** Outfit loading pop-up only: load progress 0-100, 100 once the first frame is on screen. */
     val onProgress: ((Int) -> Unit)? = null,
+    /** The newest chat reply's emotion; null shows neutral again after one was shown. */
+    val reaction: io.github.tavantuan24.asalife.domain.chat.ChatReaction? = null,
 )

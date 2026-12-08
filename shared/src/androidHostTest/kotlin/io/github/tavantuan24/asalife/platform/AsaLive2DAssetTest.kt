@@ -189,6 +189,11 @@ class AsaLive2DAssetTest {
 
     @Test
     fun everyAsaModel_resolvesEveryChatEmotion_withinTheArmLimits() {
+        // The app plays ChatEmotion; it must be exactly the table checked against the assets below.
+        assertEquals(
+            EMOTIONS.map { (expression, group, _) -> expression to group },
+            io.github.tavantuan24.asalife.domain.chat.ChatEmotion.entries.map { it.expression to (it.motionGroup ?: "Idle") },
+        )
         (listOf("asa") + Live2DModelRegistry.OUTFIT_MODELS.values).forEach { id ->
             val dir = repoFile("androidApp/src/main/assets/live2d/$id")
             val refs = Json.parseToJsonElement(File(dir, "Asa.model3.json").readText())

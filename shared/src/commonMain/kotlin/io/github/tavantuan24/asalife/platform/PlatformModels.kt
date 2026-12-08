@@ -64,6 +64,8 @@ data class ChatMessage(
     val action: io.github.tavantuan24.asalife.domain.chat.ChatAction? = null,
     /** Memory changes Asa made with this reply; in memory only, applied once after the line is saved. */
     val memory: List<io.github.tavantuan24.asalife.domain.chat.ChatMemoryOp> = emptyList(),
+    /** The server's emotion tag, in memory only; null when it sent none Asa knows. */
+    val emotion: io.github.tavantuan24.asalife.domain.chat.ChatEmotion? = null,
 )
 
 data class CompanionContext(

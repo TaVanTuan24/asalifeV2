@@ -77,6 +77,19 @@ class ChatRouteTest {
     }
 
     @Test
+    fun replyCarriesTheEmotionTag_outOfTheText() = testApplication {
+        val provider = RecordingProvider(reply = "Hihi, giỏi quá! <asa-emotion>Proud</asa-emotion>")
+        application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
+        val response = client.post("/v1/chat") {
+            contentType(ContentType.Application.Json)
+            setBody(requestJson("install-0001", "mình chạy xong 5km", "Bạn", 1))
+        }
+        val reply = json.decodeFromString<ChatReply>(response.bodyAsText())
+        assertEquals("Hihi, giỏi quá!", reply.content)
+        assertEquals("proud", reply.emotion)
+    }
+
+    @Test
     fun oldClientWithoutHistory_getsNoHistory() = testApplication {
         val provider = RecordingProvider()
         application { installChat(handler(limit = 5, provider = provider), providerConfigured = true) }
@@ -151,13 +164,14 @@ class ChatRouteTest {
             val systemTurns = provider.prompts.last().filter { it.role == "system" }.map { it.content }
             val context = AsaPersona.contextSystem(ChatContextWire())
             if (expectedTone == null) {
-                assertEquals(listOf(AsaPersona.system, context), systemTurns, personality)
+                assertEquals(listOf(AsaPersona.system, context, EMOTION_RULES), systemTurns, personality)
             } else {
-                assertEquals(3, systemTurns.size, personality)
+                assertEquals(4, systemTurns.size, personality)
                 assertEquals(AsaPersona.system, systemTurns[0])
                 assertTrue(systemTurns[1].contains(expectedTone), systemTurns[1])
                 assertTrue(systemTurns[1].contains("Mọi quy tắc về an toàn"))
                 assertEquals(context, systemTurns[2])
+                assertEquals(EMOTION_RULES, systemTurns[3])
             }
         }
     }
