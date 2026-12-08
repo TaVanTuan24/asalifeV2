@@ -29,6 +29,7 @@ import com.live2d.sdk.cubism.framework.math.CubismMatrix44;
 import com.live2d.sdk.cubism.framework.model.CubismUserModel;
 import com.live2d.sdk.cubism.framework.motion.CubismBreathUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismEyeBlinkUpdater;
+import com.live2d.sdk.cubism.framework.motion.CubismLipSyncUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismLookUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismMotion;
 import com.live2d.sdk.cubism.framework.motion.CubismPhysicsUpdater;
@@ -47,7 +48,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One Cubism model: idle motion, eye blink, breath, and a random reaction motion on tap.
+ * One Cubism model: idle motion, eye blink, breath, lip sync while Asa speaks, and a random reaction motion on tap.
  * GL calls stay on the GL thread. A load failure is thrown so Home can draw
  * the sprite instead.
  */
@@ -301,7 +302,6 @@ public final class AsaLive2DModel extends CubismUserModel {
         look.setParameters(lookParameters);
         this.look = look;
         updateScheduler.addUpdatableList(new CubismLookUpdater(look, dragManager));
-        updateScheduler.sortUpdatableList();
 
         for (int i = 0; i < setting.getEyeBlinkParameterCount(); i++) {
             eyeBlinkIds.add(setting.getEyeBlinkParameterId(i));
@@ -309,6 +309,11 @@ public final class AsaLive2DModel extends CubismUserModel {
         for (int i = 0; i < setting.getLipSyncParameterCount(); i++) {
             lipSyncIds.add(setting.getLipSyncParameterId(i));
         }
+        if (!lipSyncIds.isEmpty()) {
+            // Opens the mouth while Asa's voice plays, on top of whatever the motion set.
+            updateScheduler.addUpdatableList(new CubismLipSyncUpdater(lipSyncIds, new SpeechMouthProvider()));
+        }
+        updateScheduler.sortUpdatableList();
 
         Map<String, Float> layout = new HashMap<String, Float>();
         if (setting.getLayoutMap(layout)) {

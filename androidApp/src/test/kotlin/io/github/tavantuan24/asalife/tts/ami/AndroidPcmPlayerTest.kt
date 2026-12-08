@@ -13,6 +13,51 @@ import org.junit.Test
 
 class AndroidPcmPlayerTest {
     @Test
+    fun mouthLevel_followsTheAudioAtThePlaybackHead() {
+        val track = HeadTrack()
+        val player = AndroidPcmPlayer { track }
+        assertEquals(0f, player.mouthLevel())
+        // 24 kHz: 480 frames per 20 ms window. Silence, then speech, then silence again.
+        val audio = FloatArray(480 * 3) { index -> if (index in 480 until 960) 0.3f else 0f }
+        player.write(audio, 24_000)
+        track.head = 100
+        assertEquals(0f, player.mouthLevel())
+        track.head = 700
+        assertEquals(1f, player.mouthLevel())
+        track.head = 1_200
+        assertEquals(0f, player.mouthLevel())
+        // Past what was written the mouth closes.
+        track.head = 480 * 3
+        assertEquals(0f, player.mouthLevel())
+        track.head = 700
+        player.stop()
+        assertEquals(0f, player.mouthLevel())
+    }
+
+    @Test
+    fun mouthLevel_continuesAcrossWrites() {
+        val track = HeadTrack()
+        val player = AndroidPcmPlayer { track }
+        player.write(FloatArray(480), 24_000)
+        player.write(FloatArray(700) { 0.3f }, 24_000)
+        track.head = 600
+        assertEquals(1f, player.mouthLevel())
+        track.head = 100
+        assertEquals(0f, player.mouthLevel())
+    }
+
+    private class HeadTrack : PcmOutput {
+        @Volatile var head = 0L
+        override fun write(pcm: ShortArray, offset: Int, size: Int): Int = size
+        override fun play() = Unit
+        override fun pause() = Unit
+        override fun flush() = Unit
+        override fun release() = Unit
+        override fun playState(): Int = 3
+        override fun playbackFrames(): Long = head
+    }
+
+    @Test
     fun stop_interruptsBlockedWrite() {
         val track = blockingTrack(partial = true)
         val player = AndroidPcmPlayer { track }

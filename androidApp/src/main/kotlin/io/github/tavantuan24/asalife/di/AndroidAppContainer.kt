@@ -58,6 +58,7 @@ import io.github.tavantuan24.asalife.data.repository.RoomChatMemoryStore
 import io.github.tavantuan24.asalife.data.remote.ChatSummarizer
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.feature.chat.ChatViewModel
+import io.github.tavantuan24.asalife.tts.SpeechMouth
 import io.github.tavantuan24.asalife.platform.ChatIds
 import io.github.tavantuan24.asalife.platform.CompanionChatGateway
 import io.github.tavantuan24.asalife.platform.ScriptedCompanionChatGateway
@@ -150,9 +151,10 @@ class AndroidAppContainer(
         preferences = overlayPreferences,
     )
     val speechEngineImpl: AndroidSpeechEngine = AndroidSpeechEngine(context.applicationContext)
+    private val pcmPlayer = AndroidPcmPlayer().also { SpeechMouth.pcm = it::mouthLevel }
     val speechSelector: SelectingSpeechEngine = SelectingSpeechEngine(
         system = speechEngineImpl,
-        player = AndroidPcmPlayer(),
+        player = pcmPlayer,
         voice = { amiVoiceController?.state?.value?.voice ?: AmiVoiceChoice.SYSTEM },
         packReady = { amiVoiceController?.state?.value?.packReady == true },
         synthesize = { text, cancelled -> AmiEngines.synthesize(context.applicationContext, text, cancelled) },
