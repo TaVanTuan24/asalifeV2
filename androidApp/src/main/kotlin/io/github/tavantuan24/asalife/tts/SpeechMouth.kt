@@ -7,14 +7,14 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * How open Asa's mouth should be for the speech playing now, 0-1. The Live2D render thread reads [target]
- * every frame. Ami reports the loudness of the audio it is playing; the system voice gives no audio, so its
- * mouth follows the word callbacks, or a steady flap on engines that send none.
+ * How open Asa's mouth should be for the speech playing now, 0-1, or null while she is silent. The Live2D
+ * render thread reads [target] every frame. Ami reports the loudness of the audio it is playing; the system
+ * voice gives no audio, so its mouth follows the word callbacks, or a steady flap on engines that send none.
  */
 object SpeechMouth {
-    /** Loudness of the Ami audio at the playback head, set once by the app container. */
+    /** Loudness of the Ami audio at the playback head, null when none plays; set once by the app container. */
     @Volatile
-    var pcm: (() -> Float)? = null
+    var pcm: (() -> Float?)? = null
 
     /** 0 while the system voice is silent. */
     @Volatile
@@ -23,8 +23,12 @@ object SpeechMouth {
     @Volatile
     private var lastWordNanos = 0L
 
-    fun target(now: Long = System.nanoTime()): Float =
-        maxOf(pcm?.invoke() ?: 0f, MouthShape.systemLevel(now, systemStartedNanos, lastWordNanos))
+    fun target(now: Long = System.nanoTime()): Float? {
+        val ami = pcm?.invoke()
+        val started = systemStartedNanos
+        val system = if (started == 0L) null else MouthShape.systemLevel(now, started, lastWordNanos)
+        return if (ami == null || system == null) ami ?: system else maxOf(ami, system)
+    }
 
     fun systemStopped() {
         systemStartedNanos = 0L
@@ -58,6 +62,9 @@ object MouthShape {
     const val FULL_RMS = 0.16f
     private const val ATTACK_SECONDS = 0.03f
     private const val RELEASE_SECONDS = 0.09f
+    private const val TAKE_SECONDS = 0.08f
+    // Slower than a word gap, so the mouth stays the voice's between Ami's sentences.
+    private const val GIVE_BACK_SECONDS = 0.35f
     private const val SYLLABLE_RISE_SECONDS = 0.05f
     private const val SYLLABLE_FALL_SECONDS = 0.2f
     private const val FLAP_HZ = 4.5
@@ -69,6 +76,14 @@ object MouthShape {
     fun smooth(current: Float, target: Float, deltaSeconds: Float): Float {
         if (deltaSeconds <= 0f) return current
         val tau = if (target > current) ATTACK_SECONDS else RELEASE_SECONDS
+        return current + (target - current) * (1f - exp(-deltaSeconds / tau))
+    }
+
+    /** How much the voice owns the mouth, 0-1: taken quickly when speech starts, handed back slowly. */
+    fun handover(current: Float, speaking: Boolean, deltaSeconds: Float): Float {
+        if (deltaSeconds <= 0f) return current
+        val target = if (speaking) 1f else 0f
+        val tau = if (speaking) TAKE_SECONDS else GIVE_BACK_SECONDS
         return current + (target - current) * (1f - exp(-deltaSeconds / tau))
     }
 

@@ -29,7 +29,8 @@ import com.live2d.sdk.cubism.framework.math.CubismMatrix44;
 import com.live2d.sdk.cubism.framework.model.CubismUserModel;
 import com.live2d.sdk.cubism.framework.motion.CubismBreathUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismEyeBlinkUpdater;
-import com.live2d.sdk.cubism.framework.motion.CubismLipSyncUpdater;
+import com.live2d.sdk.cubism.framework.motion.CubismExpressionMotion;
+import com.live2d.sdk.cubism.framework.motion.CubismExpressionUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismLookUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismMotion;
 import com.live2d.sdk.cubism.framework.motion.CubismPhysicsUpdater;
@@ -46,9 +47,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * One Cubism model: idle motion, eye blink, breath, lip sync while Asa speaks, and a random reaction motion on tap.
+ * One Cubism model: idle motion, eye blink, breath, expressions, lip sync while Asa speaks, and a random
+ * reaction motion on tap.
  * GL calls stay on the GL thread. A load failure is thrown so Home can draw
  * the sprite instead.
  */
@@ -56,6 +59,7 @@ public final class AsaLive2DModel extends CubismUserModel {
     public static final int WALLPAPER_BACKGROUND_COLOR = 0xff17192b;
     static final int PRIORITY_IDLE = 1;
     static final int PRIORITY_NORMAL = 2;
+    private static final int PRIORITY_FORCE = 3;
     private static final String GROUP_IDLE = "Idle";
     private static final String GROUP_TAP = "TapBody";
     private static final String GROUP_WAVE = "Wave";
@@ -73,6 +77,9 @@ public final class AsaLive2DModel extends CubismUserModel {
     /** 0-95 while loading on the GL thread; the first frame on screen is the last 5 (the view reports it). */
     private volatile int loadProgress;
     private final Map<String, CubismMotion> motions = new HashMap<String, CubismMotion>();
+    private final Map<String, CubismExpressionMotion> expressions = new HashMap<String, CubismExpressionMotion>();
+    /** Set from any thread, started on the GL thread at the next motion update. */
+    private final AtomicReference<String> pendingExpression = new AtomicReference<String>();
     private final List<CubismId> eyeBlinkIds = new ArrayList<CubismId>();
     private final List<CubismId> lipSyncIds = new ArrayList<CubismId>();
     private final List<Integer> textureIds = new ArrayList<Integer>();
@@ -213,6 +220,14 @@ public final class AsaLive2DModel extends CubismUserModel {
         }
     }
 
+    /**
+     * Fades to the expression named in model3.json (neutral, smile, happy, shy, think, sad, surprised).
+     * Safe from any thread; an unknown name is ignored.
+     */
+    public void setExpression(String name) {
+        pendingExpression.set(name);
+    }
+
     /** True while a reaction such as the wave plays; idle motions do not count. */
     public boolean isReacting() {
         return !released && motionManager.getCurrentPriority() >= PRIORITY_NORMAL;
@@ -309,9 +324,18 @@ public final class AsaLive2DModel extends CubismUserModel {
         for (int i = 0; i < setting.getLipSyncParameterCount(); i++) {
             lipSyncIds.add(setting.getLipSyncParameterId(i));
         }
+        for (int i = 0; i < setting.getExpressionCount(); i++) {
+            CubismExpressionMotion expression = loadExpression(readBytes(resolve(setting.getExpressionFileName(i))));
+            if (expression == null) {
+                throw new IllegalStateException("Expression failed to load: " + setting.getExpressionName(i));
+            }
+            expressions.put(setting.getExpressionName(i), expression);
+        }
+        if (!expressions.isEmpty()) {
+            updateScheduler.addUpdatableList(new CubismExpressionUpdater(expressionManager));
+        }
         if (!lipSyncIds.isEmpty()) {
-            // Opens the mouth while Asa's voice plays, on top of whatever the motion set.
-            updateScheduler.addUpdatableList(new CubismLipSyncUpdater(lipSyncIds, new SpeechMouthProvider()));
+            updateScheduler.addUpdatableList(new SpeechMouthUpdater(lipSyncIds));
         }
         updateScheduler.sortUpdatableList();
 
@@ -426,6 +450,15 @@ public final class AsaLive2DModel extends CubismUserModel {
     private void updateMotion(float delta) {
         isUpdated(false);
         motionUpdated = false;
+        String next = pendingExpression.getAndSet(null);
+        if (next != null) {
+            CubismExpressionMotion expression = expressions.get(next);
+            if (expression != null) {
+                expressionManager.startMotionPriority(expression, PRIORITY_FORCE);
+            } else {
+                Log.w("Live2D", "No expression named " + next);
+            }
+        }
         model.loadParameters();
         if (motionManager.isFinished()) {
             if (modelSetting.getMotionCount(GROUP_IDLE) > 0) {

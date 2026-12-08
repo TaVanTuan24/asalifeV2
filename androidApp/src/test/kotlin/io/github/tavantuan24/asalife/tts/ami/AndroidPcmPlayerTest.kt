@@ -16,7 +16,7 @@ class AndroidPcmPlayerTest {
     fun mouthLevel_followsTheAudioAtThePlaybackHead() {
         val track = HeadTrack()
         val player = AndroidPcmPlayer { track }
-        assertEquals(0f, player.mouthLevel())
+        assertEquals(null, player.mouthLevel())
         // 24 kHz: 480 frames per 20 ms window. Silence, then speech, then silence again.
         val audio = FloatArray(480 * 3) { index -> if (index in 480 until 960) 0.3f else 0f }
         player.write(audio, 24_000)
@@ -28,10 +28,10 @@ class AndroidPcmPlayerTest {
         assertEquals(0f, player.mouthLevel())
         // Past what was written the mouth closes.
         track.head = 480 * 3
-        assertEquals(0f, player.mouthLevel())
+        assertEquals(null, player.mouthLevel())
         track.head = 700
         player.stop()
-        assertEquals(0f, player.mouthLevel())
+        assertEquals(null, player.mouthLevel())
     }
 
     @Test

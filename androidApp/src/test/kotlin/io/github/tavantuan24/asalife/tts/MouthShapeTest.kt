@@ -24,6 +24,20 @@ class MouthShapeTest {
     }
 
     @Test
+    fun handover_takesTheMouthFastAndGivesItBackSlowly() {
+        val frame = 1f / 30f
+        val taken = MouthShape.handover(0f, speaking = true, deltaSeconds = frame)
+        val givenBack = 1f - MouthShape.handover(1f, speaking = false, deltaSeconds = frame)
+        assertTrue(taken > givenBack, "taken=$taken givenBack=$givenBack")
+        var weight = 0f
+        repeat(15) { weight = MouthShape.handover(weight, speaking = true, deltaSeconds = frame) }
+        assertTrue(weight > 0.99f, "weight after 0.5 s=$weight")
+        // A 0.2 s pause between sentences keeps most of the mouth with the voice.
+        repeat(6) { weight = MouthShape.handover(weight, speaking = false, deltaSeconds = frame) }
+        assertTrue(weight > 0.5f, "weight after a pause=$weight")
+    }
+
+    @Test
     fun systemLevel_followsEachWordThenCloses() {
         val start = 1_000_000_000L
         assertEquals(0f, MouthShape.systemLevel(start + 5_000_000L, startedNanos = 0L, lastWordNanos = 0L))

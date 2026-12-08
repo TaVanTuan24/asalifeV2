@@ -68,13 +68,13 @@ class AndroidPcmPlayer internal constructor(
         }
     }
 
-    /** Mouth opening for the audio at the playback head, 0 when nothing is playing. */
-    fun mouthLevel(): Float = synchronized(lock) {
-        val session = active ?: return 0f
+    /** Mouth opening for the audio at the playback head, null when nothing is playing. */
+    fun mouthLevel(): Float? = synchronized(lock) {
+        val session = active ?: return null
         // Under lock: release() of this output can only follow a later releaseIfIdle, which needs the lock.
-        if (session.stopRequested || session.released) return 0f
+        if (session.stopRequested || session.released) return null
         val played = session.output.playbackFrames()
-        if (played < 0L || played >= session.queuedFrames) return 0f
+        if (played < 0L || played >= session.queuedFrames) return null
         session.levels[((played / session.window) % ENVELOPE_WINDOWS).toInt()]
     }
 
