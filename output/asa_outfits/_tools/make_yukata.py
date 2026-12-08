@@ -741,6 +741,7 @@ def main():
     arms(pat)
     tamoto(pat)
     torso(pat)
+    mo.match_shoulder_fill(OUT)
     robe(pat)
     collar()
     feet()

@@ -8,6 +8,15 @@ Bản trước, khi chữ ở cả hai tay còn đọc từ trên xuống: `back
 
 So sánh với 2 ảnh mẫu: `qa/v12/uniform_vs_v12.png`.
 
+## Tóc v13 (2026-12-08)
+
+Tóc được thay bằng bản v13 (`../asa_hair_v13`): cụm tóc ngoài cùng bên trái nằm sau tay, lọn trước ngực vẫn ở phía trước. Cách làm giống 9 bộ trong `../asa_outfits`:
+- Action **Asa v13 → 7 Apply v13 hair to outfit** dựng `18_hair_front` (503) và `18_hair_left_back` (499), rồi xoá tóc cũ và `01_hair_back`. Ảnh QA: `qa/hair_v13_neutral.png` và `qa/hair_v13_ArmRp100.png`; hai ảnh này chụp trước khi sửa lớp vai.
+- Tóc hẹp hơn để lộ vệt sáng ở mép dưới `26_shoulder_fill`. `source/v12_assets/26_shoulder_fill.png` đã được xử lý bằng `match_shoulder_fill` của `../asa_outfits/_tools/make_outfits.py`. Sau đó nó được nạp lại qua **Asa Outfit → 2 Apply outfit step**, dùng tạm `outfit.tsv` và `source/assets/` (đã xoá sau khi dùng).
+- Verify: 12 tư thế đều OK (`qa/pose_*.png`, `qa/v13_hair_pose_sheet.png`). MOC3 xuất lúc 08:34; `validate_package` báo 0 lỗi. `Asa.model3.json`, motion và physics giữ nguyên.
+- Bản sao lưu: `backups/asa_before_hair_v13_20261208.cmo3`, `backups/export_before_hair_v13_20261208/`, `backups/26_shoulder_fill_before_match_20261208.png`.
+- Đã chép `asa.moc3`, `asa.2048/` và `asa.cdi3.json` vào `androidApp/src/main/assets/live2d/asa_xanhsm/`.
+
 ## Áo mới
 
 | Phần | Trước (v10) | v12 |

@@ -348,6 +348,23 @@ def arms(out_dir, sp):
     out.save(os.path.join(out_dir, "26_shoulder_fill.png"))
 
 
+def match_shoulder_fill(out_dir):
+    """The fill draws at 501, above torso and arms (500). Give it their own pixels wherever they lie under it, in their
+    draw order (torso behind the arms), so it only shows in the gaps; its flat paint left a light band once the v13
+    hair stopped covering the shoulders. Their outlines stay out (alpha eroded, then feathered): the fill exists to
+    hide the torso's top edge and the arm caps."""
+    path = os.path.join(out_dir, "26_shoulder_fill.png")
+    fill = m.load(path)
+    out = fill.copy()
+    for name in ("06_torso_cardigan", "04_arm_R", "05_arm_L"):
+        under = m.load(os.path.join(out_dir, name + ".png"))
+        r, g, b, a = under.split()
+        inner = a.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(2))
+        out.paste(Image.merge("RGBA", (r, g, b, fill.getchannel("A"))), mask=inner)
+    assert out.getchannel("A").tobytes() == fill.getchannel("A").tobytes()
+    out.save(path)
+
+
 # ---------------------------------------------------------------- lower body
 
 def skirt(out_dir, style):
@@ -620,6 +637,7 @@ def build(name):
     if has_body:
         arms(out_dir, o["arms"])
         torso(out_dir, o["torso"])
+        match_shoulder_fill(out_dir)
         steps += ["retexture\t05_arm_L\t-", "retexture\t04_arm_R\t-", "retexture\t06_torso_cardigan\t-",
                   "retexture\t26_shoulder_fill\t-", "retexture\t22_cuff_L_join\tParamPalmL=1", "retexture\t23_sleeve_L_open\tParamPalmL=1"]
     if o.get("skirt"):

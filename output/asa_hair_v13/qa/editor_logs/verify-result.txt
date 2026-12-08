@@ -1,0 +1,25 @@
+MESH 18_hair_front parent=WarpDeformerHairFrontTipWarp vis=true drawOrder=503 verts=343 tris=544 base=Bounds[x0=0.19208007, y0=0.055836204, x1=0.9754058, y1=1.013561] eval=Bounds[x0=313.1304, y0=8.999999, x1=594.0, y1=370.11115] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairFront[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+POSE AngleXm3000 ok
+POSE AngleXp3000 ok
+POSE AngleYm3000 ok
+POSE AngleYp3000 ok
+POSE AngleZm3000 ok
+POSE AngleZp3000 ok
+POSE BodyAngleXm1000 ok
+POSE BodyAngleXp1000 ok
+POSE BodyAngleZm1000 ok
+POSE BodyAngleZp1000 ok
+POSE HairFrontm100 ok
+POSE HairFrontp100 ok
+POSE HairSidem100 ok
+POSE HairSidep100 ok
+POSE HairTipm100 ok
+POSE HairTipp100 ok
+POSE HairBackLp100 ok
+POSE HairBackRm100 ok
+POSE HairBackTipLp100 ok
+POSE ArmLp75 ok
+POSE ArmLp100 ok
+POSE ArmRp75 ok
+POSE ArmRp100 ok
+OK
