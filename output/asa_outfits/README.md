@@ -11,9 +11,17 @@ office  pajama  beret_glasses  hoodie  school  tet  christmas  sport
 - Mặt, tóc, rig, motion và physics giống hệt bản Xanh SM v12.
 - Mỗi gói có 13 motion: 11 motion của v10, cộng Talk/WakeUp.
 - `motions/`, `Asa.physics3.json` và `Asa.model3.json` trùng byte với `asa_v12_xanhsm/export`. Riêng `yukata` có motion, fade và physics gấu áo của riêng nó.
-- Không đụng tới thư mục v8, v10, `asa_v11`, `asa_v12_xanhsm`, asset Android hay APK.
+- Không đụng tới thư mục v8, v10, `asa_v11` hay `asa_v12_xanhsm`. Ngày 2026-12-08, `asa.moc3`, `asa.2048/` và `asa.cdi3.json` của 9 bộ được chép vào `androidApp/src/main/assets/live2d/asa_<bộ>/`; `Asa.model3.json`, motion và physics trong app giữ nguyên.
 
 **Cách xem:** mở `<bộ>/export/Asa.model3.json` trong Cubism Viewer 5.3.04. Ảnh tổng hợp cả 8 bộ: `_qa/outfits_overview.png`.
+
+## Tóc v13 (2026-12-08)
+
+Cả 9 bộ đều dùng tóc v13 (`../asa_hair_v13`): bản tóc D đã duyệt, với cụm tóc ngoài cùng bên trái nằm sau tay.
+- Action **Asa v13 → 7 Apply v13 hair to outfit** dựng hai mesh từ `asa_hair_v13/rig/assets/split.tsv`: `18_hair_front` (503) và `18_hair_left_back` (499). Sau đó nó xoá mesh tóc cũ và `01_hair_back`, rồi render `<bộ>/qa/hair_v13_neutral.png` và `hair_v13_ArmRp100.png`.
+- Tóc v13 hẹp hơn nên để lộ mép dưới của `26_shoulder_fill`, tạo thành một vệt sáng ngang trên vai. Mép này được vẽ phẳng và mờ dần. Hàm `match_shoulder_fill` (trong `make_outfits.py`, `make_yukata.py` cũng gọi nó) chép điểm ảnh của thân áo và tay vào lớp vai, theo đúng thứ tự vẽ. Alpha được co lại 4 px rồi làm mềm, để viền thân áo và đầu tay không bị chép theo. Sau đó dùng `unmark` rồi `retexture 26_shoulder_fill` để nạp lại texture vai cho 8 bộ có lớp vai riêng; `beret_glasses` giữ lớp vai v10. So sánh trước và sau: `_qa/shoulder_fix_before_after.png`.
+- Bản sao lưu: `<bộ>/backups/asa_before_hair_v13_20261208.cmo3`, `export_before_hair_v13_20261208/` và `26_shoulder_fill_before_match_20261208.png`.
+- Đã chạy Verify cho cả 9 bộ (12 tư thế, tất cả OK). MOC3 xuất lúc 01:05–01:39; `validate_package` báo 0 lỗi.
 
 ## Các bộ
 

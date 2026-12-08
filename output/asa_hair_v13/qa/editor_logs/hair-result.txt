@@ -1,0 +1,6 @@
+OLD 18_hair_front parent=WarpDeformerHairFrontTipWarp vis=true drawOrder=503 verts=399 tris=672 base=Bounds[x0=0.021974938, y0=0.021291314, x1=0.9780251, y1=0.9787087] eval=Bounds[x0=248.07068, y0=-5.045576, x1=596.3996, y1=356.87396] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairFront[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+AFFINE residual(local units)=1.7881393432617188E-7
+FRONT keyforms carried=26 of v10 27
+ATLAS apply TextureAtlasLayoutApplyResult[status=Optional[APPLIED], failureCode=Optional.empty, message=Optional.empty] placements=27
+NEW 18_hair_front parent=WarpDeformerHairFrontTipWarp vis=true drawOrder=503 verts=410 tris=652 base=Bounds[x0=0.08436775, y0=0.055836204, x1=0.9754059, y1=1.0653876] eval=Bounds[x0=270.99997, y0=8.999998, x1=594.0, y1=384.00003] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairFront[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]] crop=271,9 323x375 grid=23x27
+OK

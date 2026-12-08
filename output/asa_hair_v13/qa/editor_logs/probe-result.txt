@@ -1,0 +1,46 @@
+MESH 18_hair_front parent=WarpDeformerHairFrontTipWarp vis=true drawOrder=503 verts=399 tris=672 base=Bounds[x0=0.021974938, y0=0.021291314, x1=0.9780251, y1=0.9787087] eval=Bounds[x0=248.07068, y0=-5.045576, x1=596.3996, y1=356.87396] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairFront[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+MESH 01_hair_back parent=Rotation2 vis=true drawOrder=497 verts=309 tris=516 base=Bounds[x0=-153.3583, y0=-230.01994, x1=159.43364, y1=170.9953] eval=Bounds[x0=270.76645, y0=3.4033966, x1=584.6235, y1=405.21243] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairBack[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+MESH 17_ribbon parent=Rotation2 vis=true drawOrder=504 verts=30 tris=41 base=Bounds[x0=63.580532, y0=-147.08116, x1=110.402, y1=-83.97399] eval=Bounds[x0=491.23407, y0=88.13826, x1=539.02576, y1=151.95628] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamRibbon[-1.0, 0.0, 1.0]]
+MESH 19_blossom_clip parent=Rotation2 vis=true drawOrder=504 verts=24 tris=33 base=Bounds[x0=30.652008, y0=-185.00977, x1=66.65204, y1=-137.00974] eval=Bounds[x0=459.4645, y0=49.52768, x1=496.33612, y1=98.18729] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamFlower[-1.0, 0.0, 1.0]]
+MESH 26_shoulder_fill parent=Warp3 vis=true drawOrder=501 verts=68 tris=92 base=Bounds[x0=0.22438104, y0=0.14460668, x1=0.78963786, y1=0.31115022] eval=Bounds[x0=297.0, y0=192.0, x1=561.00006, y1=265.00003] tex=TEXTURE_ATLAS_REGION img=- axes=[]
+WARP Upper Body Warp Z id=Warp parent=none
+WARP Upper Body Warp Y id=Warp2 parent=Warp
+WARP Breath id=Warp3 parent=Warp2
+WARP Lower Body Warp id=Warp4 parent=none
+WARP Face Warp id=Warp6 parent=Rotation2
+WARP Eye L Warp id=Warp7 parent=Rotation2
+WARP Eye R Warp id=Warp8 parent=Rotation2
+WARP Eyeball L Warp id=Warp9 parent=Warp7
+WARP Eyeball R Warp id=Warp10 parent=Warp8
+WARP Mouth Warp id=Warp19 parent=Rotation2
+WARP Hair Front Sway Warp id=WarpDeformerHairFrontSwayWarp parent=Rotation2
+WARP Hair Front Tip Warp id=WarpDeformerHairFrontTipWarp parent=WarpDeformerHairFrontSwayWarp
+WARP Skirt Lift id=WarpDeformerSkirtLift parent=Warp4
+ATLAS page=2048x2048 scale=1.0 placements=26
+PLACE TextureAtlasPlacement[textureId=089d3997-fb57-4bc9-96ea-876e56d63571, pageIndex=0, x=1236, y=1172, width=19, height=22, rotated=false]
+PLACE TextureAtlasPlacement[textureId=11510e58-08f0-4367-86f4-db405b0c1f93, pageIndex=0, x=1392, y=376, width=182, height=92, rotated=false]
+PLACE TextureAtlasPlacement[textureId=25ce4d5f-8bcc-4530-b8d4-3f674f158119, pageIndex=0, x=1267, y=1172, width=40, height=22, rotated=false]
+PLACE TextureAtlasPlacement[textureId=2657e77f-4aaf-4f31-9d93-c6c1b65a6a80, pageIndex=0, x=316, y=1172, width=276, height=206, rotated=false]
+PLACE TextureAtlasPlacement[textureId=2831f8ea-a5c7-4cf3-a2b1-40e8fe6686e0, pageIndex=0, x=1394, y=8, width=264, height=357, rotated=false]
+PLACE TextureAtlasPlacement[textureId=3b11fe00-8fb3-4b68-97a1-173838751ce0, pageIndex=0, x=1319, y=1172, width=19, height=22, rotated=false]
+PLACE TextureAtlasPlacement[textureId=4e0d2139-2d8b-4d4e-b448-e84127cbc7bd, pageIndex=0, x=1124, y=1172, width=44, height=27, rotated=false]
+PLACE TextureAtlasPlacement[textureId=6372d545-6805-491a-9a47-8fd2a57c1b2b, pageIndex=0, x=1670, y=8, width=142, height=337, rotated=false]
+PLACE TextureAtlasPlacement[textureId=6ad1f99e-1127-4baf-9ab2-452e107365df, pageIndex=0, x=1434, y=1172, width=98, height=10, rotated=false]
+PLACE TextureAtlasPlacement[textureId=6aec6d63-714d-44aa-af15-4c57837d9705, pageIndex=0, x=1824, y=8, width=142, height=337, rotated=false]
+PLACE TextureAtlasPlacement[textureId=6dae0d51-5af9-4037-b61c-eccd9d516ba3, pageIndex=0, x=1976, y=8, width=46, height=155, rotated=false]
+PLACE TextureAtlasPlacement[textureId=8dbb17a6-d146-482d-8118-4fbd20b6323f, pageIndex=0, x=984, y=1172, width=128, height=32, rotated=false]
+PLACE TextureAtlasPlacement[textureId=93217a16-4d88-4f9c-ba32-d1db0fe63c94, pageIndex=0, x=604, y=1172, width=145, height=205, rotated=false]
+PLACE TextureAtlasPlacement[textureId=93dc463c-38cd-4d84-8560-d20cdf8df6d8, pageIndex=0, x=1664, y=352, width=264, height=73, rotated=false]
+PLACE TextureAtlasPlacement[textureId=991a192e-b910-4c0c-9045-51706826e20d, pageIndex=0, x=1402, y=1172, width=20, height=14, rotated=false]
+PLACE TextureAtlasPlacement[textureId=9d59e1ab-f894-471b-a820-ece46886ec50, pageIndex=0, x=884, y=8, width=180, height=505, rotated=false]
+PLACE TextureAtlasPlacement[textureId=aa6a3c7a-eb0c-4000-9d6c-31ea8b535db2, pageIndex=0, x=887, y=1172, width=43, height=57, rotated=false]
+PLACE TextureAtlasPlacement[textureId=d67b2e75-b45e-4051-9b01-9632e9e6a293, pageIndex=0, x=761, y=1172, width=114, height=180, rotated=false]
+PLACE TextureAtlasPlacement[textureId=dc174819-9e88-4b53-ab82-d13a20eab849, pageIndex=0, x=1076, y=8, width=306, height=395, rotated=false]
+PLACE TextureAtlasPlacement[textureId=e1f59a35-5ccc-44c1-97ea-6802628ca4de, pageIndex=0, x=1350, y=1172, width=40, height=22, rotated=false]
+PLACE TextureAtlasPlacement[textureId=e5cb0fb3-6238-4480-81c2-b63cf8327146, pageIndex=0, x=1544, y=1172, width=18, height=6, rotated=false]
+PLACE TextureAtlasPlacement[textureId=f021e5dc-7450-4cd5-9493-2d083e970615, pageIndex=0, x=8, y=8, width=864, height=1152, rotated=false]
+PLACE TextureAtlasPlacement[textureId=f515d844-1ac6-4d7a-aa47-2ec99035d687, pageIndex=0, x=8, y=1172, width=142, height=337, rotated=false]
+PLACE TextureAtlasPlacement[textureId=f84561a9-6746-4440-8cd5-4479f09a9486, pageIndex=0, x=942, y=1172, width=30, height=42, rotated=false]
+PLACE TextureAtlasPlacement[textureId=f9326f94-9ebe-4b5a-8a92-6da04ac04844, pageIndex=0, x=162, y=1172, width=142, height=337, rotated=false]
+PLACE TextureAtlasPlacement[textureId=fb792094-61a8-4342-ba5b-0487f55c9eb8, pageIndex=0, x=1180, y=1172, width=44, height=27, rotated=false]
+OK

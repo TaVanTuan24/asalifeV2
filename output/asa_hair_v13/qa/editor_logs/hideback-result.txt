@@ -1,0 +1,2 @@
+REMOVING 01_hair_back parent=Rotation2 vis=true drawOrder=497 verts=309 tris=516 base=Bounds[x0=-153.3583, y0=-230.01994, x1=159.43364, y1=170.9953] eval=Bounds[x0=270.76645, y0=3.4033966, x1=584.6235, y1=405.21243] tex=TEXTURE_ATLAS_REGION img=- axes=[ParamHairBack[-1.0, 0.0, 1.0], ParamHairSide[-1.0, 0.0, 1.0], ParamHairTip[-1.0, 0.0, 1.0]]
+OK
