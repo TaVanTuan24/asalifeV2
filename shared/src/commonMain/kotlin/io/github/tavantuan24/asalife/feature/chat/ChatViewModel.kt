@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.chat
 
+import io.github.tavantuan24.asalife.domain.chat.chatPlainText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.chat.ChatContextLoader
@@ -557,7 +558,7 @@ class ChatViewModel(
         _state.update { state ->
             state.copy(speakingId = message.id, notice = state.notice.takeUnless { it == ChatNotice.TTS_UNAVAILABLE })
         }
-        when (speech.speak(message.content)) {
+        when (speech.speak(chatPlainText(message.content))) {
             SpeechResult.Success -> Unit
             is SpeechResult.Failure, is SpeechResult.Unsupported -> {
                 _state.update { it.copy(speakingId = null, notice = ChatNotice.TTS_UNAVAILABLE) }

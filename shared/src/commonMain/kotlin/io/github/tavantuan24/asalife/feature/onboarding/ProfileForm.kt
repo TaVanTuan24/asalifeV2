@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -213,7 +214,7 @@ fun ProfileEditorScreen(
 private fun ProfileHeader(onBack: () -> Unit) {
     val backLabel = stringResource(Res.string.back)
     Row(
-        Modifier.fillMaxWidth().padding(AsaSpacing.xxs).testTag("detail_top_bar"),
+        Modifier.fillMaxWidth().statusBarsPadding().padding(AsaSpacing.xxs).testTag("detail_top_bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(48.dp).semantics { contentDescription = backLabel }) {

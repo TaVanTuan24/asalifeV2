@@ -282,12 +282,12 @@ class Wp6ChatUiTest {
     @Test
     fun starters_fillComposerWithoutSending() {
         val calls = show(ChatPanelState())
-        composeRule.onNodeWithTag("chat_greeting").assertTextContains("Chào bạn, mình là Asa. Bạn muốn nói gì nào?")
-        composeRule.onNodeWithTag("chat_starter_1").assertTextContains("Động viên mình một chút.").performClick()
+        composeRule.onNodeWithTag("chat_greeting").assertTextContains("Chào cậu, tớ là Asa. Cậu muốn nói gì nào?")
+        composeRule.onNodeWithTag("chat_starter_1").assertTextContains("Động viên tớ một chút.").performClick()
         composeRule.waitForIdle()
-        assertEquals(listOf("Động viên mình một chút."), calls.drafts)
+        assertEquals(listOf("Động viên tớ một chút."), calls.drafts)
         assertEquals(0, calls.sends)
-        composeRule.onNodeWithTag("chat_input").assertTextContains("Động viên mình một chút.")
+        composeRule.onNodeWithTag("chat_input").assertTextContains("Động viên tớ một chút.")
         composeRule.onNodeWithTag("chat_send").assertIsEnabled()
     }
 

@@ -14,12 +14,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.tavantuan24.asalife.app.theme.AsaV2Theme
+import io.github.tavantuan24.asalife.feature.alarm.AlarmEditScreen
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsScreen
 import io.github.tavantuan24.asalife.feature.alarm.AlarmsUiState
 import io.github.tavantuan24.asalife.feature.alarm.ExactAlarmConsentScreen
 import io.github.tavantuan24.asalife.fixtures.RenderHostApplication
 import io.github.tavantuan24.asalife.fixtures.resetWp5Environment
 import io.github.tavantuan24.asalife.fixtures.wp4AlarmsLimited
+import io.github.tavantuan24.asalife.fixtures.wp4AlarmsReady
+import io.github.tavantuan24.asalife.platform.AlarmPermissionSnapshot
 import io.github.tavantuan24.asalife.fixtures.wp9AlarmsSilent
 import java.util.Locale
 import kotlin.test.assertEquals
@@ -31,7 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private const val SILENT = "Báo thức sẽ không kêu: thông báo và báo thức đúng giờ đều đang tắt. Bật thông báo để báo thức hiện ra."
+private const val SILENT = "Báo thức sẽ không kêu: thông báo đang tắt. Bật thông báo để báo thức kêu và hiện ra."
 private const val LIMITED = "Báo thức hiện có thể trễ."
 
 @RunWith(RobolectricTestRunner::class)
@@ -69,6 +72,21 @@ class Wp9AlarmSilentUiTest {
         assertEquals(0, composeRule.onAllNodesWithText(LIMITED).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("alarm_silent_fix").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, asked)
+    }
+
+    @Test
+    fun onlyNotificationsDenied_isSilent_onTheListAndInTheEditor() {
+        // With exact on but notifications off, Android mutes the ring service (API 37 AudioHardening).
+        val state = wp4AlarmsReady().copy(
+            permissions = AlarmPermissionSnapshot(exactGranted = true, fullScreenIntentAllowed = true, batteryUnrestricted = true),
+        )
+        var asked = 0
+        list(state) { asked++ }
+        composeRule.onNodeWithTag("alarm_silent_fix").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, asked)
+        show { AlarmEditScreen(state, {}, {}, {}, {}, {}, Modifier.fillMaxSize(), onOpenNotificationSettings = { asked++ }) }
+        composeRule.onNodeWithTag("alarm_silent_fix").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(2, asked)
     }
 
     @Test

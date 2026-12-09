@@ -94,6 +94,7 @@ fun AlarmEditScreen(
     showChallenge: Boolean = false,
     /** How the draft would ring on its days, from the user's schedule. */
     ringPreview: (AlarmDraft) -> Set<AsaRingKind> = { emptySet() },
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val draft = state.draft
     val busy = state.saving || state.deleting
@@ -131,6 +132,9 @@ fun AlarmEditScreen(
                     .padding(AsaSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(AsaSpacing.sm),
             ) {
+                if (state.supported && alarmCapability(state.permissions) == AlarmCapability.SILENT) {
+                    SilentAlarmCard(onOpenNotificationSettings)
+                }
                 AsaCard(Modifier.fillMaxWidth()) {
                     AlarmTimePicker(
                         value = state.timeInput,
