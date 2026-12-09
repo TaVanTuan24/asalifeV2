@@ -27,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.tavantuan24.asalife.domain.chat.ChatReaction
 import io.github.tavantuan24.asalife.platform.Live2DModelInfo
 import java.util.concurrent.CancellationException
 
@@ -38,6 +39,7 @@ fun Live2DStage(
     onFailed: () -> Unit,
     modifier: Modifier = Modifier,
     onProgress: ((Int) -> Unit)? = null,
+    reaction: ChatReaction? = null,
 ) {
     // Changing outfit swaps the model; the cached view belongs to the old one.
     key(model?.modelJsonAssetPath) {
@@ -49,6 +51,7 @@ fun Live2DStage(
             modifier = modifier,
             stageFactory = null,
             onProgress = onProgress,
+            reaction = reaction,
         )
     }
 }
@@ -62,6 +65,7 @@ internal fun Live2DStageHost(
     modifier: Modifier = Modifier,
     stageFactory: ((Context) -> View)?,
     onProgress: ((Int) -> Unit)? = null,
+    reaction: ChatReaction? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -186,6 +190,7 @@ internal fun Live2DStageHost(
             if (view !is Live2DTextureView) return@AndroidView
             try {
                 view.setMotionAllowed(motionAllowed)
+                view.showReaction(reaction)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

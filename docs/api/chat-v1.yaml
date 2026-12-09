@@ -465,6 +465,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ChatMemoryOp"
+        emotion:
+          description: How Asa feels saying this line, from the model's <asa-emotion> block. Absent when the tag is missing or unknown; the app then guesses from the text.
+          type: string
+          enum: [neutral, happy, laugh, shy, love, think, surprised, sad, sorry, pout, proud, cheer, sleepy, agree, disagree]
     DeleteHistoryRequest:
       type: object
       required: [installId]

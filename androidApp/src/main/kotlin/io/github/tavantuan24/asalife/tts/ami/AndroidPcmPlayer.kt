@@ -3,7 +3,9 @@ package io.github.tavantuan24.asalife.tts.ami
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import io.github.tavantuan24.asalife.tts.MouthShape
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Streaming PCM output. Tests substitute a fake so a blocked write can be ordered. */
 internal interface PcmOutput {
@@ -13,6 +15,9 @@ internal interface PcmOutput {
     fun flush()
     fun release()
     fun playState(): Int
+
+    /** Frames played since this output started. */
+    fun playbackFrames(): Long = 0L
 }
 
 /**
@@ -50,6 +55,7 @@ class AndroidPcmPlayer internal constructor(
         try {
             // stop pauses this track without taking writeLock, so a blocked write cannot freeze it.
             synchronized(session.writeLock) {
+                record(session, samples)
                 var offset = 0
                 while (offset < pcm.size && !stopped(session)) {
                     val wrote = session.output.write(pcm, offset, pcm.size - offset)
@@ -60,6 +66,34 @@ class AndroidPcmPlayer internal constructor(
         } finally {
             end(session)
         }
+    }
+
+    /** Mouth opening for the audio at the playback head, null when nothing is playing. */
+    fun mouthLevel(): Float? = synchronized(lock) {
+        val session = active ?: return null
+        // Under lock: release() of this output can only follow a later releaseIfIdle, which needs the lock.
+        if (session.stopRequested || session.released) return null
+        val played = session.output.playbackFrames()
+        if (played < 0L || played >= session.queuedFrames) return null
+        session.levels[((played / session.window) % ENVELOPE_WINDOWS).toInt()]
+    }
+
+    /** Writers hold the session's writeLock, so windows are recorded in playback order. */
+    private fun record(session: OutputSession, samples: FloatArray) {
+        val base = synchronized(lock) { session.queuedFrames }
+        val window = session.window
+        var index = 0
+        while (index < samples.size) {
+            val absolute = base + index
+            val end = minOf(samples.size.toLong(), index + window - absolute % window).toInt()
+            var sum = 0.0
+            for (k in index until end) sum += samples[k] * samples[k]
+            val level = MouthShape.level(sqrt(sum / (end - index)).toFloat())
+            session.levels[((absolute / window) % ENVELOPE_WINDOWS).toInt()] = level
+            index = end
+        }
+        // Publishing the count under lock makes the levels above visible to mouthLevel.
+        synchronized(lock) { session.queuedFrames = base + samples.size }
     }
 
     override fun stop() {
@@ -147,6 +181,18 @@ class AndroidPcmPlayer internal constructor(
         var stopRequested: Boolean = false
         var interrupted: Boolean = false
         var released: Boolean = false
+
+        /** Frames handed to the output so far. */
+        var queuedFrames: Long = 0L
+        val window: Long = (rate / ENVELOPE_RATE).coerceAtLeast(1).toLong()
+
+        // shortcut: a ring of ~82 s at 50 windows/s; a single write longer than that would overwrite unplayed levels.
+        val levels = FloatArray(ENVELOPE_WINDOWS)
+    }
+
+    private companion object {
+        const val ENVELOPE_RATE = 50
+        const val ENVELOPE_WINDOWS = 4096
     }
 }
 
@@ -189,4 +235,7 @@ private class AndroidPcmOutput(sampleRate: Int) : PcmOutput {
     override fun release() = track.release()
 
     override fun playState(): Int = track.playState
+
+    // The head is an unsigned 32-bit frame count.
+    override fun playbackFrames(): Long = track.playbackHeadPosition.toLong() and 0xffffffffL
 }

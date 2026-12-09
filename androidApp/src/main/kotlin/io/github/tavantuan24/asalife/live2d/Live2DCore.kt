@@ -55,6 +55,8 @@ interface Live2DRenderer {
     fun beginShutdown()
     fun setMotionAllowed(allowed: Boolean)
     fun playTap()
+    /** GL thread. Fades to [expression] and plays [motionGroup] once (null: keep the idle loop). */
+    fun playReaction(expression: String, motionGroup: String?) {}
     fun release()
     fun reportFailure(error: Throwable)
     fun onSurfaceCreated()
@@ -94,6 +96,10 @@ class AsaLive2DRenderer(
 
     override fun playTap() {
         model?.playTap()
+    }
+
+    override fun playReaction(expression: String, motionGroup: String?) {
+        model?.playReaction(expression, motionGroup)
     }
 
     override fun loadProgress(): Int = model?.loadProgress ?: 0

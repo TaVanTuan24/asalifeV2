@@ -347,6 +347,7 @@ fun AppNavGraph(
                                 },
                                 outfitAssetKey = (state as? io.github.tavantuan24.asalife.feature.home.HomeUiState.Content)?.equippedOutfitAssetKey,
                                 onProgress = if (launchCover.showing) launchCover::report else null,
+                                reaction = chatState.reaction,
                             ),
                         )
                     },

@@ -29,6 +29,8 @@ import com.live2d.sdk.cubism.framework.math.CubismMatrix44;
 import com.live2d.sdk.cubism.framework.model.CubismUserModel;
 import com.live2d.sdk.cubism.framework.motion.CubismBreathUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismEyeBlinkUpdater;
+import com.live2d.sdk.cubism.framework.motion.CubismExpressionMotion;
+import com.live2d.sdk.cubism.framework.motion.CubismExpressionUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismLookUpdater;
 import com.live2d.sdk.cubism.framework.motion.CubismMotion;
 import com.live2d.sdk.cubism.framework.motion.CubismPhysicsUpdater;
@@ -38,6 +40,8 @@ import com.live2d.sdk.cubism.framework.rendering.CubismRenderer;
 import com.live2d.sdk.cubism.framework.rendering.android.CubismOffscreenManagerAndroid;
 import com.live2d.sdk.cubism.framework.rendering.android.CubismRendererAndroid;
 
+import io.github.tavantuan24.asalife.tts.MouthShape;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,9 +49,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * One Cubism model: idle motion, eye blink, breath, and a random reaction motion on tap.
+ * One Cubism model: idle motion, eye blink, breath, expressions, lip sync while Asa speaks, and a random
+ * reaction motion on tap.
  * GL calls stay on the GL thread. A load failure is thrown so Home can draw
  * the sprite instead.
  */
@@ -55,16 +61,18 @@ public final class AsaLive2DModel extends CubismUserModel {
     public static final int WALLPAPER_BACKGROUND_COLOR = 0xff17192b;
     static final int PRIORITY_IDLE = 1;
     static final int PRIORITY_NORMAL = 2;
+    private static final int PRIORITY_FORCE = 3;
     private static final String GROUP_IDLE = "Idle";
     private static final String GROUP_TAP = "TapBody";
     private static final String GROUP_WAVE = "Wave";
 
-    private static final long LOW_HEAP_BYTES = 192L * 1024L * 1024L;
     private static final int MAX_TEXTURE_SAMPLE = 4;
 
     private final AssetManager assets;
     private final String modelJsonPath;
     private final String modelDirectory;
+    /** Ceiling on the final ParamMouthOpenY: motion, expression and voice blended together. */
+    private final float mouthMax;
     private final int textureSampleSize;
     private final boolean wallpaper;
     private ICubismModelSetting modelSetting;
@@ -72,6 +80,11 @@ public final class AsaLive2DModel extends CubismUserModel {
     /** 0-95 while loading on the GL thread; the first frame on screen is the last 5 (the view reports it). */
     private volatile int loadProgress;
     private final Map<String, CubismMotion> motions = new HashMap<String, CubismMotion>();
+    private final Map<String, CubismExpressionMotion> expressions = new HashMap<String, CubismExpressionMotion>();
+    /** Set from any thread, started on the GL thread at the next motion update. */
+    private final AtomicReference<String> pendingExpression = new AtomicReference<String>();
+    /** Reaction motion group, same timing as the expression; "" cancels one not yet started. */
+    private final AtomicReference<String> pendingReactionMotion = new AtomicReference<String>();
     private final List<CubismId> eyeBlinkIds = new ArrayList<CubismId>();
     private final List<CubismId> lipSyncIds = new ArrayList<CubismId>();
     private final List<Integer> textureIds = new ArrayList<Integer>();
@@ -85,12 +98,10 @@ public final class AsaLive2DModel extends CubismUserModel {
 
     public static int sampleSizeFor(Context context) {
         ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        // Bitmap pixels live outside the Java heap since API 26, so the heap size says nothing about room for
+        // the 2048 atlas; halving it on 192 MB-heap phones made Asa blurry on most devices.
         boolean lowRam = manager != null && manager.isLowRamDevice();
-        long heap = Runtime.getRuntime().maxMemory();
-        if (lowRam || (heap > 0L && heap <= LOW_HEAP_BYTES)) {
-            return 2;
-        }
-        return 1;
+        return lowRam ? 2 : 1;
     }
 
     public AsaLive2DModel(AssetManager assets, String modelJsonPath, int textureSampleSize, boolean wallpaper) {
@@ -100,6 +111,7 @@ public final class AsaLive2DModel extends CubismUserModel {
         this.wallpaper = wallpaper;
         int slash = modelJsonPath.lastIndexOf('/');
         this.modelDirectory = slash < 0 ? "" : modelJsonPath.substring(0, slash + 1);
+        this.mouthMax = modelDirectory.contains("live2d/asa") ? MouthShape.ASA_MAX_OPEN : 1f;
     }
 
     public void setMotionAllowed(boolean allowed) {
@@ -212,6 +224,23 @@ public final class AsaLive2DModel extends CubismUserModel {
         }
     }
 
+    /**
+     * Fades to the expression named in model3.json (neutral, smile, happy, shy, think, sad, surprised).
+     * Safe from any thread; an unknown name is ignored.
+     */
+    public void setExpression(String name) {
+        pendingExpression.set(name);
+    }
+
+    /**
+     * A chat reply's emotion: the expression, held until the next one, and one play of the motion group,
+     * which interrupts a tap or an older reaction. A null group starts no motion. Safe from any thread.
+     */
+    public void playReaction(String expression, String motionGroup) {
+        pendingReactionMotion.set(motionGroup == null ? "" : motionGroup);
+        pendingExpression.set(expression);
+    }
+
     /** True while a reaction such as the wave plays; idle motions do not count. */
     public boolean isReacting() {
         return !released && motionManager.getCurrentPriority() >= PRIORITY_NORMAL;
@@ -301,7 +330,6 @@ public final class AsaLive2DModel extends CubismUserModel {
         look.setParameters(lookParameters);
         this.look = look;
         updateScheduler.addUpdatableList(new CubismLookUpdater(look, dragManager));
-        updateScheduler.sortUpdatableList();
 
         for (int i = 0; i < setting.getEyeBlinkParameterCount(); i++) {
             eyeBlinkIds.add(setting.getEyeBlinkParameterId(i));
@@ -309,6 +337,20 @@ public final class AsaLive2DModel extends CubismUserModel {
         for (int i = 0; i < setting.getLipSyncParameterCount(); i++) {
             lipSyncIds.add(setting.getLipSyncParameterId(i));
         }
+        for (int i = 0; i < setting.getExpressionCount(); i++) {
+            CubismExpressionMotion expression = loadExpression(readBytes(resolve(setting.getExpressionFileName(i))));
+            if (expression == null) {
+                throw new IllegalStateException("Expression failed to load: " + setting.getExpressionName(i));
+            }
+            expressions.put(setting.getExpressionName(i), expression);
+        }
+        if (!expressions.isEmpty()) {
+            updateScheduler.addUpdatableList(new CubismExpressionUpdater(expressionManager));
+        }
+        if (!lipSyncIds.isEmpty()) {
+            updateScheduler.addUpdatableList(new SpeechMouthUpdater(lipSyncIds, mouthMax));
+        }
+        updateScheduler.sortUpdatableList();
 
         Map<String, Float> layout = new HashMap<String, Float>();
         if (setting.getLayoutMap(layout)) {
@@ -365,6 +407,7 @@ public final class AsaLive2DModel extends CubismUserModel {
         deleteTextures();
         CubismRenderer renderer = CubismRendererAndroid.create(viewWidth, viewHeight);
         setupRenderer(renderer);
+        checkGl("renderer setup"); // Cubism allocates its mask buffers here
         markLoaded(88);
         setupTextures();
         markLoaded(95);
@@ -381,25 +424,108 @@ public final class AsaLive2DModel extends CubismUserModel {
                 continue;
             }
             byte[] encoded = readBytes(resolve(relative));
-            Bitmap bitmap = decodeTexture(relative, encoded);
-            int[] ids = new int[1];
-            GLES20.glGenTextures(1, ids, 0);
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0]);
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
-            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR);
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
-            bitmap.recycle();
-            textureIds.add(ids[0]);
-            renderer.bindTexture(index, ids[0]);
+            int textureId = uploadTexture(relative, encoded);
+            textureIds.add(textureId);
+            renderer.bindTexture(index, textureId);
             renderer.isPremultipliedAlpha(true);
         }
     }
 
-    private Bitmap decodeTexture(String relative, byte[] encoded) {
+    /**
+     * Uploads one atlas. An atlas larger than GL_MAX_TEXTURE_SIZE is halved before upload, down to
+     * MAX_TEXTURE_SAMPLE. Any GL error throws instead of retrying (GlOutOfMemoryException for
+     * GL_OUT_OF_MEMORY, after which the context state is undefined), and the caller falls back to the sprite.
+     */
+    private int uploadTexture(String relative, byte[] encoded) {
+        int[] maxSize = new int[1];
+        GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, maxSize, 0);
+        checkGl("GL_MAX_TEXTURE_SIZE query"); // also surfaces any error left pending, never drops it
+        for (int sample = textureSampleSize; ; sample *= 2) {
+            Bitmap bitmap = decodeTexture(relative, encoded, sample);
+            try {
+                if (maxSize[0] > 0 && Math.max(bitmap.getWidth(), bitmap.getHeight()) > maxSize[0]) {
+                    if (sample >= MAX_TEXTURE_SAMPLE) {
+                        throw new IllegalStateException(relative + " exceeds GL_MAX_TEXTURE_SIZE " + maxSize[0]);
+                    }
+                    continue;
+                }
+                int[] ids = new int[1];
+                GLES20.glGenTextures(1, ids, 0);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0]);
+                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0);
+                checkUpload(ids, relative, "texImage2D");
+                GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+                checkUpload(ids, relative, "glGenerateMipmap");
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER,
+                        GLES20.GL_LINEAR_MIPMAP_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                checkUpload(ids, relative, "texture filters");
+                return ids[0];
+            } finally {
+                bitmap.recycle();
+            }
+        }
+    }
+
+    private static void checkUpload(int[] ids, String relative, String step) {
+        int error = pendingGlError();
+        if (error != GLES20.GL_NO_ERROR) {
+            GLES20.glDeleteTextures(1, ids, 0);
+            throw glFailure(error, step + " for " + relative);
+        }
+    }
+
+    private static void checkGl(String step) {
+        int error = pendingGlError();
+        if (error != GLES20.GL_NO_ERROR) {
+            throw glFailure(error, step);
+        }
+    }
+
+    /**
+     * Reads every pending GL error flag (a driver may report them in any order) and returns
+     * GL_OUT_OF_MEMORY if any was set, otherwise the first error, or GL_NO_ERROR.
+     */
+    private static int pendingGlError() {
+        int first = GLES20.GL_NO_ERROR;
+        for (int i = 0; i < 16; i++) { // GLES 2.0 has six error flags; the bound only guards a broken driver
+            int error = GLES20.glGetError();
+            if (error == GLES20.GL_NO_ERROR) {
+                break;
+            }
+            if (first == GLES20.GL_NO_ERROR || error == GLES20.GL_OUT_OF_MEMORY) {
+                first = error;
+            }
+        }
+        return first;
+    }
+
+    /** For other GL uploads on the same context (the wallpaper room): only running out of memory is fatal. */
+    public static void throwIfOutOfMemory(String step) {
+        if (pendingGlError() == GLES20.GL_OUT_OF_MEMORY) {
+            throw glFailure(GLES20.GL_OUT_OF_MEMORY, step);
+        }
+    }
+
+    private static IllegalStateException glFailure(int error, String step) {
+        String message = step + " failed (GL error 0x" + Integer.toHexString(error) + ")";
+        return error == GLES20.GL_OUT_OF_MEMORY ? new GlOutOfMemoryException(message) : new IllegalStateException(message);
+    }
+
+    /**
+     * The GPU ran out of memory. The GL context's state is undefined afterwards, so the host must not load
+     * another model on it (the wallpaper drops to its still frame).
+     */
+    public static final class GlOutOfMemoryException extends IllegalStateException {
+        GlOutOfMemoryException(String message) {
+            super(message);
+        }
+    }
+
+    private Bitmap decodeTexture(String relative, byte[] encoded, int sampleSize) {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inPremultiplied = true;
-        options.inSampleSize = textureSampleSize;
+        options.inSampleSize = sampleSize;
         while (true) {
             try {
                 Bitmap bitmap = BitmapFactory.decodeByteArray(encoded, 0, encoded.length, options);
@@ -421,6 +547,19 @@ public final class AsaLive2DModel extends CubismUserModel {
     private void updateMotion(float delta) {
         isUpdated(false);
         motionUpdated = false;
+        String next = pendingExpression.getAndSet(null);
+        if (next != null) {
+            CubismExpressionMotion expression = expressions.get(next);
+            if (expression != null) {
+                expressionManager.startMotionPriority(expression, PRIORITY_FORCE);
+            } else {
+                Log.w("Live2D", "No expression named " + next);
+            }
+        }
+        String reaction = pendingReactionMotion.getAndSet(null);
+        if (reaction != null && !reaction.isEmpty() && modelSetting.getMotionCount(reaction) > 0) {
+            startMotion(reaction, 0, PRIORITY_FORCE);
+        }
         model.loadParameters();
         if (motionManager.isFinished()) {
             if (modelSetting.getMotionCount(GROUP_IDLE) > 0) {
@@ -431,6 +570,12 @@ public final class AsaLive2DModel extends CubismUserModel {
         }
         model.saveParameters();
         updateScheduler.onLateUpdate(model, delta);
+        // Expressions add on top of the motion and the voice blends in during handover, so cap the sum.
+        for (CubismId mouth : lipSyncIds) {
+            if (model.getParameterValue(mouth) > mouthMax) {
+                model.setParameterValue(mouth, mouthMax);
+            }
+        }
         model.update();
         isUpdated(true);
     }

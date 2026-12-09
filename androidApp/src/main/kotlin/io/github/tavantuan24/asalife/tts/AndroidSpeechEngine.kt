@@ -94,6 +94,7 @@ class AndroidSpeechEngine internal constructor(
             speechEpoch++
             engine?.stop()
         }
+        SpeechMouth.systemStopped()
     }
 
     fun shutdown() {
@@ -105,6 +106,7 @@ class AndroidSpeechEngine internal constructor(
         }
         current?.stop()
         current?.shutdown()
+        SpeechMouth.systemStopped()
     }
 
     private fun engine(): TextToSpeech {
@@ -113,6 +115,7 @@ class AndroidSpeechEngine internal constructor(
             val created = openEngine(appContext) { status ->
                 if (!ready.isCompleted) ready.complete(status)
             }
+            created.setOnUtteranceProgressListener(SpeechMouth.systemListener)
             engine = created
             return created
         }

@@ -1,0 +1,14 @@
+You are repainting one tiny texture piece of a Live2D anime character (Asa, a soft pastel anime girl).
+
+Files in this folder:
+- mouth_sweep_on_device.png: her face on a phone at mouth-open 0, 0.25, 0.5, 0.75, 1.0 (top row neutral, bottom row smiling). The open mouth looks bad: it is a pale pink blob with no outline and no depth, and it reads too big.
+- inner_current_16x.png / inner_current_smooth.png: the current "mouth inner" texture piece, 20x14 px in the atlas, enlarged 16x. Live2D stretches this piece vertically when the mouth opens.
+
+Task: use your image generation tool to paint a NEW mouth-inner piece, exactly 320x224 px, transparent background, filling the SAME U/bowl silhouette as the current piece (flat-ish top edge across the full width, rounded bottom), so it can be downscaled to 20x14 and dropped into the same spot.
+Style for a cute anime girl mouth interior, readable when tiny:
+- thin darker rose-brown outline around the whole shape (like the line art of the face)
+- a narrow soft white upper-teeth band along the top edge (no fangs, no individual teeth)
+- deep warm red-brown interior (throat shadow) in the upper middle
+- a soft pink tongue filling the lower third, rounded
+- soft cel shading, no harsh noise, no lips outside the shape, nothing outside the silhouette
+Save the result as mouth_inner_new.png (320x224, RGBA) in this folder. Then also save mouth_inner_new_preview.png: the same art scaled to 20x14 with high-quality downsampling and then enlarged back 16x nearest-neighbour, so we can judge how it reads at real size. If the tiny version loses the outline or teeth, strengthen contrast and repaint before saving.
