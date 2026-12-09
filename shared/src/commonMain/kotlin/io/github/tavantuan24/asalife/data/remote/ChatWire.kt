@@ -121,6 +121,7 @@ data class ChatReplyDto(
     val createdAtEpochMillis: Long,
     val action: ChatActionDto? = null,
     val memory: List<ChatMemoryOpDto>? = null,
+    val emotion: String? = null,
 )
 
 @Serializable
@@ -199,6 +200,7 @@ fun ChatReplyDto.toChatMessageOrNull(
             }
         },
         memory = this.memory.orEmpty().mapNotNull { it.toOpOrNull(memory) },
+        emotion = io.github.tavantuan24.asalife.domain.chat.ChatEmotion.fromTag(emotion),
     )
 }
 

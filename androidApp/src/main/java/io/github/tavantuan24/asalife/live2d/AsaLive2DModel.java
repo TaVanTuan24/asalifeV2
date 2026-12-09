@@ -83,6 +83,8 @@ public final class AsaLive2DModel extends CubismUserModel {
     private final Map<String, CubismExpressionMotion> expressions = new HashMap<String, CubismExpressionMotion>();
     /** Set from any thread, started on the GL thread at the next motion update. */
     private final AtomicReference<String> pendingExpression = new AtomicReference<String>();
+    /** Reaction motion group, same timing as the expression; "" cancels one not yet started. */
+    private final AtomicReference<String> pendingReactionMotion = new AtomicReference<String>();
     private final List<CubismId> eyeBlinkIds = new ArrayList<CubismId>();
     private final List<CubismId> lipSyncIds = new ArrayList<CubismId>();
     private final List<Integer> textureIds = new ArrayList<Integer>();
@@ -228,6 +230,15 @@ public final class AsaLive2DModel extends CubismUserModel {
      */
     public void setExpression(String name) {
         pendingExpression.set(name);
+    }
+
+    /**
+     * A chat reply's emotion: the expression, held until the next one, and one play of the motion group,
+     * which interrupts a tap or an older reaction. A null group starts no motion. Safe from any thread.
+     */
+    public void playReaction(String expression, String motionGroup) {
+        pendingReactionMotion.set(motionGroup == null ? "" : motionGroup);
+        pendingExpression.set(expression);
     }
 
     /** True while a reaction such as the wave plays; idle motions do not count. */
@@ -544,6 +555,10 @@ public final class AsaLive2DModel extends CubismUserModel {
             } else {
                 Log.w("Live2D", "No expression named " + next);
             }
+        }
+        String reaction = pendingReactionMotion.getAndSet(null);
+        if (reaction != null && !reaction.isEmpty() && modelSetting.getMotionCount(reaction) > 0) {
+            startMotion(reaction, 0, PRIORITY_FORCE);
         }
         model.loadParameters();
         if (motionManager.isFinished()) {

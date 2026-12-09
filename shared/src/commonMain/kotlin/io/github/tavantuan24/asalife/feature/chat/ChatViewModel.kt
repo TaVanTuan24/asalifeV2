@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.tavantuan24.asalife.domain.chat.ChatContextLoader
 import io.github.tavantuan24.asalife.domain.chat.ChatActionApplier
 import io.github.tavantuan24.asalife.domain.chat.ChatActionOutcome
+import io.github.tavantuan24.asalife.domain.chat.ChatEmotion
 import io.github.tavantuan24.asalife.domain.chat.ChatMemoryNote
+import io.github.tavantuan24.asalife.domain.chat.ChatReaction
 import io.github.tavantuan24.asalife.domain.repository.ChatHistoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatMemoryStore
 import io.github.tavantuan24.asalife.domain.repository.ChatPreferences
@@ -20,6 +22,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Clock
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,6 +38,11 @@ import kotlinx.coroutines.sync.withLock
 import io.github.tavantuan24.asalife.domain.chat.ChatSummaryFolder
 
 const val HomeChatViewModelKey = "home-chat"
+
+/** How long Asa keeps a reply's emotion after it was read aloud (or shown, when not read). */
+internal const val REACTION_HOLD_MS = 3_000L
+private const val REACTION_POLL_MS = 250L
+internal const val REACTION_MAX_MS = 60_000L
 
 /** A card in one of these states takes no more taps. */
 private val FINAL_ACTION_STATES = setOf(ChatActionState.SAVING, ChatActionState.SAVED, ChatActionState.DISMISSED)
@@ -92,6 +100,8 @@ class ChatViewModel(
     private var turnActive = false
     /** In-flight readout. Cancelled independently of the send so playback cannot block Send or Retry. */
     private var readout: Job? = null
+    /** Settles the newest reaction; replaced by the next reply's, so an old timer cannot end a newer one. */
+    private var reactionHold: Job? = null
 
     init {
         viewModelScope.launch {
@@ -520,6 +530,7 @@ class ChatViewModel(
         pendingAssistant = null
         val auto = _state.value.autoRead
         _state.update { it.copy(lines = next, sending = false, notice = null, canRetry = false) }
+        react(shown)
         if (auto && autoSpeakArmed) readAloud(shown)
         // Only online replies get here since offline answers were dropped (#116).
         rememberFrom(shown)
@@ -538,6 +549,26 @@ class ChatViewModel(
             }
             // After the memory write, so the fold sees the same memory list the next message will.
             runCatching { summarizer?.maybeSummarize() }
+        }
+    }
+
+    /** Shows the reply's emotion while it is read aloud and [REACTION_HOLD_MS] after, then back to neutral. */
+    private fun react(shown: ChatMessage) {
+        val reaction = ChatReaction(shown.id, shown.emotion ?: ChatEmotion.guess(shown.content))
+        reactionHold?.cancel()
+        _state.update { it.copy(reaction = reaction) }
+        reactionHold = viewModelScope.launch {
+            // speakingId stays set after playback (the system voice returns once queued), so ask the engine.
+            // Capped so a voice that never reports the end cannot hold the face (or this loop) forever.
+            var quiet = 0L
+            var held = 0L
+            while (quiet < REACTION_HOLD_MS && held < REACTION_MAX_MS) {
+                delay(REACTION_POLL_MS)
+                held += REACTION_POLL_MS
+                val reading = readout?.isActive == true && _state.value.speakingId == shown.id
+                quiet = if (reading || speech.isSpeaking()) 0L else quiet + REACTION_POLL_MS
+            }
+            _state.update { if (it.reaction == reaction) it.copy(reaction = null) else it }
         }
     }
 

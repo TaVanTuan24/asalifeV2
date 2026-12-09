@@ -6,6 +6,7 @@ import io.github.tavantuan24.asalife.feature.settings.effectiveAmiVoice
 import io.github.tavantuan24.asalife.platform.SpeechEngine
 import io.github.tavantuan24.asalife.platform.SpeechResult
 import io.github.tavantuan24.asalife.tts.SpeechAdmission
+import io.github.tavantuan24.asalife.tts.SpeechMouth
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -109,6 +110,9 @@ class SelectingSpeechEngine(
             throw cancelledError
         }
     }
+
+    // Both voices feed the mouth; null means neither is playing.
+    override fun isSpeaking(): Boolean = SpeechMouth.target() != null
 
     override fun stop() {
         synchronized(cancellationLock) {

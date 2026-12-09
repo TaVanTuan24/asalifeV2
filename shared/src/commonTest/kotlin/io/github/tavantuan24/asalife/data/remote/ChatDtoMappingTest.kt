@@ -93,4 +93,17 @@ class ChatDtoMappingTest {
                 .toChatMessageOrNull(),
         )
     }
+
+    @Test
+    fun emotionTag_isKeptWhenKnown() {
+        val reply = { tag: String? ->
+            Json.decodeFromString(
+                ChatReplyDto.serializer(),
+                """{"id":"a","role":"assistant","content":"Dạ","createdAtEpochMillis":1${tag?.let { ",\"emotion\":\"$it\"" } ?: ""}}""",
+            ).toChatMessageOrNull()?.emotion
+        }
+        assertEquals(io.github.tavantuan24.asalife.domain.chat.ChatEmotion.AGREE, reply("agree"))
+        assertNull(reply("angry"))
+        assertNull(reply(null))
+    }
 }

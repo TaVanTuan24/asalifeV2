@@ -8,6 +8,8 @@ import android.view.Surface
 import android.view.TextureView
 import android.view.ViewConfiguration
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.tavantuan24.asalife.domain.chat.ChatEmotion
+import io.github.tavantuan24.asalife.domain.chat.ChatReaction
 import kotlin.math.hypot
 
 /**
@@ -72,6 +74,17 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
 
     fun setMotionAllowed(allowed: Boolean) {
         renderThread.setMotionAllowed(allowed)
+    }
+
+    /** Main thread. Message id of the reaction last sent, so recompositions do not replay it. */
+    private var shownReactionId: String? = null
+
+    /** Plays a new reply's emotion once; null after one goes back to neutral. */
+    fun showReaction(reaction: ChatReaction?) {
+        if (reaction?.messageId == shownReactionId) return
+        shownReactionId = reaction?.messageId
+        val emotion = reaction?.emotion ?: ChatEmotion.NEUTRAL
+        renderThread.playReaction(emotion.expression, emotion.motionGroup)
     }
 
     /** True while the GL thread runs and the model has not failed. */
@@ -176,6 +189,8 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         private var motionAllowed = true
         private var paused = false
         private var pendingTap = false
+        /** Expression and motion group (null: none) for the GL thread; a newer one replaces it. */
+        private var pendingReaction: Pair<String, String?>? = null
         private var needsDraw = false
 
         /** A new window shows one frame even while paused, so it is never left empty. */
@@ -212,6 +227,14 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
         fun playTap() {
             synchronized(lock) {
                 pendingTap = true
+                needsDraw = true
+                lock.notifyAll()
+            }
+        }
+
+        fun playReaction(expression: String, motionGroup: String?) {
+            synchronized(lock) {
+                pendingReaction = expression to motionGroup
                 needsDraw = true
                 lock.notifyAll()
             }
@@ -364,6 +387,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
             val frameWidth: Int
             val frameHeight: Int
             val tap: Boolean
+            val reaction: Pair<String, String?>?
             val motion: Boolean
             val current: Live2DRenderer
             synchronized(lock) {
@@ -376,6 +400,8 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 frameHeight = height
                 tap = pendingTap
                 pendingTap = false
+                reaction = pendingReaction
+                pendingReaction = null
                 presentPending = false
                 motion = motionAllowed
                 needsDraw = motionAllowed
@@ -412,6 +438,7 @@ class Live2DTextureView(context: Context) : TextureView(context), TextureView.Su
                 heightApplied = frameHeight
             }
             if (tap) current.playTap()
+            reaction?.let { (expression, group) -> current.playReaction(expression, group) }
             if (current.isFailed()) {
                 return DrawState(boundWindow, widthApplied, heightApplied, motionApplied, stop = true)
             }

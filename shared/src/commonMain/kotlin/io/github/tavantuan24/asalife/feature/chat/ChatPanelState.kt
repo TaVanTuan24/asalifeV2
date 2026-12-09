@@ -21,6 +21,8 @@ data class ChatPanelState(
     val actionStates: Map<String, ChatActionState> = emptyMap(),
     /** What each Asa reply did to her memory, by message id; shown as a note under the reply. */
     val memoryNotes: Map<String, List<ChatMemoryNoteUi>> = emptyMap(),
+    /** What Asa shows for the newest reply; null once she has settled back to neutral. */
+    val reaction: io.github.tavantuan24.asalife.domain.chat.ChatReaction? = null,
 )
 
 /** [undone] after Bỏ in this session; after reopening only notes whose memory still carries the reply show. */
