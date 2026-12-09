@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.home
 
+import io.github.tavantuan24.asalife.domain.chat.chatPlainText
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
@@ -556,7 +557,7 @@ private fun NameTag(modifier: Modifier) {
 internal fun ChatMessage.reported(): Boolean = role == "assistant" && content.isBlank()
 @Composable
 private fun shownText(line: ChatMessage): String =
-    if (line.reported()) stringResource(Res.string.chat_report_hidden) else line.content
+    if (line.reported()) stringResource(Res.string.chat_report_hidden) else chatPlainText(line.content)
 @Composable
 private fun ChatGreeting() {
     Text(

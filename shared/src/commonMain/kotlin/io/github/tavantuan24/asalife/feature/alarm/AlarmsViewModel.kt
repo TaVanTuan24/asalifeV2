@@ -317,6 +317,8 @@ class AlarmsViewModel(
             persist()
             return
         }
+        // Saved anyway; the system prompt is the quickest way back to an alarm that can ring.
+        if (draft.enabled && !current.permissions.notificationsEnabled) permissions.requestNotifications()
         val epoch = ++writeEpoch
         val submittedInput = current.timeInput
         _state.value = current.copy(saving = true, draft = draft, message = null)

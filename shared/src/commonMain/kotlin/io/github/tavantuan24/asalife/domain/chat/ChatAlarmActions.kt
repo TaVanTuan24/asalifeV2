@@ -253,6 +253,8 @@ class ChatActionApplier(
     private suspend fun saved(result: SaveAlarmResult): ChatActionOutcome = when (result) {
         is SaveAlarmResult.Saved -> {
             reschedule.invoke()
+            // Without notifications the alarm rings silently; ask, as the editor does on Lưu.
+            if (result.alarm.enabled && !permissions.current().notificationsEnabled) permissions.requestNotifications()
             ChatActionOutcome.SAVED
         }
         SaveAlarmResult.LimitReached -> ChatActionOutcome.LIMIT

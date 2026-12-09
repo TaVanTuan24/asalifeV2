@@ -28,7 +28,7 @@ import io.github.tavantuan24.asalife.app.components.CloseOnBack
 import io.github.tavantuan24.asalife.resources.Res
 import io.github.tavantuan24.asalife.resources.wp4_cancel
 import io.github.tavantuan24.asalife.resources.wp4_delete_alarm
-import io.github.tavantuan24.asalife.resources.wp4_delete_confirm_body
+import io.github.tavantuan24.asalife.resources.alarm_delete_confirm_body
 import io.github.tavantuan24.asalife.resources.wp4_discard
 import io.github.tavantuan24.asalife.resources.wp4_discard_title
 import io.github.tavantuan24.asalife.resources.wp4_keep_editing
@@ -122,6 +122,7 @@ fun AlarmsRoute(
             modifier = modifier,
             showChallenge = true,
             ringPreview = ringPreview,
+            onOpenNotificationSettings = viewModel::openNotificationSettings,
         )
     }
     when (state.page) {
@@ -170,7 +171,7 @@ fun AlarmsRoute(
         AlertDialog(
             onDismissRequest = viewModel::cancelDelete,
             title = { Text(stringResource(Res.string.wp4_delete_alarm)) },
-            text = { Text(stringResource(Res.string.wp4_delete_confirm_body)) },
+            text = { Text(stringResource(Res.string.alarm_delete_confirm_body)) },
             confirmButton = {
                 AsaTextButton(
                     stringResource(Res.string.wp4_cancel),

@@ -144,9 +144,12 @@ private fun StatusRow(text: String) {
 
 internal enum class AlarmCapability { OK, LIMITED, SILENT }
 
-/** SILENT: an inexact alarm cannot start the ring service, and its fallback notification is dropped. */
+/**
+ * SILENT: without notifications the ring service has no visible notification, so Android mutes its
+ * USAGE_ALARM sound as background playback and drops the ring screen (seen on API 37).
+ */
 internal fun alarmCapability(p: AlarmPermissionSnapshot): AlarmCapability = when {
-    !p.exactGranted && !p.notificationsEnabled -> AlarmCapability.SILENT
-    !p.exactGranted || !p.notificationsEnabled || !p.fullScreenIntentAllowed -> AlarmCapability.LIMITED
+    !p.notificationsEnabled -> AlarmCapability.SILENT
+    !p.exactGranted || !p.fullScreenIntentAllowed -> AlarmCapability.LIMITED
     else -> AlarmCapability.OK
 }

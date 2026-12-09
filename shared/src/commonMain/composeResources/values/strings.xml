@@ -476,7 +476,7 @@
     <string name="status_notif_on">Thông báo đang bật</string>
     <string name="status_notif_on_sub">Báo thức hiện ra khi đến giờ.</string>
     <string name="status_notif_off">Thông báo đang tắt</string>
-    <string name="status_notif_off_sub">Báo thức có thể không hiện ra.</string>
+    <string name="status_notif_off_sub">Báo thức sẽ không kêu và không hiện ra.</string>
     <string name="status_lock_on">Hiện trên màn hình khóa</string>
     <string name="status_lock_on_sub">Asa gọi bạn cả khi máy khóa.</string>
     <string name="status_lock_off">Chưa hiện trên màn khóa</string>
@@ -511,6 +511,7 @@
     <string name="wp4_close">Đóng</string>
     <string name="wp4_cancel">Hủy</string>
     <string name="wp4_delete_confirm_body">Việc này sẽ bị xóa. Bạn có thể hủy để giữ nguyên.</string>
+    <string name="alarm_delete_confirm_body">Báo thức này sẽ bị xóa. Bạn có thể hủy để giữ nguyên.</string>
     <string name="wp4_alarm_unsupported">Báo thức chưa được hỗ trợ trên thiết bị này.</string>
     <string name="wp4_alarm_load_failed">Chưa đọc được báo thức trên máy.</string>
     <string name="wp4_alarm_next_heading">Báo thức tiếp theo</string>
@@ -657,10 +658,10 @@
     <string name="asa_memory_kind_people">Người thân</string>
     <string name="asa_memory_kind_other">Khác</string>
     <string name="chat_action_failed">Chưa lưu được, bạn thử lại nha.</string>
-    <string name="wp6_greeting">Chào bạn, mình là Asa. Bạn muốn nói gì nào?</string>
+    <string name="wp6_greeting">Chào cậu, tớ là Asa. Cậu muốn nói gì nào?</string>
     <string name="wp6_starter_hello">Chào Asa.</string>
-    <string name="wp6_starter_cheer">Động viên mình một chút.</string>
-    <string name="wp6_starter_today">Hôm nay mình làm được gì rồi?</string>
+    <string name="wp6_starter_cheer">Động viên tớ một chút.</string>
+    <string name="wp6_starter_today">Hôm nay tớ làm được gì rồi?</string>
     <string name="wp6_starters">Gợi ý câu mở đầu</string>
     <string name="wp6_waiting">Asa đang trả lời…</string>
     <string name="wp6_tts_missing">Máy chưa có giọng đọc tiếng Việt.</string>
@@ -766,9 +767,9 @@
     <string name="wp7_action_stop_short">Tắt</string>
     <string name="wp7_bubble_open">Mở lối tắt</string>
     <string name="wp8_profile_load_failed">Chưa đọc được hồ sơ. Bấm Thử lại nhé.</string>
-    <string name="wp9_alarm_silent">Báo thức sẽ không kêu: thông báo và báo thức đúng giờ đều đang tắt. Bật thông báo để báo thức hiện ra.</string>
+    <string name="wp9_alarm_silent">Báo thức sẽ không kêu: thông báo đang tắt. Bật thông báo để báo thức kêu và hiện ra.</string>
     <string name="wp9_alarm_silent_action">Bật thông báo</string>
-    <string name="wp9_inexact_silent">Thông báo đang tắt. Nếu dùng gần đúng mà chưa bật thông báo, báo thức sẽ không kêu.</string>
+    <string name="wp9_inexact_silent">Thông báo đang tắt nên báo thức sẽ không kêu, dù đúng giờ hay gần đúng. Bật thông báo trước nhé.</string>
     <string name="ami_section_title">Giọng Asa trên máy</string>
     <string name="ami_section_body">Tải gói giọng để Asa đọc trên máy. Nếu chưa tải, tải lỗi, gói hỏng hoặc máy không chạy được, Asa vẫn dùng giọng hệ thống.</string>
     <string name="ami_size">Dung lượng: khoảng %1$d MB</string>

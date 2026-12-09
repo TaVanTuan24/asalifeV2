@@ -1,5 +1,6 @@
 package io.github.tavantuan24.asalife.feature.settings
 
+import io.github.tavantuan24.asalife.domain.chat.chatPlainText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -336,7 +337,7 @@ private fun ReportSection(chat: SettingsChatState, onReport: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth().testTag("settings_report_row"),
         ) {
             Text(
-                line.content,
+                chatPlainText(line.content),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,

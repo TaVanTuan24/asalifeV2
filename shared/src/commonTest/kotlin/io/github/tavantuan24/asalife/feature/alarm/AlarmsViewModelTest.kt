@@ -503,6 +503,32 @@ class AlarmsViewModelTest {
         }
     }
 
+    @Test
+    fun saveWithNotificationsOff_asksForThemAndStillSaves() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val harness = harness()
+            harness.permissions.snapshot = AlarmPermissionSnapshot(exactGranted = true, notificationsEnabled = false)
+            val viewModel = harness.model()
+            advanceUntilIdle()
+            viewModel.startCreate()
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, harness.permissions.notificationRequests)
+            assertEquals(1, harness.repo.upserts)
+            assertEquals(AlarmPage.LIST, viewModel.state.value.page)
+
+            harness.permissions.snapshot = AlarmPermissionSnapshot(exactGranted = true, notificationsEnabled = true)
+            viewModel.onResume()
+            viewModel.startCreate()
+            viewModel.save()
+            advanceUntilIdle()
+            assertEquals(1, harness.permissions.notificationRequests)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun AlarmsViewModel.declinePath() {
         save()
         declineExact()
@@ -553,7 +579,8 @@ internal class FakePermissions : AlarmPermissionMonitor {
     override fun openNotificationSettings() = Unit
     override fun openFullScreenIntentSettings() = Unit
     override fun openBatterySettings() = Unit
-    override fun requestNotifications() = Unit
+    var notificationRequests = 0
+    override fun requestNotifications() { notificationRequests += 1 }
 }
 
 internal class FakeAlarmRepository : AlarmRepository {

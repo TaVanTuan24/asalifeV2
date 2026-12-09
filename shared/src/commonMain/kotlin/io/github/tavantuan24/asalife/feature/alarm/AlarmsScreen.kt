@@ -231,7 +231,7 @@ private fun NextAlarmCard(next: AlarmRowUi) {
 }
 
 @Composable
-private fun SilentAlarmCard(onNotifications: () -> Unit) {
+internal fun SilentAlarmCard(onNotifications: () -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("alarm_silent"), verticalArrangement = Arrangement.spacedBy(AsaSpacing.xs)) {
         AsaStatusMessage(stringResource(Res.string.wp9_alarm_silent), AsaMessageTone.Error)
         AsaSecondaryButton(
