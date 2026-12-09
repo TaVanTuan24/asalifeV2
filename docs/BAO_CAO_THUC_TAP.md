@@ -47,11 +47,12 @@ AsaLife là ứng dụng Android tiếng Việt giúp người dùng xây dựng
 | Chỉ số | Giá trị |
 | --- | --- |
 | Thời gian phát triển | 03/11/2026 – 07/12/2026 (5 tuần) |
-| Số commit | 689 |
-| Pull request đã merge | 148 |
+| Số commit | 691 |
+| Pull request đã merge | 149 |
 | Mã nguồn Kotlin (không tính test) | khoảng 50.500 dòng |
 | Mã kiểm thử Kotlin | khoảng 48.700 dòng |
 | Phiên bản phát hành gần nhất | 0.1.2 (versionCode 3, bật R8); bản 0.1.1 đã lên Google Play |
+| Trang giới thiệu (landing page) | [tavantuan24.github.io/asalifeV2/landing](https://tavantuan24.github.io/asalifeV2/landing/) |
 | Mã ứng dụng | `io.github.tavantuan24.asalife` |
 
 ## 2. Tính năng
@@ -360,7 +361,7 @@ Công việc chia thành 5 tuần: tuần 1 dựng toàn bộ nền tảng, tu�
 | 2 | 10/11 – 16/11 | Thiết kế lại UI/UX V2 (WP1–WP8): điều hướng 4 tab, Góc Asa, chat ưu tiên offline, Lịch và báo thức, cài đặt nhóm; giọng đọc tiếng Việt offline (ONNX); APK theo kiến trúc CPU; sửa lỗi sau review (FIX1–2) | 103 | 17 |
 | 3 | 17/11 – 23/11 | Sao lưu tự động; lưới lịch tuần; hẹn giờ tập trung 25 phút; widget; thử thách tắt chuông; nhắc lịch; giao diện Cozy Clay cho toàn app; FIX3–9 | 101 | 30 |
 | 4 | 24/11 – 30/11 | Màn hình khoá (đếm ngược, thẻ buổi sáng, lịch hiện tại); 9 trang phục Live2D; hình nền khoá Live2D; Asa chào buổi sáng; màn chào dạng chat; gợi ý (!); báo thức theo lịch; FIX2-1…FIX2-11 | 87 | 37 |
-| 5 | 01/12 – 07/12 | Chat đề xuất báo thức và lịch; tính cách Asa; phòng thử đồ; ký ức của Asa; trang Cài đặt trung tâm; hiệu ứng chuyển động; Firebase; chat qua HTTPS; phát hành 0.1.1 lên Google Play; dọn kiến trúc phân tầng; bật R8 cho 0.1.2; quy trình issue agent | 84 | 41 |
+| 5 | 01/12 – 07/12 | Chat đề xuất báo thức và lịch; tính cách Asa; phòng thử đồ; ký ức của Asa; trang Cài đặt trung tâm; hiệu ứng chuyển động; Firebase; chat qua HTTPS; phát hành 0.1.1 lên Google Play; dọn kiến trúc phân tầng; bật R8 cho 0.1.2; quy trình issue agent; trang giới thiệu (landing page) trên GitHub Pages | 86 | 43 |
 
 Cột Commit không tính commit merge. Người hướng dẫn góp ý trực tiếp vào sản phẩm, ví dụ tính năng màn hình khoá ở tuần 4 xuất phát từ gợi ý của người hướng dẫn.
 
