@@ -35,8 +35,8 @@ android {
         applicationId = "io.github.tavantuan24.asalife"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
         // Cubism Core's AAR also contains 32-bit x86. Package only arm64-v8a
         // and x86_64. Do not add armeabi-v7a. A 32-bit device cannot install
         // this APK, so there is no sprite fallback on that device.
